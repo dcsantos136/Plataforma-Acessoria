@@ -10,9 +10,10 @@ export async function onRequestPost({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);
   if (!await rateLimit(env, request, "oauth-complete", 8)) return reply({ error: "Muitas tentativas. Aguarde alguns minutos." }, 429, { "retry-after": "900" });
   const data = await parseJson(request), token = cookieToken(request, pendingOAuthCookieName(request));
-  const role = String(data?.role || ""), accepted = data?.termsAccepted === true;
+  const role = String(data?.role || ""), accepted = data?.termsAccepted === true, gender = String(data?.gender || "prefiro_nao_informar");
   if (!token || token.length > 128) return reply({ error: "Seu cadastro expirou. Entre com Google novamente." }, 401, { "set-cookie": clearPendingOAuthCookie(request) });
   if (!['treinador(a)', 'atleta'].includes(role)) return reply({ error: "Escolha se você é atleta ou treinador(a)." }, 400);
+  if (!['feminino','masculino','nao_binario','prefiro_nao_informar'].includes(gender)) return reply({ error: "Escolha uma opção válida para gênero." }, 400);
   if (!accepted) return reply({ error: "Aceite os termos para continuar." }, 400);
 
   const tokenHash = await sha256(token), now = new Date().toISOString();
@@ -20,9 +21,9 @@ export async function onRequestPost({ request, env }) {
     .bind(tokenHash, now, new Date(Date.now() - 10 * 60 * 1000).toISOString()).first();
   if (!pending) return reply({ error: "Seu cadastro expirou. Entre com Google novamente." }, 401, { "set-cookie": clearPendingOAuthCookie(request) });
 
-  const linked = await env.DB.prepare("SELECT u.id,u.name,u.email,u.role FROM oauth_accounts o JOIN users u ON u.id=o.user_id WHERE o.provider=? AND o.provider_subject=?")
+  const linked = await env.DB.prepare("SELECT u.id,u.name,u.email,u.role,u.gender FROM oauth_accounts o JOIN users u ON u.id=o.user_id WHERE o.provider=? AND o.provider_subject=?")
     .bind(pending.provider, pending.provider_subject).first();
-  const existing = linked || await env.DB.prepare("SELECT id,name,email,role FROM users WHERE email_normalized=?").bind(pending.email_normalized).first();
+  const existing = linked || await env.DB.prepare("SELECT id,name,email,role,gender FROM users WHERE email_normalized=?").bind(pending.email_normalized).first();
   if (existing) {
     const statements = [];
     if (!linked) statements.push(env.DB.prepare("INSERT OR IGNORE INTO oauth_accounts (provider,provider_subject,user_id,email,email_verified) VALUES (?,?,?,?,1)").bind(pending.provider, pending.provider_subject, existing.id, pending.email_normalized));
@@ -37,8 +38,8 @@ export async function onRequestPost({ request, env }) {
   const termsAcceptedAt = now, expires = new Date(Date.now() + 7 * 86400000).toISOString();
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO users (id,name,email,email_normalized,role,password_salt,password_hash,password_algorithm,terms_accepted_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind(id, name, pending.email, pending.email_normalized, role, btoa(String.fromCharCode(...salt)), randomToken(32), "OAUTH-ONLY", termsAcceptedAt),
+      env.DB.prepare("INSERT INTO users (id,name,email,email_normalized,role,password_salt,password_hash,password_algorithm,terms_accepted_at,gender) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .bind(id, name, pending.email, pending.email_normalized, role, btoa(String.fromCharCode(...salt)), randomToken(32), "OAUTH-ONLY", termsAcceptedAt, gender),
       env.DB.prepare("INSERT INTO oauth_accounts (provider,provider_subject,user_id,email,email_verified) VALUES (?,?,?,?,1)")
         .bind(pending.provider, pending.provider_subject, id, pending.email_normalized),
       env.DB.prepare("INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)")
@@ -46,7 +47,7 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare("DELETE FROM pending_oauth_registrations WHERE token_hash=?").bind(tokenHash)
     ]);
   } catch (error) {
-    const raced = await env.DB.prepare("SELECT id,name,email,role FROM users WHERE email_normalized=?").bind(pending.email_normalized).first();
+    const raced = await env.DB.prepare("SELECT id,name,email,role,gender FROM users WHERE email_normalized=?").bind(pending.email_normalized).first();
     if (!raced) return reply({ error: "Não foi possível concluir o cadastro. Tente novamente." }, 409);
     await env.DB.batch([
       env.DB.prepare("INSERT OR IGNORE INTO oauth_accounts (provider,provider_subject,user_id,email,email_verified) VALUES (?,?,?,?,1)").bind(pending.provider, pending.provider_subject, raced.id, pending.email_normalized),
@@ -56,5 +57,5 @@ export async function onRequestPost({ request, env }) {
     return userResponse(raced, 200, [sessionCookie, clearPendingOAuthCookie(request)]);
   }
 
-  return userResponse({ id, name, email: pending.email, role }, 201, [setSessionCookie(request, sessionToken), clearPendingOAuthCookie(request)]);
+  return userResponse({ id, name, email: pending.email, role, gender }, 201, [setSessionCookie(request, sessionToken), clearPendingOAuthCookie(request)]);
 }

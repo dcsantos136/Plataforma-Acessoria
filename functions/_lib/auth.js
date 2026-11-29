@@ -27,7 +27,7 @@ export async function createSession(env, userId, request) {
 export async function getSession(request, env) {
   const token = cookieToken(request, sessionCookieName(request));
   if (!token || token.length > 128) return null;
-  const session = await env.DB.prepare("SELECT s.token_hash,s.user_id,u.name,u.email,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?").bind(await sha256(token), new Date().toISOString()).first();
+  const session = await env.DB.prepare("SELECT s.token_hash,s.user_id,u.name,u.email,u.role,u.gender FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?").bind(await sha256(token), new Date().toISOString()).first();
   return session || null;
 }
 export async function requireUser(request, env, role) {

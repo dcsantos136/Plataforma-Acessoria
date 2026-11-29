@@ -1,0 +1,18 @@
+{
+  "id": "/app.html",
+  "name": "Vetra — Treino com direção",
+  "short_name": "Vetra",
+  "description": "Planeje seus treinos e acompanhe sua evolução com a Vetra.",
+  "lang": "pt-BR",
+  "start_url": "/app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f7fb",
+  "theme_color": "#152c25",
+  "icons": [
+    { "src": "/assets/vetra-pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/vetra-pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/vetra-pwa.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

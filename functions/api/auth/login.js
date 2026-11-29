@@ -4,7 +4,7 @@ export async function onRequestPost({ request, env }) {
   if (!await rateLimit(env, request, "login", 10)) return reply({ error: "Muitas tentativas. Aguarde alguns minutos." }, 429, { "retry-after": "900" });
   const d = await parseJson(request), email = String(d?.email || "").trim().toLowerCase(), password = String(d?.password || "");
   if (email.length > 254 || !password || new TextEncoder().encode(password).length > 128) return reply({ error: "E-mail ou senha incorretos." }, 401);
-  const user = await env.DB.prepare("SELECT id,name,email,role,password_salt,password_hash,password_algorithm FROM users WHERE email_normalized=?").bind(email).first();
+  const user = await env.DB.prepare("SELECT id,name,email,role,gender,password_salt,password_hash,password_algorithm FROM users WHERE email_normalized=?").bind(email).first();
   let valid = false;
   try {
     if (user && user.password_algorithm !== "OAUTH-ONLY") {
@@ -19,5 +19,5 @@ export async function onRequestPost({ request, env }) {
   } catch {}
   if (!valid || !user) return reply({ error: "E-mail ou senha incorretos." }, 401);
   const cookie = await createSession(env, user.id, request);
-  return reply({ user: { id: user.id, name: user.name, email: user.email, role: user.role } }, 200, { "set-cookie": cookie });
+  return reply({ user: { id: user.id, name: user.name, email: user.email, role: user.role, gender: user.gender } }, 200, { "set-cookie": cookie });
 }
