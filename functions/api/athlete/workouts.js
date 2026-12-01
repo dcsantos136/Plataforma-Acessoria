@@ -43,12 +43,12 @@ export async function onRequestPatch({ request, env }) {
   if (duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 1440)) {
     return reply({ error: "Informe uma duração entre 1 e 1.440 minutos." }, 400);
   }
-  if (distance !== null && (!Number.isFinite(distance) || distance <= 0 || distance > 1000)) {
-    return reply({ error: "Informe uma distância maior que zero e até 1.000 km." }, 400);
+  if (distance !== null && (!Number.isFinite(distance) || distance < 0 || distance > 1000)) {
+    return reply({ error: "Informe uma distância entre 0 e 1.000 km." }, 400);
   }
 
-  const result = await env.DB.prepare("UPDATE workouts SET status='completed',duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km) WHERE id=? AND athlete_id=? AND status='released'")
-    .bind(duration, distance, id, user.user_id).run();
+  const result = await env.DB.prepare("UPDATE workouts SET status='completed',duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=? WHERE id=? AND athlete_id=? AND status='released'")
+    .bind(duration, distance, duration, distance, id, user.user_id).run();
   if (!result.meta?.changes) return reply({ error: "Treino não encontrado ou já concluído." }, 404);
   return reply({ ok: true });
 }
