@@ -14,6 +14,7 @@ let pendingSocialRegistration=new URLSearchParams(location.search).get("auth")==
 if(new URLSearchParams(location.search).get("auth")==="role-required")sessionStorage.setItem("vetra_social_role_required","1");
 function toast(msg,bad){const el=document.createElement("div");el.className="toast"+(bad?" error":"");el.textContent=msg;document.body.append(el);setTimeout(()=>el.remove(),3500);}
 function auth(screenName,msg){
+ $("#app-loading")?.remove();
  screen=screenName;$("#auth-view").classList.remove("is-hidden");$("#coach-view").classList.add("is-hidden");
  const invite=Boolean(pendingInvitation),inviteSignup=invite&&screen==="signup",socialSignup=pendingSocialRegistration&&screen==="signup"&&!invite;
  if(socialSignup){role="treinador(a)";$(".role[data-role='treinador(a)']").classList.add("active");$(".role[data-role='treinador(a)']").setAttribute("aria-selected","true");$(".role[data-role='atleta']").classList.remove("active");$(".role[data-role='atleta']").setAttribute("aria-selected","false");}
@@ -37,7 +38,20 @@ async function loadProviders(){try{providers=await api("/api/auth/providers");}c
  const absent=[];if(!providers.google)absent.push("Google");if(!providers.apple)absent.push("Apple");$("#provider-note").textContent=absent.length?"Configure as credenciais de "+absent.join(" e ")+" no Cloudflare para ativar estes botões.":"Escolha Google ou Apple para continuar.";
 }
 function callbackMessage(){const q=new URLSearchParams(location.search),a=q.get("auth");if(!a)return "";history.replaceState(null,"",location.pathname+location.hash);return ({success:"Acesso confirmado. Bem-vindo à Vetra.","role-required":"","provider-unavailable":"Este login social aguarda a configuração das credenciais do provedor.","terms-required":"Aceite os termos antes de criar sua conta.","invalid-state":"A autenticação expirou. Tente novamente.","google-error":"Não foi possível entrar com Google. Tente novamente.","apple-error":"Não foi possível entrar com Apple. Tente novamente."})[a]||"Não foi possível concluir o acesso. Tente novamente.";}
-function social(p){if(!providers[p]){toast("Configure as credenciais do provedor no Cloudflare para ativar o login.",true);return;}if(pendingInvitation){if(!$("#terms").checked&&screen==="signup"){$("#auth-feedback").textContent="Aceite os termos para criar a conta.";$("#auth-feedback").classList.add("error");return;}if(!$("#invite-consent").checked){$("#auth-feedback").textContent="Confirme o compartilhamento do perfil para aceitar o convite.";$("#auth-feedback").classList.add("error");return;}sessionStorage.setItem("vetra_invite_consent","1");}const intent=pendingInvitation&&screen==="signup"?"signup":"login",q=new URLSearchParams({intent,screen});if(intent==="signup"){q.set("role","atleta");q.set("termsAccepted","1");}location.assign("/api/auth/"+p+"?"+q.toString());}
+function social(p){if(!providers[p]){toast("Configure as credenciais do provedor no Cloudflare para ativar o login.",true);return;}if(pendingInvitation){if(!$("#terms").checked&&screen==="signup"){$("#auth-feedback").textContent="Aceite os termos para criar a conta.";$("#auth-feedback").classList.add("error");return;}if(!$("#invite-consent").checked){$("#auth-feedback").textContent="Confirme o compartilhamento do perfil para aceitar o convite.";$("#auth-feedback").classList.add("error");return;}sessionStorage.setItem("vetra_invite_consent","1");}const intent=pendingInvitation&&screen==="signup"?"signup":"login",q=new URLSearchParams({intent,screen});if(intent==="signup"){q.set("role","atleta");q.set("termsAccepted","1");}const destination=location.hash.slice(1);if(!pendingInvitation&&appPages.has(destination))sessionStorage.setItem(oauthPageKey,destination);else sessionStorage.removeItem(oauthPageKey);location.assign("/api/auth/"+p+"?"+q.toString());}
+const appPages = new Set(["dashboard","administration","athletes","workouts","calendar","integrations","feedback","reports","profile","settings"]);
+const oauthPageKey = "vetra_oauth_return_page";
+
+function restoreOAuthPage() {
+  if (!new URLSearchParams(location.search).has("auth")) return;
+  const destination = sessionStorage.getItem(oauthPageKey);
+  sessionStorage.removeItem(oauthPageKey);
+  if (appPages.has(destination) && !new URLSearchParams(location.hash.slice(1)).has("convite") &&
+      !appPages.has(location.hash.slice(1))) {
+    history.replaceState(null,"",location.pathname+location.search+"#"+destination);
+  }
+}
+
 function setupAuth(){
  $$(".role").forEach(b=>b.addEventListener("click",()=>{$$(".role").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-selected",String(x===b));});role=b.dataset.role;}));
  $("#auth-switch").addEventListener("click",e=>{const b=e.target.closest("[data-screen]");if(b)auth(b.dataset.screen);});
@@ -52,12 +66,13 @@ function setupAuth(){
  const btn=$("#auth-submit");btn.disabled=true;try{const r=await api(socialSignup?"/api/auth/complete-social":screen==="signup"?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify(socialSignup?{role,termsAccepted:$("#terms").checked}:data)});if(socialSignup){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");}user=r.user;await enter();}
  catch(err){if(socialSignup&&err.message.toLowerCase().includes("expirou")){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");auth("login",err.message);}else{$("#auth-feedback").textContent=err.message;$("#auth-feedback").classList.add("error");}}finally{btn.disabled=false;}
  });
- $("#auth-feedback").textContent=callbackMessage();
+
 }
 function stat(label,value,icon,foot){return '<article class="stat-card"><div class="stat-top"><span>'+label+'</span><span class="stat-icon">'+icon+'</span></div><b class="stat-value">'+value+'</b><div class="stat-foot">'+foot+'</div></article>';}
 function heading(title,desc,action){return '<div class="page-head"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+(action||"")+'</div>';}
 function workoutRow(w){const date=String(w.workout_date||"").slice(0,10),label={planned:"Rascunho",released:"Liberado",completed:"Concluído",missed:"Não realizado"}[w.status]||"Planejado";return '<div class="workout-row"><div class="date-chip"><b>'+localDate(date).getDate()+'</b><small>'+localDate(date).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")+'</small></div><div class="workout-info"><b>'+esc(w.title)+'</b><small>'+esc(w.athlete_name||"Atleta")+' · '+esc(w.modality||"Treino")+(w.distance_km?" · "+Number(w.distance_km).toLocaleString("pt-BR")+" km":"")+'</small></div><span class="status-pill '+w.status+'">'+label+'</span></div>';}
 async function enter(){
+ $("#app-loading")?.remove();
  $("#auth-view").classList.add("is-hidden");$("#coach-view").classList.remove("is-hidden");
  $("#side-name").textContent=user.name;setUserAvatar($("#side-avatar"),user);setUserAvatar($("#top-avatar"),user);
  const athlete=user.role==="atleta";document.body.dataset.role=athlete?"athlete":"trainer";
@@ -245,6 +260,7 @@ $("#sidebar").addEventListener("click",e=>{if(e.target.closest("#close-sidebar")
 $("#mobile-menu").onclick=()=>setSidebarOpen(!$("#sidebar").classList.contains("open"));$("#sidebar-backdrop").onclick=()=>{setSidebarOpen(false);$("#mobile-menu").focus();};document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sidebar").classList.contains("open")){setSidebarOpen(false);$("#mobile-menu").focus();}});$("#top-avatar").onclick=()=>navigate("profile");$("#logout").onclick=logout;
 window.addEventListener("hashchange",()=>{if(user)navigate(location.hash.slice(1));});
 async function initialize(){
+ restoreOAuthPage();
  setupAuth();await loadProviders();let msg=callbackMessage();
  const hashParams=new URLSearchParams(location.hash.slice(1));
  const incomingToken=hashParams.get("convite");
@@ -263,7 +279,7 @@ async function initialize(){
   }
  }
  try{const session=await api("/api/auth/me");user=session.user;if(user){await enter();return;}}catch{}
- const requestedScreen=location.hash.slice(1);auth(pendingInvitation?(pendingInvitation.hasAccount?"login":"signup"):requestedScreen==="login"?"login":"signup",msg);
+ const requestedScreen=location.hash.slice(1);auth(pendingInvitation?(pendingInvitation.hasAccount?"login":"signup"):pendingSocialRegistration?"signup":requestedScreen==="login"||appPages.has(requestedScreen)?"login":"signup",msg);
 }
 initialize();
 installPwa();
