@@ -1,0 +1,54 @@
+const notificationId = () => crypto.randomUUID();
+
+export async function notifyWorkoutPublished(env, workoutId, trainerId) {
+  const workout = await env.DB.prepare(`SELECT w.id,w.athlete_id,w.workout_date,w.title,t.name AS trainer_name
+    FROM workouts w JOIN users t ON t.id=w.trainer_id
+    WHERE w.id=? AND w.trainer_id=? AND w.status='released'`).bind(workoutId,trainerId).first();
+  if (!workout) return;
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO notifications
+    (id,recipient_user_id,actor_user_id,type,title,body,resource_type,resource_id,context_date,created_at)
+    VALUES (?,?,?,?,? ,?,'workout',?,?,?)
+    ON CONFLICT(recipient_user_id,type,resource_id) DO UPDATE SET
+      actor_user_id=excluded.actor_user_id,title=excluded.title,body=excluded.body,
+      context_date=excluded.context_date,created_at=excluded.created_at,read_at=NULL`)
+    .bind(notificationId(),workout.athlete_id,trainerId,"workout_published","Novo treino publicado",
+      workout.trainer_name+" publicou “"+workout.title+"” para você.",workout.id,workout.workout_date,now).run();
+}
+
+export async function notifyWorkoutActivity(env, workoutId, athleteId, outcome, feedbackSent = false) {
+  const workout = await env.DB.prepare(`SELECT w.id,w.trainer_id,w.workout_date,w.title,w.execution_outcome,a.name AS athlete_name
+    FROM workouts w JOIN users a ON a.id=w.athlete_id WHERE w.id=? AND w.athlete_id=?`)
+    .bind(workoutId,athleteId).first();
+  if (!workout) return;
+  const recordedOutcome=workout.execution_outcome||outcome;
+  const result = recordedOutcome === "missed" ? "marcou o treino como não realizado" :
+    recordedOutcome === "partial" ? "registrou o treino como parcial" : "concluiu o treino";
+  const body = workout.athlete_name+" "+(feedbackSent ? result+" e enviou um comentário." : result+".");
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO notifications
+    (id,recipient_user_id,actor_user_id,type,title,body,resource_type,resource_id,context_date,created_at)
+    VALUES (?,?,?,'workout_activity',?,?,'workout',?,?,?)
+    ON CONFLICT(recipient_user_id,type,resource_id) DO UPDATE SET
+      actor_user_id=excluded.actor_user_id,title=excluded.title,body=excluded.body,
+      context_date=excluded.context_date,created_at=excluded.created_at,read_at=NULL`)
+    .bind(notificationId(),workout.trainer_id,athleteId,"Atualização de treino",body,
+      workout.id,workout.workout_date,now).run();
+}
+
+export async function notifyWorkoutFeedbackReply(env, feedbackId, trainerId, body) {
+  const context = await env.DB.prepare(`SELECT f.id,w.id AS workout_id,w.athlete_id,w.workout_date,w.title,t.name AS trainer_name
+    FROM workout_feedback f JOIN workouts w ON w.id=f.workout_id JOIN users t ON t.id=w.trainer_id
+    WHERE f.id=? AND w.trainer_id=?`).bind(feedbackId,trainerId).first();
+  if (!context) return;
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO notifications
+    (id,recipient_user_id,actor_user_id,type,title,body,resource_type,resource_id,context_date,created_at)
+    VALUES (?,?,?,'workout_feedback_reply',?,?,'workout',?,?,?)
+    ON CONFLICT(recipient_user_id,type,resource_id) DO UPDATE SET
+      actor_user_id=excluded.actor_user_id,title=excluded.title,body=excluded.body,
+      context_date=excluded.context_date,created_at=excluded.created_at,read_at=NULL`)
+    .bind(notificationId(),context.athlete_id,trainerId,"Seu treinador respondeu",
+      context.trainer_name+" respondeu ao seu relato de “"+context.title+"”.",
+      context.workout_id,context.workout_date,now).run();
+}

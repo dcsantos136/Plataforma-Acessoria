@@ -1,5 +1,6 @@
 import { reply, parseJson, requireUser, sameOrigin } from "../../_lib/auth.js";
 import { getStravaAccessToken, syncStrava } from "../../_lib/wearables.js";
+import { notifyWorkoutActivity } from "../../_lib/notifications.js";
 
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "atleta");
@@ -39,6 +40,7 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare("UPDATE workouts SET status='completed',duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km) WHERE id=? AND athlete_id=? AND status IN ('released','completed') AND EXISTS (SELECT 1 FROM device_activities WHERE id=? AND user_id=? AND linked_workout_id=?)").bind(duration,distance,workoutId,user.user_id,activityId,user.user_id,workoutId),
     ]);
     if (!result[0]?.meta?.changes || !result[1]?.meta?.changes) return reply({ error: "Esta atividade já foi associada a outro treino." }, 409);
+    await notifyWorkoutActivity(env,workoutId,user.user_id,"completed",false);
     return reply({ ok: true });
   }
 

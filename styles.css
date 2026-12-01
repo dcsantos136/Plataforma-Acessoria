@@ -557,3 +557,49 @@ body[data-role="trainer"] .next-action .primary-button:hover{background:#1e3d33}
   .panel-workout-value { font-size: .76rem; gap: 4px; }
   .roster-filters label { max-width: 100%; }
 }
+.notification-menu { position: relative; display: flex; align-items: center; }
+.notification-trigger { position: relative; display: grid; place-items: center; padding: 0; }
+.notification-trigger svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.notification-trigger:focus-visible,.notification-item:focus-visible,.notification-see-all:focus-visible { outline: 3px solid #35bb8a; outline-offset: 3px; }
+.notification-badge { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; display: grid; place-items: center; padding: 0 4px; border: 2px solid #fff; border-radius: 20px; background: #cf4853; color: #fff; font-size: 8px; line-height: 1; font-weight: 700; }
+.notification-badge[hidden] { display: none; }
+.notification-popover { position: absolute; top: calc(100% + 12px); right: 0; z-index: 25; width: min(390px,calc(100vw - 24px)); max-height: min(560px,calc(100dvh - 84px)); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 16px 45px #10243a24; }
+.notification-popover[hidden] { display: none; }
+.notification-popover-head,.notification-popover>footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; }
+.notification-popover-head { border-bottom: 1px solid #edf0f4; }
+.notification-popover-head>div { display: grid; gap: 4px; }
+.notification-popover-head b { font-size: 12px; }
+.notification-popover-head small { color: var(--muted); font-size: 9px; }
+.notification-popover .text-action { padding: 5px; }
+.notification-popover>footer { justify-content: center; border-top: 1px solid #edf0f4; }
+.notification-see-all { border: 0; background: none; color: var(--blue); font-weight: 700; font-size: 10px; }
+.notification-items { max-height: 420px; overflow: auto; overscroll-behavior: contain; }
+.notification-item { width: 100%; display: grid; grid-template-columns: 8px minmax(0,1fr); gap: 11px; align-items: start; padding: 13px 15px; border: 0; border-bottom: 1px solid #f0f2f5; background: #fff; text-align: left; color: var(--navy); }
+.notification-item:hover { background: #f8fbfa; }
+.notification-item.is-unread { background: #f5faf8; }
+.notification-status { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: transparent; }
+.is-unread .notification-status { background: #2da984; box-shadow: 0 0 0 3px #2da9841b; }
+.notification-item-copy { min-width: 0; display: grid; gap: 4px; }
+.notification-item-copy b { font-size: 10px; line-height: 1.4; }
+.notification-item-copy>span { color: #56677b; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.notification-item-copy small { color: #8793a2; font-size: 8px; }
+.notification-empty { display: grid; justify-items: center; gap: 7px; padding: 30px 18px; text-align: center; }
+.notification-empty>span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #edf6f2; color: #24745e; font-size: 17px; }
+.notification-empty b { color: #33485e; font-size: 11px; }
+.notification-empty small { color: #8491a1; font-size: 9px; line-height: 1.5; }
+.notification-error { display: grid; justify-items: center; gap: 12px; padding: 24px 16px; color: #536579; text-align: center; font-size: 10px; }
+.notification-page-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.notification-filters { margin: 0; }
+.notification-center { padding: 0; }
+.notification-center .notification-items { max-height: none; }
+.notification-center .notification-item { padding: 16px 18px; grid-template-columns: 9px minmax(0,1fr); gap: 13px; }
+.notification-center .notification-item-copy b { font-size: 11px; }
+.notification-center .notification-item-copy>span { font-size: 11px; }
+.notification-center .notification-item-copy small { font-size: 9px; }
+.notification-load-more-wrap { display: flex; justify-content: center; margin-top: 14px; }
+@media (max-width: 640px) {
+  .notification-popover { top: calc(100% + 9px); right: -43px; width: min(370px,calc(100vw - 24px)); }
+  .notification-page-actions { align-items: flex-start; }
+  .notification-page-actions .secondary-button { min-height: 36px; }
+  .notification-center .notification-item { padding: 14px 13px; }
+}

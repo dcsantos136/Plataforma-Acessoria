@@ -1,4 +1,5 @@
 import { reply, requireUser, sameOrigin, parseJson } from "../../_lib/auth.js";
+import { notifyWorkoutActivity } from "../../_lib/notifications.js";
 
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "atleta");
@@ -52,5 +53,6 @@ export async function onRequestPatch({ request, env }) {
   const result = await env.DB.prepare("UPDATE workouts SET status=?,execution_outcome=?,duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=? WHERE id=? AND athlete_id=? AND status='released'")
     .bind(outcome === "missed" ? "missed" : "completed", outcome, duration, distance, duration, distance, id, user.user_id).run();
   if (!result.meta?.changes) return reply({ error: "Treino não encontrado ou já concluído." }, 404);
+  await notifyWorkoutActivity(env,id,user.user_id,outcome,false);
   return reply({ ok: true });
 }

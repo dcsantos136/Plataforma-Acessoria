@@ -7,7 +7,7 @@
   <title>Vetra — Treino com direção</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=vetra-v1">
+  <link rel="stylesheet" href="styles.css?v=notifications-1">
 </head>
 <body>
 <p id="app-loading" role="status" style="text-align:center;margin:2rem 1rem">Carregando a Vetra…</p>
@@ -68,11 +68,11 @@
       <div class="sidebar-bottom"><button class="nav-item" data-page="profile" id="profile-nav"><span>♙</span>Meu perfil</button><button class="nav-item" data-page="settings"><span>⚙</span>Configurações</button><div class="user-mini"><div class="avatar" id="side-avatar">V</div><div><b id="side-name">Vetra</b><small id="user-role-label">Treinador Vetra</small></div><button id="logout" aria-label="Sair">↪</button></div></div>
     </aside><button type="button" class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Fechar menu lateral" aria-hidden="true" tabindex="-1"></button>
     <main class="workspace">
-      <header class="topbar"><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><button class="icon-button" aria-label="Notificações">♧</button><button class="avatar top-avatar profile-avatar-link" id="top-avatar" type="button" aria-label="Abrir meu perfil">V</button></div></header>
+      <header class="topbar"><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><button class="avatar top-avatar profile-avatar-link" id="top-avatar" type="button" aria-label="Abrir meu perfil">V</button></div></header>
       <section id="page-content" class="page-content"></section><div id="mobile-task-nav"></div>
     </main>
   </div>
 </div>
 <div id="modal-root"></div>
-<script src="app.js?v=vetra-v1"></script>
+<script src="app.js?v=notifications-1"></script>
 </body></html>

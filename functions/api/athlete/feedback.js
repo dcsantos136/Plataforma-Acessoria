@@ -1,4 +1,5 @@
 import { reply, requireUser, sameOrigin, parseJson, rateLimit } from "../../_lib/auth.js";
+import { notifyWorkoutActivity } from "../../_lib/notifications.js";
 
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "atleta");
@@ -27,5 +28,6 @@ export async function onRequestPost({ request, env }) {
 
   await env.DB.prepare("INSERT INTO workout_feedback (id,workout_id,athlete_id,body,effort) VALUES (?,?,?,?,?)")
     .bind(crypto.randomUUID(), workoutId, user.user_id, body, effort).run();
+  await notifyWorkoutActivity(env,workoutId,user.user_id,"completed",true);
   return reply({ ok: true }, 201);
 }

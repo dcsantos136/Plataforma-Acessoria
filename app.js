@@ -9,7 +9,7 @@ const iso=d=>{d=new Date(d);return d.getFullYear()+"-"+String(d.getMonth()+1).pa
 const localDate=s=>new Date(String(s).slice(0,10)+"T12:00:00");
 const fmt=s=>localDate(s).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"});
 const monday=d=>{d=new Date(d);d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d;};
-let user=null,screen="signup",role="treinador(a)",providers={},page="dashboard",start=monday(new Date()),athletes=[],overview=null,activeAssessmentId=null,pendingInviteToken="",pendingInvitation=null;
+let user=null,screen="signup",role="treinador(a)",providers={},page="dashboard",start=monday(new Date()),athletes=[],overview=null,activeAssessmentId=null,pendingInviteToken="",pendingInvitation=null,notificationCount=0,notificationPoll=null;
 let pendingSocialRegistration=new URLSearchParams(location.search).get("auth")==="role-required"||sessionStorage.getItem("vetra_social_role_required")==="1";
 if(new URLSearchParams(location.search).get("auth")==="role-required")sessionStorage.setItem("vetra_social_role_required","1");
 function toast(msg,bad){const el=document.createElement("div");el.className="toast"+(bad?" error":"");el.textContent=msg;document.body.append(el);setTimeout(()=>el.remove(),3500);}
@@ -39,7 +39,7 @@ async function loadProviders(){try{providers=await api("/api/auth/providers");}c
 }
 function callbackMessage(){const q=new URLSearchParams(location.search),a=q.get("auth");if(!a)return "";history.replaceState(null,"",location.pathname+location.hash);return ({success:"Acesso confirmado. Bem-vindo à Vetra.","role-required":"","provider-unavailable":"Este login social aguarda a configuração das credenciais do provedor.","terms-required":"Aceite os termos antes de criar sua conta.","invalid-state":"A autenticação expirou. Tente novamente.","google-error":"Não foi possível entrar com Google. Tente novamente.","apple-error":"Não foi possível entrar com Apple. Tente novamente."})[a]||"Não foi possível concluir o acesso. Tente novamente.";}
 function social(p){if(!providers[p]){toast("Configure as credenciais do provedor no Cloudflare para ativar o login.",true);return;}if(pendingInvitation){if(!$("#terms").checked&&screen==="signup"){$("#auth-feedback").textContent="Aceite os termos para criar a conta.";$("#auth-feedback").classList.add("error");return;}if(!$("#invite-consent").checked){$("#auth-feedback").textContent="Confirme o compartilhamento do perfil para aceitar o convite.";$("#auth-feedback").classList.add("error");return;}sessionStorage.setItem("vetra_invite_consent","1");}const intent=pendingInvitation&&screen==="signup"?"signup":"login",q=new URLSearchParams({intent,screen});if(intent==="signup"){q.set("role","atleta");q.set("termsAccepted","1");}const destination=location.hash.slice(1);if(!pendingInvitation&&isAppRoute(destination))sessionStorage.setItem(oauthPageKey,destination);else sessionStorage.removeItem(oauthPageKey);location.assign("/api/auth/"+p+"?"+q.toString());}
-const appPages = new Set(["dashboard","administration","athletes","workouts","calendar","integrations","feedback","reports","profile","settings","indicator","coaches","athlete-profile","records"]);
+const appPages = new Set(["dashboard","administration","athletes","workouts","calendar","integrations","feedback","reports","profile","settings","indicator","coaches","athlete-profile","records","notifications"]);
 const appPageName = route => (route || "").split("?")[0];
 const isAppRoute = route => appPages.has(appPageName(route));
 const oauthPageKey = "vetra_oauth_return_page";
@@ -82,6 +82,7 @@ async function enter(){
  $("#profile-nav").classList.remove("is-hidden");
  $("#main-nav").innerHTML=athlete?'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Meu espaço</button><button class="nav-item" data-page="workouts"><span>▤</span>Meus treinos</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="coaches"><span>♙</span>Meu treinador</button><button class="nav-item" data-page="integrations"><span>⌚</span>Relógio e apps</button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks</button><button class="nav-item" data-page="reports"><span>↗</span>Minha evolução</button>':'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Próximas ações</button><button class="nav-item" data-page="administration"><span>⚙</span>Gestão da assessoria</button><button class="nav-item" data-page="athletes"><span>♧</span>Meus atletas</button><button class="nav-item" data-page="workouts"><span>▤</span>Planos e treinos</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks <i id="feedback-count"></i></button><button class="nav-item" data-page="reports"><span>↗</span>Relatórios</button>';
  $("#today-label").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
+ if(notificationPoll)clearInterval(notificationPoll);await refreshNotificationBell();notificationPoll=setInterval(refreshNotificationBell,60000);
  if(athlete){const token=sessionStorage.getItem("vetra_invite_token"),consent=sessionStorage.getItem("vetra_invite_consent")==="1";if(token&&pendingInvitation&&!consent){await navigate("dashboard");promptInviteAcceptance();return;}if(token&&consent){try{await api("/api/athlete/invitations/accept",{method:"POST",body:JSON.stringify({token,shareProfile:true})});toast("Convite aceito. Seu treinador agora está vinculado à sua conta.");}catch(err){toast(err.message,true);}finally{sessionStorage.removeItem("vetra_invite_token");sessionStorage.removeItem("vetra_invite_consent");pendingInviteToken="";pendingInvitation=null;}}
   const profile=await api("/api/athlete/profile");if(!profile.complete){await navigate("profile");return;}}
  await navigate(location.hash.slice(1)||"dashboard");
@@ -89,14 +90,14 @@ async function enter(){
 async function navigate(which){
   const route=location.hash;
   which=appPageName(which);
-  const athlete=user?.role==="atleta",allowed=athlete?["dashboard","workouts","calendar","integrations","feedback","reports","profile","settings","indicator","coaches","records"]:["dashboard","administration","athletes","workouts","calendar","feedback","reports","profile","settings","indicator","athlete-profile","records"];
+  const athlete=user?.role==="atleta",allowed=athlete?["dashboard","workouts","calendar","integrations","feedback","reports","profile","settings","indicator","coaches","records","notifications"]:["dashboard","administration","athletes","workouts","calendar","feedback","reports","profile","settings","indicator","athlete-profile","records","notifications"];
  if(!allowed.includes(which))which="dashboard";page=which;
   $("#mobile-task-nav").innerHTML=taskNavigation(which, "task-navigation-mobile");
-  const labels=athlete?{dashboard:"Meu espaço",workouts:"Meus treinos",calendar:"Agenda",integrations:"Relógio e apps",feedback:"Feedbacks",reports:"Minha evolução",profile:"Meu perfil",settings:"Configurações"}:{dashboard:"Próximas ações",administration:"Gestão da assessoria",athletes:"Meus atletas",workouts:"Planos e treinos",calendar:"Agenda",feedback:"Feedbacks",reports:"Relatórios",profile:"Meu perfil",settings:"Configurações"};
+  const labels=athlete?{dashboard:"Meu espaço",workouts:"Meus treinos",calendar:"Agenda",integrations:"Relógio e apps",feedback:"Feedbacks",reports:"Minha evolução",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações"}:{dashboard:"Próximas ações",administration:"Gestão da assessoria",athletes:"Meus atletas",workouts:"Planos e treinos",calendar:"Agenda",records:"Registros",feedback:"Feedbacks",reports:"Relatórios",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações"};
  $("#page-crumb").textContent=labels[which] || ({indicator:"Indicadores",coaches:"Meu treinador","athlete-profile":"Perfil do atleta",records:"Registros"})[which];$$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===which));setSidebarOpen(false);const box=$("#page-content");box.innerHTML='<div class="skeleton"></div><div class="skeleton"></div>';
-  try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else settingsPage(box);}
+  try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else settingsPage(box);}
  catch(err){if(route!==location.hash)return;box.innerHTML=heading("Não foi possível carregar a página",esc(err.message),'<button class="secondary-button" id="retry">Tentar novamente</button>');$("#retry").onclick=()=>navigate(which);}
-  if (route === location.hash && ["indicator","coaches","athlete-profile","calendar","records"].includes(which)) {
+  if (route === location.hash && ["indicator","coaches","athlete-profile","calendar","records","notifications"].includes(which)) {
     const title = $("h1", box);
     if (title && !box.contains(document.activeElement)) {
       title.tabIndex = -1;
@@ -123,6 +124,50 @@ const panelLink = (view, params = {}) => {
   const query = new URLSearchParams(params).toString();
   return "#" + view + (query ? "?" + query : "");
 };
+function notificationDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("pt-BR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+}
+function notificationItemsMarkup(items) {
+  return items.map(item => '<button type="button" class="notification-item '+(item.read_at?'is-read':'is-unread')+'" data-notification-id="'+esc(item.id)+'" data-notification-date="'+esc(item.context_date||'')+'" data-notification-workout="'+esc(item.resource_id)+'" aria-label="'+esc(item.title+'. '+item.body+(item.read_at?'. Lida':'. Não lida'))+'"><span class="notification-status" aria-hidden="true"></span><span class="notification-item-copy"><b>'+esc(item.title)+'</b><span>'+esc(item.body)+'</span><small>'+esc(item.actor_name||'Vetra')+' · '+esc(notificationDate(item.created_at))+'</small></span></button>').join("");
+}
+function notificationEmptyMarkup(filter) {
+  return '<div class="notification-empty"><span aria-hidden="true">♧</span><b>'+(filter==="unread"?"Tudo em dia":"Nenhuma notificação ainda")+'</b><small>'+(filter==="unread"?"Não há avisos pendentes de leitura.":"Novos treinos e retornos aparecerão aqui.")+'</small></div>';
+}
+function renderNotificationPopover(items) {
+  const popover=$("#notification-popover");
+  popover.innerHTML='<header class="notification-popover-head"><div><b>Notificações</b><small>'+notificationCount+' não lidas</small></div><button type="button" class="text-action notification-read-all" '+(notificationCount?"":"disabled")+'>Marcar todas como lidas</button></header><div class="notification-items">'+(items.length?notificationItemsMarkup(items):notificationEmptyMarkup("all"))+'</div><footer><button type="button" class="notification-see-all">Ver todas</button></footer>';
+}
+async function refreshNotificationBell() {
+  if(!user)return;
+  try{
+    const data=await api("/api/notifications?limit=8");
+    notificationCount=data.unreadCount||0;
+    const badge=$("#notification-badge"),button=$("#notifications-button");
+    badge.textContent=notificationCount>99?"99+":String(notificationCount);badge.hidden=notificationCount===0;
+    button.setAttribute("aria-label",notificationCount?"Notificações, "+notificationCount+" não lidas":"Notificações");
+    if(button.getAttribute("aria-expanded")==="true")renderNotificationPopover(data.notifications||[]);
+  }catch(error){if(error.status===401)notificationCount=0;if($("#notifications-button").getAttribute("aria-expanded")==="true")$("#notification-popover").innerHTML='<div class="notification-error" role="status"><b>Não foi possível carregar as notificações.</b><button type="button" class="secondary-button notification-retry">Tentar novamente</button></div>';}
+}
+async function openNotification(item) {
+  $("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");
+  try{
+    await api("/api/notifications",{method:"POST",body:JSON.stringify({action:"read",id:item.dataset.notificationId})});
+    const date=item.dataset.notificationDate,workout=item.dataset.notificationWorkout;
+    await refreshNotificationBell();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!workout){location.hash="records";return;}
+    const week=iso(monday(localDate(date)));
+    location.hash=panelLink("calendar",{week,day:date,workout});
+  }catch(error){toast(error.message,true);}
+}
+async function notificationsPage(box) {
+  const filter=viewParams().get("filter")==="unread"?"unread":"all";
+  const data=await api("/api/notifications?limit=50&offset=0&filter="+filter);
+  notificationCount=data.unreadCount||0;
+  const badge=$("#notification-badge"),button=$("#notifications-button");badge.textContent=notificationCount>99?"99+":String(notificationCount);badge.hidden=notificationCount===0;button.setAttribute("aria-label",notificationCount?"Notificações, "+notificationCount+" não lidas":"Notificações");
+  const filters='<div class="notification-page-actions"><div class="tabs notification-filters" role="group" aria-label="Filtrar notificações"><button type="button" class="tab-button '+(filter==="all"?"active":"")+'" data-notification-filter="all" aria-pressed="'+String(filter==="all")+'">Todas</button><button type="button" class="tab-button '+(filter==="unread"?"active":"")+'" data-notification-filter="unread" aria-pressed="'+String(filter==="unread")+'">Não lidas'+(notificationCount?' ('+notificationCount+')':'')+'</button></div><button type="button" class="secondary-button notification-read-all" '+(notificationCount?"":"disabled")+'>Marcar todas como lidas</button></div>';
+  box.innerHTML=heading("Notificações","Treinos publicados, registros e retornos da sua equipe.")+filters+'<section class="surface-card notification-center"><div class="notification-items">'+((data.notifications||[]).length?notificationItemsMarkup(data.notifications):notificationEmptyMarkup(filter))+'</div></section>'+(data.hasMore?'<div class="notification-load-more-wrap"><button type="button" class="secondary-button notification-load-more" data-offset="'+data.nextOffset+'" data-filter="'+filter+'">Carregar mais</button></div>':'');
+}
 const panelDateShift = (date, amount) => {
   const day = localDate(date);
   day.setDate(day.getDate() + amount);
@@ -543,7 +588,7 @@ async function weekAgendaPage(box) {
     days.includes(today) ? today : all[0]?.workout_date || first;
   const sessions = all.filter(workout => workout.workout_date === day);
   const drafts = athlete ? [] : all.filter(workout => workout.status === "planned");
-  const selectedWorkout = athlete && (sessions.find(w => w.id === viewParams().get("workout")) || sessions[0]);
+  const selectedWorkout = sessions.find(w => w.id === viewParams().get("workout")) || (athlete ? sessions[0] : null);
   const agendaRoute = (week, date, person, workout = "") => {
     const params = new URLSearchParams({ week });
     if (date) params.set("day", date);
@@ -606,7 +651,13 @@ async function weekAgendaPage(box) {
       showInline(workout, button);
     };
   });
-  if (selectedWorkout) showInline(selectedWorkout);
+  if (selectedWorkout) {
+    if (athlete) showInline(selectedWorkout);
+    else {
+      const trigger=$$('[data-agenda-workout]',box).find(button=>button.dataset.agendaWorkout===selectedWorkout.id);
+      if(trigger)openWorkoutDetails(selectedWorkout,trigger,"Voltar à agenda");
+    }
+  }
   const publish = $("#release-week", box);
   if (publish) publish.onclick = () => releaseAgendaWeek(first, selected, drafts, () => navigate("calendar"));
   const prescriber = $("#new-workout", box);
@@ -837,7 +888,24 @@ async function release(id){try{await api("/api/trainer/workouts",{method:"PATCH"
 async function logout(){try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}user=null;location.hash="";auth("login","Você saiu da sua conta.");loadProviders();}
 function setSidebarOpen(open){const side=$("#sidebar"),toggle=$("#mobile-menu");side.classList.toggle("open",open);toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Fechar menu":"Abrir menu");$("#sidebar-backdrop").setAttribute("aria-hidden",String(!open));}
 $("#sidebar").addEventListener("click",e=>{if(e.target.closest("#close-sidebar")){setSidebarOpen(false);$("#mobile-menu").focus();return;}const b=e.target.closest(".nav-item[data-page]");if(b)location.hash=b.dataset.page;});
-$("#mobile-menu").onclick=()=>setSidebarOpen(!$("#sidebar").classList.contains("open"));$("#sidebar-backdrop").onclick=()=>{setSidebarOpen(false);$("#mobile-menu").focus();};document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sidebar").classList.contains("open")){setSidebarOpen(false);$("#mobile-menu").focus();}});$("#top-avatar").onclick=()=>navigate("profile");$("#logout").onclick=logout;
+$("#mobile-menu").onclick=()=>setSidebarOpen(!$("#sidebar").classList.contains("open"));$("#sidebar-backdrop").onclick=()=>{setSidebarOpen(false);$("#mobile-menu").focus();};
+$("#notifications-button").onclick=async()=>{const button=$("#notifications-button"),popover=$("#notification-popover"),open=button.getAttribute("aria-expanded")==="true";button.setAttribute("aria-expanded",String(!open));popover.hidden=open;if(!open)await refreshNotificationBell();};
+document.addEventListener("click",async e=>{
+ const item=e.target.closest(".notification-item");
+ if(item){await openNotification(item);return;}
+ const markAll=e.target.closest(".notification-read-all");
+ if(markAll&&!markAll.disabled){try{await api("/api/notifications",{method:"POST",body:JSON.stringify({action:"read-all"})});await refreshNotificationBell();if(page==="notifications")await navigate(location.hash.slice(1));}catch(error){toast(error.message,true);}return;}
+ if(e.target.closest(".notification-see-all")){$("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");location.hash="notifications";return;}
+ const filter=e.target.closest("[data-notification-filter]");
+ if(filter){location.hash=panelLink("notifications",{filter:filter.dataset.notificationFilter});return;}
+ if(e.target.closest(".notification-retry")){await refreshNotificationBell();return;}
+ const more=e.target.closest(".notification-load-more");
+ if(more){more.disabled=true;try{const data=await api("/api/notifications?limit=50&offset="+encodeURIComponent(more.dataset.offset)+"&filter="+encodeURIComponent(more.dataset.filter)),list=$(".notification-center .notification-items");list.insertAdjacentHTML("beforeend",notificationItemsMarkup(data.notifications||[]));if(data.hasMore)more.dataset.offset=String(data.nextOffset);else more.remove();}catch(error){toast(error.message,true);more.disabled=false;}return;}
+ const menu=$("#notification-menu");
+ if(menu&&!menu.contains(e.target)&&$("#notifications-button").getAttribute("aria-expanded")==="true"){$("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#notification-popover")&&!$("#notification-popover").hidden){$("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");$("#notifications-button").focus();return;}if(e.key==="Escape"&&$("#sidebar").classList.contains("open")){setSidebarOpen(false);$("#mobile-menu").focus();}});
+$("#top-avatar").onclick=()=>navigate("profile");$("#logout").onclick=logout;
 window.addEventListener("hashchange",()=>{if(user)navigate(location.hash.slice(1));});
 async function initialize(){
  restoreOAuthPage();
