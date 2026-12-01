@@ -147,3 +147,8 @@ body[data-role="athlete"] .workspace-label{color:#8ecdbd}
 .workout-details-prescription h3{font-size:14px;margin:0 0 8px}
 .workout-details-prescription p{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 18px}
 .workout-details button{min-height:44px}
+
+.trainer-agenda-filter{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.trainer-agenda-filter label{font-weight:700;font-size:13px}
+.trainer-agenda-filter select{min-height:44px;width:min(100%,260px);font-size:13px}
+.trainer-agenda-filter select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}

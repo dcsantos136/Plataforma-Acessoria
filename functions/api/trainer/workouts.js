@@ -2,8 +2,26 @@ import { reply, parseJson, requireUser, sameOrigin } from "../../_lib/auth.js";
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "treinador(a)"); if (error) return error;
   const url = new URL(request.url), start = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("start")||"") ? url.searchParams.get("start") : new Date().toISOString().slice(0,10);
-  const rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.athlete_id,u.name AS athlete_name FROM workouts w JOIN users u ON u.id=w.athlete_id WHERE w.trainer_id=? AND w.workout_date>=? AND w.workout_date<date(?,'+7 day') ORDER BY w.workout_date,u.name").bind(user.user_id,start,start).all();
-  return reply({ workouts: rows.results||[], start });
+  const agenda = url.searchParams.get("view") === "agenda";
+  const activeAthletes = agenda
+    ? "AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')"
+    : "";
+  const workouts = env.DB.prepare(
+    "SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.athlete_id,u.name AS athlete_name " +
+    "FROM workouts w JOIN users u ON u.id=w.athlete_id " +
+    "WHERE w.trainer_id=? AND w.workout_date>=? AND w.workout_date<date(?,'+7 day') " +
+    activeAthletes + " ORDER BY w.workout_date,u.name,w.created_at"
+  ).bind(user.user_id,start,start);
+  if (!agenda) return reply({ workouts: (await workouts.all()).results || [], start });
+
+  const [rows, roster] = await Promise.all([
+    workouts.all(),
+    env.DB.prepare(
+      "SELECT u.id,u.name FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id " +
+      "WHERE ta.trainer_id=? AND ta.status='active' ORDER BY u.name COLLATE NOCASE,u.id"
+    ).bind(user.user_id).all(),
+  ]);
+  return reply({ workouts: rows.results || [], athletes: roster.results || [], start });
 }
 export async function onRequestPost({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);

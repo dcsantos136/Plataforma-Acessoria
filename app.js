@@ -98,13 +98,13 @@ async function athleteWorkoutsPage(box){const [upcoming,history]=await Promise.a
 async function athleteCalendarPage(box){const weekStart=monday(start),dayList=Array.from({length:7},(_,i)=>{const day=new Date(weekStart);day.setDate(day.getDate()+i);return day;}),d=await api("/api/athlete/workouts?view=calendar&start="+iso(weekStart));box.innerHTML=heading("Agenda","Sua programação semanal, organizada por dia.")+'<section class="surface-card"><div class="surface-head"><span class="week-title">'+fmt(iso(dayList[0]))+' — '+fmt(iso(dayList[6]))+'</span><div class="week-nav"><button id="athlete-prev-week" aria-label="Semana anterior">‹</button><button id="athlete-next-week" aria-label="Próxima semana">›</button></div></div><div class="athlete-calendar-list">'+dayList.map(day=>{const key=iso(day),items=d.workouts.filter(w=>String(w.workout_date).slice(0,10)===key);return '<section class="athlete-calendar-day '+(key===iso(new Date())?"today":"")+'"><div class="athlete-day-date"><small>'+day.toLocaleDateString("pt-BR",{weekday:"long"})+'</small><b>'+day.toLocaleDateString("pt-BR",{day:"2-digit",month:"short"})+'</b></div><div class="athlete-day-workouts">'+(items.length?items.map(w=>'<button type="button" class="calendar-workout athlete-calendar-workout" data-workout-id="'+esc(w.id)+'" aria-haspopup="dialog"><span><b>'+esc(w.title)+'</b><small>'+esc(w.modality)+' · '+({released:"Liberado",completed:"Concluído",missed:"Não realizado"}[w.status]||"")+'</small></span><span class="workout-open-icon" aria-hidden="true">›</span></button>').join(""):'<div class="calendar-empty">Dia livre</div>')+'</div></section>';}).join("")+'</div></section>';
  const workoutsById=new Map(d.workouts.map(workout=>[workout.id,workout]));
  $$(".athlete-calendar-workout",box).forEach(button=>{
-   button.onclick=()=>openAthleteWorkoutDetails(workoutsById.get(button.dataset.workoutId),button);
+   button.onclick=()=>openWorkoutDetails(workoutsById.get(button.dataset.workoutId),button);
  });
  $("#athlete-prev-week").onclick=()=>{start.setDate(start.getDate()-7);navigate("calendar");};$("#athlete-next-week").onclick=()=>{start.setDate(start.getDate()+7);navigate("calendar");};}
-function openAthleteWorkoutDetails(workout, trigger) {
+function openWorkoutDetails(workout, trigger) {
   if (!workout) return;
   const date = localDate(workout.workout_date).toLocaleDateString("pt-BR", { dateStyle: "long" });
-  const planned = workout.status === "released";
+  const planned = workout.status === "released" || workout.status === "planned";
   const duration = Number(workout.duration_minutes);
   const distance = Number(workout.distance_km);
   const rows = [
@@ -112,6 +112,7 @@ function openAthleteWorkoutDetails(workout, trigger) {
     ["Tipo", workout.modality || "Treino"],
   ];
   if (workout.trainer_name) rows.push(["Treinador", workout.trainer_name]);
+  if (workout.athlete_name) rows.push(["Aluno", workout.athlete_name]);
   if (Number.isFinite(duration) && duration > 0) {
     rows.push([planned ? "Duração prescrita" : "Duração no registro", duration.toLocaleString("pt-BR") + " min"]);
   }
@@ -164,8 +165,67 @@ async function workoutsPage(box){const pair=await Promise.all([api("/api/trainer
  const week=()=>{$("#workout-tab").innerHTML='<section class="surface-card"><div class="surface-head"><span class="week-title">'+fmt(iso(start))+' — '+fmt(iso(new Date(start.getTime()+6*86400000)))+'</span><div class="week-nav"><button id="prev-week">‹</button><button id="next-week">›</button></div></div><div class="upcoming-list">'+(d.workouts.map(w=>workoutRow(w)+(w.status==="planned"?'<button class="text-action release-button" data-id="'+w.id+'">Liberar</button>':"")).join("")||'<div class="empty-state"><strong>Nenhum treino nesta semana</strong>Prescreva uma sessão para montar a rotina.</div>')+'</div></section>';$("#prev-week").onclick=()=>{start.setDate(start.getDate()-7);navigate("workouts");};$("#next-week").onclick=()=>{start.setDate(start.getDate()+7);navigate("workouts");};$$(".release-button").forEach(b=>b.onclick=()=>release(b.dataset.id));};
  const plans=()=>{$("#workout-tab").innerHTML='<div class="surface-head"><span class="week-title">Ciclos e objetivos de treinamento</span><button class="secondary-button" id="new-plan">＋ Novo ciclo</button></div><div class="athlete-grid">'+(pair[1].plans.map(p=>'<article class="athlete-card"><div class="athlete-card-top"><div class="stat-icon">▤</div><div><h3>'+esc(p.title)+'</h3><p>'+esc(p.athlete_name)+' · Início '+fmt(p.start_date)+'</p></div><span class="status-pill '+p.status+'">'+(p.status==="released"?"Liberado":"Rascunho")+'</span></div><div class="athlete-metrics"><div><b>'+p.workout_count+'</b><small>Treinos vinculados</small></div></div></article>').join("")||'<div class="surface-card empty-state"><strong>Nenhum ciclo criado</strong>Organize o período de treinamento dos atletas.</div>')+'</div>';$("#new-plan").onclick=openPlan;};
  week();$$(".tab-button").forEach(b=>b.onclick=()=>{$$(".tab-button").forEach(x=>x.classList.toggle("active",x===b));b.dataset.tab==="week"?week():plans();});$("#new-workout").onclick=openWorkout;}
-async function calendarPage(box){const d=await api("/api/trainer/workouts?start="+iso(start)),days=Array.from({length:7},(_,i)=>{const x=new Date(start);x.setDate(x.getDate()+i);return x;});box.innerHTML=heading("Agenda","Uma visão semanal das sessões planejadas para sua equipe.",'<button class="primary-button" id="new-workout">＋ Prescrever treino</button>')+'<section class="surface-card"><div class="surface-head"><span class="week-title">'+fmt(iso(start))+' — '+fmt(iso(days[6]))+'</span><div class="week-nav"><button id="prev-week">‹</button><button id="next-week">›</button></div></div><div class="week-calendar"><div class="calendar-grid">'+days.map(day=>{const dayIso=iso(day),items=d.workouts.filter(w=>String(w.workout_date).slice(0,10)===dayIso);return '<div class="day-column '+(dayIso===iso(new Date())?"today":"")+'"><div class="day-heading"><small>'+day.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")+'</small><b>'+day.getDate()+'</b></div>'+(items.map(w=>'<div class="calendar-workout"><b>'+esc(w.title)+'</b><small>'+esc(w.athlete_name)+'</small></div>').join("")||'<div class="calendar-empty">Sem treino</div>')+'</div>';}).join("")+'</div></div></section>';
- $("#new-workout").onclick=openWorkout;$("#prev-week").onclick=()=>{start.setDate(start.getDate()-7);navigate("calendar");};$("#next-week").onclick=()=>{start.setDate(start.getDate()+7);navigate("calendar");};}
+let trainerAgendaAthlete = "";
+
+async function calendarPage(box) {
+  const weekStart = monday(start);
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(weekStart);
+    day.setDate(day.getDate() + index);
+    return day;
+  });
+  const { workouts, athletes } = await api("/api/trainer/workouts?view=agenda&start=" + iso(weekStart));
+  const workoutsById = new Map(workouts.map(workout => [workout.id, workout]));
+  const status = { planned: "Rascunho", released: "Liberado", completed: "Concluído", missed: "Não realizado" };
+  box.innerHTML = heading("Agenda", "Treinos da semana organizados por dia e aluno.",
+    '<button class="primary-button" id="new-workout">＋ Prescrever treino</button>') +
+    '<section class="surface-card"><div class="surface-head">' +
+    '<span class="week-title">' + fmt(iso(weekStart)) + " — " + fmt(iso(days[6])) + '</span>' +
+    '<div class="week-nav"><button id="prev-week" aria-label="Semana anterior">‹</button>' +
+    '<button id="next-week" aria-label="Próxima semana">›</button></div></div>' +
+    '<div class="trainer-agenda-filter"><label for="agenda-athlete">Aluno</label>' +
+    '<select class="filter-select" id="agenda-athlete"><option value="">Todos os alunos</option>' +
+    athletes.map(athlete => '<option value="' + esc(athlete.id) + '">' + esc(athlete.name) + '</option>').join("") +
+    '</select></div><div id="trainer-agenda-days" class="athlete-calendar-list"></div></section>';
+  const filter = $("#agenda-athlete", box);
+  filter.value = athletes.some(athlete => athlete.id === trainerAgendaAthlete) ? trainerAgendaAthlete : "";
+  const week = $("#trainer-agenda-days", box);
+
+  function draw() {
+    trainerAgendaAthlete = filter.value;
+    const visible = workouts.filter(workout => !filter.value || workout.athlete_id === filter.value);
+    if (!visible.length) {
+      const message = !athletes.length ? "Vincule um aluno para começar a montar a agenda." :
+        filter.value ? "Este aluno ainda não tem treinos na semana selecionada." : "Nenhum treino nesta semana.";
+      week.innerHTML = '<div class="empty-state"><p role="status">' + esc(message) + '</p></div>';
+      return;
+    }
+
+    week.innerHTML = days.map(day => {
+      const date = iso(day);
+      const sessions = visible.filter(workout => workout.workout_date === date);
+      return '<section class="athlete-calendar-day ' + (date === iso(new Date()) ? "today" : "") + '">' +
+        '<div class="athlete-day-date"><small>' + esc(day.toLocaleDateString("pt-BR", { weekday: "long" })) +
+        '</small><b>' + esc(fmt(date)) + '</b></div><div class="athlete-day-workouts">' +
+        (sessions.length ? sessions.map(workout =>
+          '<button type="button" class="calendar-workout athlete-calendar-workout" data-workout-id="' +
+          esc(workout.id) + '" aria-haspopup="dialog"><span><b>' + esc(workout.title) + '</b>' +
+          '<small>' + esc(workout.athlete_name) + ' · ' + esc(status[workout.status] || "Treino") +
+          '</small></span><span class="workout-open-icon" aria-hidden="true">›</span></button>'
+        ).join("") : '<div class="calendar-empty">Sem treinos</div>') + '</div></section>';
+    }).join("");
+  }
+
+  week.onclick = event => {
+    const button = event.target.closest("[data-workout-id]");
+    if (button) openWorkoutDetails(workoutsById.get(button.dataset.workoutId), button);
+  };
+  filter.onchange = draw;
+  $("#new-workout", box).onclick = () => openWorkout();
+  $("#prev-week", box).onclick = () => { start.setDate(start.getDate() - 7); navigate("calendar"); };
+  $("#next-week", box).onclick = () => { start.setDate(start.getDate() + 7); navigate("calendar"); };
+  draw();
+}
 async function feedbackPage(box){const d=await api("/api/trainer/feedback");$("#feedback-count").style.display=d.feedback.some(f=>!f.coach_seen_at)?"block":"none";box.innerHTML=heading("Feedbacks","Acompanhe a percepção dos atletas e devolva orientação para a próxima sessão.")+'<section class="surface-card"><div class="surface-head"><h2>Comentários recentes</h2><span class="week-title">'+d.feedback.filter(f=>!f.coach_seen_at).length+' sem leitura</span></div><div class="feedback-list">'+(d.feedback.map(f=>'<article class="feedback-row"><div class="avatar">'+initials(f.athlete_name)+'</div><div><b>'+esc(f.athlete_name)+' · '+esc(f.title)+'</b><small>'+fmt(f.workout_date)+(f.effort?" · esforço "+f.effort+"/10":"")+'</small><p>'+esc(f.body)+'</p>'+(f.coach_reply?'<div class="coach-reply"><b>Sua resposta</b><p>'+esc(f.coach_reply)+'</p><small>Atualizada em '+fmt(f.coach_reply_at)+'</small></div>':"")+'</div><div class="feedback-row-actions"><button class="secondary-button reply-feedback" data-id="'+esc(f.id)+'" data-athlete="'+esc(f.athlete_name)+'" data-title="'+esc(f.title)+'" data-date="'+esc(f.workout_date)+'" data-body="'+esc(f.body)+'" data-reply="'+esc(f.coach_reply||"")+'">'+(f.coach_reply?"Editar resposta":"Responder")+'</button>'+(!f.coach_seen_at?'<button class="text-action seen-button" data-id="'+esc(f.id)+'">Marcar como lido</button>':"")+'</div></article>').join("")||'<div class="empty-state"><div class="empty-icon">◌</div><strong>Seus feedbacks aparecem aqui</strong>Os comentários dos atletas ficam reunidos nesta página.</div>')+'</div></section>';
  $$(".seen-button").forEach(b=>b.onclick=async()=>{try{await api("/api/trainer/feedback",{method:"POST",body:JSON.stringify({id:b.dataset.id})});navigate("feedback");}catch(e){toast(e.message,true);}});$$(".reply-feedback",box).forEach(b=>b.onclick=()=>openCoachReply(b.dataset));}
 async function reportsPage(box){const d=await api("/api/trainer/overview");box.innerHTML=heading("Relatórios","Indicadores para acompanhar o ritmo da sua assessoria.")+'<div class="stats-grid">'+stat("Atletas ativos",d.stats.athletes,"♧","Dados da equipe")+stat("Treinos na semana",d.stats.upcoming,"▤","Planejados e liberados")+stat("Treinos concluídos",d.stats.completed,"✓","Últimos 7 dias")+stat("Distância registrada",Number(d.stats.km).toLocaleString("pt-BR")+" km","↗","Últimos 7 dias")+'</div><section class="surface-card"><div class="surface-head"><h2>Visão da equipe</h2><span class="week-title">Indicadores atuais</span></div><div class="settings-row"><b>Atletas vinculados</b><span>'+d.stats.athletes+'</span></div><div class="settings-row"><b>Treinos concluídos</b><span>'+d.stats.completed+'</span></div><div class="settings-row"><b>Distância registrada</b><span>'+Number(d.stats.km).toLocaleString("pt-BR")+' km</span></div></section>';}
