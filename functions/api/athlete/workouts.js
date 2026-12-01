@@ -17,11 +17,11 @@ export async function onRequestGet({ request, env }) {
     if (!activityDate) return reply({ error: "Informe o dia da atividade." }, 400);
     rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.title,w.modality,w.status FROM workouts w WHERE w.athlete_id=? AND w.status IN ('released','completed') AND w.workout_date=? ORDER BY w.created_at DESC LIMIT 30").bind(user.user_id, activityDate).all();
   } else if (view === "history") {
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status IN ('completed','missed') ORDER BY w.workout_date DESC,w.created_at DESC LIMIT 100").bind(user.user_id).all();
+    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status IN ('completed','missed') ORDER BY w.workout_date DESC,w.created_at DESC LIMIT 100").bind(user.user_id).all();
   } else if (view === "calendar") {
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.workout_date>=? AND w.workout_date<date(?,'+7 day') AND w.status IN ('released','completed','missed') ORDER BY w.workout_date,w.created_at").bind(user.user_id, start, start).all();
+    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.workout_date>=? AND w.workout_date<date(?,'+7 day') AND w.status IN ('released','completed','missed') ORDER BY w.workout_date,w.created_at").bind(user.user_id, start, start).all();
   } else {
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status='released' AND w.workout_date>=? ORDER BY w.workout_date,w.created_at LIMIT 100").bind(user.user_id, today).all();
+    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status='released' AND w.workout_date>=? ORDER BY w.workout_date,w.created_at LIMIT 100").bind(user.user_id, today).all();
   }
 
   return reply({ workouts: rows.results || [], view, start });
@@ -38,8 +38,10 @@ export async function onRequestPatch({ request, env }) {
     return reply({ error: "Não foi possível identificar o treino." }, 400);
   }
 
-  const duration = data.durationMinutes === "" || data.durationMinutes == null ? null : Number(data.durationMinutes);
-  const distance = data.distanceKm === "" || data.distanceKm == null ? null : Number(data.distanceKm);
+  const outcome = data.outcome ?? "completed";
+  if (!["completed","partial","missed"].includes(outcome)) return reply({ error: "Escolha um resultado válido." }, 400);
+  const duration = outcome === "missed" || data.durationMinutes === "" || data.durationMinutes == null ? null : Number(data.durationMinutes);
+  const distance = outcome === "missed" || data.distanceKm === "" || data.distanceKm == null ? null : Number(data.distanceKm);
   if (duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 1440)) {
     return reply({ error: "Informe uma duração entre 1 e 1.440 minutos." }, 400);
   }
@@ -47,8 +49,8 @@ export async function onRequestPatch({ request, env }) {
     return reply({ error: "Informe uma distância entre 0 e 1.000 km." }, 400);
   }
 
-  const result = await env.DB.prepare("UPDATE workouts SET status='completed',duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=? WHERE id=? AND athlete_id=? AND status='released'")
-    .bind(duration, distance, duration, distance, id, user.user_id).run();
+  const result = await env.DB.prepare("UPDATE workouts SET status=?,execution_outcome=?,duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=? WHERE id=? AND athlete_id=? AND status='released'")
+    .bind(outcome === "missed" ? "missed" : "completed", outcome, duration, distance, duration, distance, id, user.user_id).run();
   if (!result.meta?.changes) return reply({ error: "Treino não encontrado ou já concluído." }, 404);
   return reply({ ok: true });
 }

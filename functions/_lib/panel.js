@@ -31,7 +31,7 @@ export function panelPeriods(params, today = panelToday()) {
   };
 }
 
-const workoutFields = `w.id,w.athlete_id,w.workout_date,w.modality,w.title,w.prescription,w.status,
+const workoutFields = `w.id,w.athlete_id,w.workout_date,w.modality,w.title,w.prescription,w.status,w.execution_outcome,
   athlete.name AS athlete_name,trainer.name AS trainer_name`;
 const workoutUsers = "JOIN users athlete ON athlete.id=w.athlete_id JOIN users trainer ON trainer.id=w.trainer_id";
 const activeRoster = `EXISTS (SELECT 1 FROM trainer_athletes ta
@@ -66,5 +66,5 @@ export function summarizeExecutions(rows) {
       measured: measured.length,
     };
   };
-  return { completed: rows.length, duration: sum("duration_minutes", 1), distance: sum("distance_km", 3) };
+  return { completed: rows.filter(row => row.execution_outcome !== 'partial').length, duration: sum("duration_minutes", 1), distance: sum("distance_km", 3) };
 }

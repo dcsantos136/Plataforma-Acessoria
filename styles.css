@@ -458,3 +458,102 @@ body[data-role="trainer"] .next-action .primary-button:hover{background:#1e3d33}
   .panel-person-arrow { max-width: 60px; text-align: right; }
   .panel-profile-fields { grid-template-columns: 1fr; }
 }
+/* Interface escolhida para a primeira versão da Vetra */
+.panel-heading .panel-kicker { margin: 0 0 5px; color: #246d5e; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .105em; }
+.panel-heading h1 { color: #102b40; font-size: clamp(1.8rem, 4vw, 2.55rem); letter-spacing: -.055em; }
+.panel-head-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.panel-date-chip { display: inline-flex; align-items: center; min-height: 40px; border: 1px solid #d4e3e2; border-radius: 10px; background: #fff; padding: 7px 10px; color: #355566; font-size: .78rem; font-weight: 750; }
+.panel-indicators { margin-top: 16px; }
+.panel-stat .stat-icon { background: #e6f2ec; color: #235f51; }
+.panel-stat-label { color: #395768; }
+.panel-stat-arrow { color: #246d5e; }
+.panel-context { background: #eaf3f0; border-color: #cfdfda; margin: 16px 0; }
+.panel-navy-button,.panel-lime-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; padding: 7px 12px; background: #102b40; color: #fff; text-decoration: none; font-weight: 750; }
+.panel-lime-button { background: #d5f46c; color: #18292a; }
+.panel-total { display: flex; align-items: center; min-height: 74px; padding: 12px 16px; background: #fff; border: 1px solid #d4e3e2; color: #102b40; }
+.panel-total > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; width: 100%; }
+.panel-total strong { order: -1; margin: 0; font-size: 1.5rem; }
+.panel-total span,.panel-total small { color: #3f5d6b; }
+.panel-notice { border-left: 3px solid #72aa9a; border-radius: 5px; background: #edf5f2; padding: 10px 12px; color: #345e57; font-size: .82rem; }
+.panel-people { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.panel-person,.roster-person { min-width: 0; }
+.panel-person strong { overflow-wrap: anywhere; }
+.panel-profile-hero { background: linear-gradient(120deg,#fff,#eff7f4); }
+.panel-profile-fields dd { color: #244455; }
+.panel-back { color: #246d5e; }
+.panel-workout-value { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.panel-filter-chips,.agenda-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.panel-filter-chips button,.agenda-filters button { display: flex; align-items: center; gap: 6px; min-height: 44px; border-radius: 100px; border: 1px solid #d7e3e3; background: #fff; color: #274e5d; padding: 5px 10px; font-weight: 700; font-size: .8rem; }
+.panel-filter-chips button[aria-pressed="true"],.agenda-filters button[aria-pressed="true"] { background: #e2f2eb; border-color: #92bfb1; color: #1a584b; }
+.filter-count { display: inline-grid; place-items: center; min-width: 23px; min-height: 23px; background: #eaf0f2; border-radius: 50%; padding: 2px 5px; color: #3c5b69; font-size: .73rem; font-weight: 800; }
+.panel-quick-nav,.task-navigation-inline { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 16px; border-radius: 12px; background: #e8eff0; padding: 4px; }
+.panel-quick-nav a,.task-navigation-inline a { min-height: 44px; border-radius: 9px; padding: 7px 12px; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; color: #294a59; font-weight: 750; }
+.panel-quick-nav a[aria-current],.task-navigation-inline a[aria-current] { background: #102b40; color: #fff; }
+.task-navigation-mobile { display: none; }
+.agenda-week { padding: clamp(12px, 2.5vw, 20px); }
+.agenda-week-head,.agenda-current,.records-group > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.agenda-week-head h2,.agenda-current h2,.records-group h2 { margin: 0; font-size: 1.08rem; color: #102b40; }
+.agenda-week-head p,.agenda-current p,.records-group > p { margin: .25rem 0 0; color: #405d69; font-size: .82rem; }
+.agenda-day-strip { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; margin: 12px 0; }
+.agenda-day-strip button { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 4px 0; min-width: 0; min-height: 61px; border-radius: 9px; border: 1px solid transparent; background: #f1f6f7; color: #375866; }
+.agenda-day-strip small { font-size: .64rem; text-transform: uppercase; font-weight: 750; }
+.agenda-day-strip strong { font-size: 1rem; }
+.agenda-day-strip i { width: 5px; height: 5px; border-radius: 50%; }
+.agenda-day-strip .has-session { background: #237968; }
+.agenda-day-strip button[aria-pressed="true"] { background: #102b40; color: white; }
+.agenda-day-strip button[aria-pressed="true"] .has-session { background: #d5f46c; }
+.agenda-current { display: grid; grid-template-columns: minmax(125px, .25fr) minmax(0,1fr); align-items: start; border-top: 1px solid #dce7e7; padding-top: 14px; margin-top: 12px; }
+.agenda-current header h2::first-letter { text-transform: uppercase; }
+.agenda-workouts { display: grid; gap: 8px; min-width: 0; }
+.agenda-workout-row { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; width: 100%; min-height: 68px; padding: 8px; border: 1px solid #dbe7e9; border-radius: 12px; color: #244455; background: #fff; text-align: left; }
+.agenda-workout-row:hover,.agenda-workout-row[aria-expanded="true"] { border-color: #8dbbab; background: #f7fbf9; }
+.agenda-date-box { display: grid; place-content: center; justify-items: center; color: #245c50; background: #eaf4ee; border-radius: 9px; width: 43px; height: 43px; }
+.agenda-date-box small { font-size: .65rem; text-transform: uppercase; }
+.agenda-workout-title strong,.agenda-workout-title small { display:block; overflow-wrap: anywhere; }
+.agenda-workout-title small { margin-top: 3px; font-size: .75rem; color: #3c5967; }
+.agenda-empty,.agenda-current .agenda-empty { margin: 0; border: 1px dashed #c0d1d6; border-radius: 10px; background: #fafcfc; color: #385563; padding: 14px; text-align: center; }
+.agenda-week > .panel-filter { width: min(100%,300px); margin: 0 0 10px; }
+.workout-full-detail { padding: 13px; border: 1px solid #d7e5e6; border-radius: 12px; background: #fbfdfd; overflow-wrap: anywhere; }
+.workout-full-detail > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.workout-full-detail h3 { color: #102b40; margin: 4px 0; font-size: 1.16rem; }
+.workout-full-detail p,.workout-detail-block p { margin: 4px 0; color: #345463; font-size: .84rem; line-height: 1.5; }
+.workout-message { white-space: pre-wrap; }
+.workout-detail-block { padding: 10px 11px; background: #fff; border: 1px solid #e0e8e9; border-radius: 8px; margin-top: 9px; }
+.workout-detail-block.prescription { background: #edf5f2; border-left: 3px solid #398e7b; }
+.workout-detail-block.feedback { background: #edf4fb; }
+.workout-detail-block.pending { background: #faf3e5; }
+.workout-detail-block h4 { margin: 0 0 6px; color: #234658; font-size: .86rem; }
+.workout-measures { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.workout-measures span { border-radius: 7px; background: #dfeee9; padding: 5px 8px; color: #284f48; font-size: .73rem; }
+.workout-measures strong { padding-left: 3px; }
+.workout-detail-action { margin-top: 10px; min-height: 44px; }
+.workout-details .modal-head form { margin-left: auto; }
+.workout-details .modal-close { position: static; }
+.records-group { padding: 14px; margin-bottom: 12px; }
+.records-group > header { margin-bottom: 9px; }
+.record-state { font-size: .77rem; text-align: right; color: #285d50; }
+.roster-person { border: 1px solid #d6e3ee; border-radius: 14px; background: #fff; }
+.roster-person .panel-person { border: 0; }
+.roster-level { min-height: 44px; margin: 0 12px 4px; }
+.roster-filters { justify-content: flex-start; flex-wrap: wrap; gap: 12px; }
+.roster-filters label { display: flex; flex-direction: column; gap: 4px; color: #385766; font-weight: 750; font-size: .8rem; }
+.coach-preference { flex-wrap: wrap; }
+.panel-quick-nav a:focus-visible,.task-navigation a:focus-visible,.agenda-day-strip button:focus-visible,.agenda-filters button:focus-visible,.panel-filter-chips button:focus-visible,.agenda-workout-row:focus-visible { outline: 3px solid #258379; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .panel-people { grid-template-columns: 1fr; }
+  .panel-head-tools { justify-content: flex-start; }
+  .agenda-current { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .task-navigation-inline { display: none; }
+  .task-navigation-mobile { position: fixed; z-index: 16; bottom: 0; inset-inline: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 6px 7px calc(6px + env(safe-area-inset-bottom)); background: #132c25; border-top: 1px solid #496358; }
+  .task-navigation-mobile a { display: grid; justify-items: center; place-content: center; text-align: center; gap: 2px; min-height: 47px; border-radius: 12px; color: #f1f7f3; font-weight: 800; font-size: .82rem; text-decoration: none; }
+  .task-navigation-mobile a[aria-current] { background: #d5f46c; color: #1c342b; }
+  .task-navigation-mobile a span { font-size: .95rem; line-height: 1; }
+  .page-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 390px) {
+  .agenda-day-strip { gap: 3px; }
+  .agenda-workout-row { grid-template-columns: auto minmax(0,1fr); }
+  .agenda-workout-row .status-pill { grid-column: 2; justify-self: start; margin-top: -3px; }
+  .panel-workout-value { font-size: .76rem; gap: 4px; }
+  .roster-filters label { max-width: 100%; }
+}

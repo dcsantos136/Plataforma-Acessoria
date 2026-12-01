@@ -1,11 +1,29 @@
 import { baseUrl, randomToken, reply, parseJson, requireUser, sameOrigin, sha256, rateLimit } from "../../_lib/auth.js";
 import { emailIsConfigured, sendAthleteInvitation } from "../../_lib/email.js";
 
+function pendingInvitations(db, trainerId) {
+  return db.prepare("SELECT id,email,created_at,expires_at FROM athlete_invitations WHERE trainer_id=? AND status='pending' AND expires_at>? ORDER BY created_at DESC")
+    .bind(trainerId,new Date().toISOString()).all();
+}
+
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "treinador(a)"); if (error) return error;
+  if (new URL(request.url).searchParams.get("view") === "roster") {
+    const [roster, invitations] = await Promise.all([
+      env.DB.prepare(`SELECT u.id,u.name,ta.status,u.profile_photo IS NOT NULL AS has_photo,
+        ap.health_data_consent_at IS NOT NULL AS profile_shared,
+        CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,
+        CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ta.training_level END AS training_level
+        FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id
+        LEFT JOIN athlete_profiles ap ON ap.user_id=u.id
+        WHERE ta.trainer_id=? ORDER BY u.name COLLATE NOCASE,u.id`).bind(user.user_id).all(),
+      pendingInvitations(env.DB,user.user_id),
+    ]);
+    return reply({ athletes: roster.results, invitations: invitations.results, emailConfigured: emailIsConfigured(env) });
+  }
   const [rows, invitations] = await Promise.all([
     env.DB.prepare("SELECT u.id,u.name,u.email,u.gender,ta.status,ta.created_at,(SELECT COUNT(*) FROM workouts w WHERE w.trainer_id=ta.trainer_id AND w.athlete_id=ta.athlete_id AND w.status='completed') AS completed,(SELECT w.workout_date FROM workouts w WHERE w.trainer_id=ta.trainer_id AND w.athlete_id=ta.athlete_id AND w.workout_date>=date('now') ORDER BY w.workout_date LIMIT 1) AS next_workout,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN 1 ELSE 0 END AS profile_shared,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.birth_date END AS birth_date,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.weight_kg END AS weight_kg,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.height_cm END AS height_cm,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.health_notes ELSE '' END AS health_notes,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_goal ELSE '' END AS training_goal,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.goal_target_date END AS goal_target_date,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.primary_modality END AS primary_modality,ap.profile_completed_at FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id LEFT JOIN athlete_profiles ap ON ap.user_id=u.id WHERE ta.trainer_id=? ORDER BY u.name COLLATE NOCASE").bind(user.user_id).all(),
-    env.DB.prepare("SELECT id,email,created_at,expires_at FROM athlete_invitations WHERE trainer_id=? AND status='pending' AND expires_at>? ORDER BY created_at DESC").bind(user.user_id,new Date().toISOString()).all(),
+    pendingInvitations(env.DB,user.user_id),
   ]);
   return reply({ athletes: rows.results || [], invitations: invitations.results || [], emailConfigured: emailIsConfigured(env) });
 }

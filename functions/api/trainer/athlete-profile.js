@@ -9,6 +9,7 @@ export async function onRequestGet({ request, env }) {
   const today = panelToday();
   const profile = await env.DB.prepare(`SELECT u.id,u.name,u.profile_photo IS NOT NULL AS has_photo,
     ap.health_data_consent_at IS NOT NULL AS shared,
+    CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ta.training_level END AS training_level,
     CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,
     CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.primary_modality END AS primary_modality,
     CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_goal END AS training_goal,
@@ -22,9 +23,12 @@ export async function onRequestGet({ request, env }) {
   if (!profile) return reply({ error: "Perfil não encontrado." }, 404);
   if (!profile.shared) return reply({ profile });
   const { history } = panelPeriods(new URLSearchParams(), today);
-  const [next, recent] = await Promise.all([
+  const [next, recent, eligible] = await Promise.all([
     panelWorkouts(env.DB, user, { start: today }, { athleteId, next: true }).first(),
     panelWorkouts(env.DB, user, history, { athleteId, history: true }).all(),
+    env.DB.prepare(`SELECT COUNT(*) AS total FROM workouts
+      WHERE trainer_id=? AND athlete_id=? AND workout_date BETWEEN ? AND ? AND status IN ('released','completed','missed')`)
+      .bind(user.user_id,athleteId,history.start,history.end).first(),
   ]);
-  return reply({ profile, next, history, recent: summarizeExecutions(recent.results) });
+  return reply({ profile, next, history, recent: summarizeExecutions(recent.results), eligible: eligible.total });
 }

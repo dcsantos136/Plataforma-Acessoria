@@ -1,4 +1,5 @@
 import { reply, parseJson, requireUser, sameOrigin } from "../../_lib/auth.js";
+import { panelPeriods } from "../../_lib/panel.js";
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "treinador(a)"); if (error) return error;
   const url = new URL(request.url), start = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("start")||"") ? url.searchParams.get("start") : new Date().toISOString().slice(0,10);
@@ -42,6 +43,21 @@ export async function onRequestPatch({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error:"Origem não autorizada." },403);
   const { user, error }=await requireUser(request,env,"treinador(a)"); if(error)return error;
   const d=await parseJson(request),id=String(d?.id||"");
+  if (d?.action === "release-week") {
+    const periods = panelPeriods(new URLSearchParams({ week: String(d.week || "") }));
+    if (!periods || !Array.isArray(d.ids) || !d.ids.length ||
+        !d.ids.every(item => typeof item === "string" && /^[0-9a-f-]{36}$/i.test(item)) ||
+        (d.athleteId != null && (typeof d.athleteId !== "string" || d.athleteId.length > 80))) {
+      return reply({ error: "Os treinos a publicar são inválidos." },400);
+    }
+    const result = await env.DB.prepare(`UPDATE workouts SET status='released'
+      WHERE trainer_id=? AND status='planned' AND workout_date BETWEEN ? AND ?
+      AND id IN (SELECT value FROM json_each(?))
+      AND (? IS NULL OR athlete_id=?)
+      AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=workouts.trainer_id AND ta.athlete_id=workouts.athlete_id AND ta.status='active')`)
+      .bind(user.user_id,periods.week.start,periods.week.end,JSON.stringify(d.ids),d.athleteId ?? null,d.athleteId ?? null).run();
+    return reply({ ok: true, published: result.meta.changes });
+  }
   if(!/^[0-9a-f-]{36}$/i.test(id)||d?.action!=="release")return reply({error:"Ação inválida."},400);
   const result=await env.DB.prepare("UPDATE workouts SET status='released' WHERE id=? AND trainer_id=? AND status='planned'").bind(id,user.user_id).run();
   if(!result.meta?.changes)return reply({error:"Treino não encontrado ou já liberado."},404);

@@ -6,7 +6,11 @@ import { sha256 } from "../functions/_lib/auth.js";
 import { panelPeriods, panelToday, shiftPanelDate } from "../functions/_lib/panel.js";
 import { onRequestGet as panel } from "../functions/api/panel.js";
 import { onRequestGet as athleteProfile } from "../functions/api/trainer/athlete-profile.js";
-import { onRequestGet as coaches } from "../functions/api/athlete/coaches.js";
+import { onRequestGet as coaches, onRequestPatch as setCoach } from "../functions/api/athlete/coaches.js";
+import { onRequestPatch as setLevel } from "../functions/api/trainer/athlete-level.js";
+import { onRequestGet as workoutDetail } from "../functions/api/workout-detail.js";
+import { onRequestGet as records } from "../functions/api/records.js";
+import { onRequestPatch as release } from "../functions/api/trainer/workouts.js";
 import { onRequestPatch as complete } from "../functions/api/athlete/workouts.js";
 
 test("períodos do painel seguem as datas locais da assessoria", () => {
@@ -67,10 +71,11 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
     ('a','ana','strava','1','Corrida','2026-01-01',1890,4301,'strava'),
     ('b','bruno','strava','2','Corrida','2026-01-01',2150,9321,'strava');`);
 
-  const env = { DB: { prepare: sql => ({ bind: (...params) => ({
+  const env = { DB: { batch: async statements => statements.map(statement => statement.run()),
+    prepare: sql => ({ bind: (...params) => ({
     first: async () => db.prepare(sql).get(...params),
     all: async () => ({ results: db.prepare(sql).all(...params) }),
-    run: async () => ({ meta: db.prepare(sql).run(...params) }),
+    run: () => ({ meta: db.prepare(sql).run(...params) }),
   }) }) } };
   const call = (fn, actor, params = "", body) => fn({
     request: new Request("http://vetra.test/?" + params, body ? {
@@ -122,4 +127,67 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert.equal(linked.coaches[0].organization, "Horizonte");
   assert(!("email" in linked.coaches[0]));
   assert.deepEqual(await (await call(coaches, "davi")).json(), { coaches: [] });
+
+  assert.equal((await call(workoutDetail, "ana", "id=draft")).status, 404);
+  assert.equal((await call(workoutDetail, "coachA", "id=inactive")).status, 404);
+  assert.equal((await call(workoutDetail, "coachB", "id=" + manualId)).status, 404);
+  db.exec(`INSERT INTO workout_feedback(id,workout_id,athlete_id,body,effort)
+    VALUES ('entry','${manualId}','ana','Relato de execução',6);
+    INSERT INTO workout_coach_replies(feedback_id,trainer_id,body)
+    VALUES ('entry','coachA','Retorno do treinador');`);
+  const detail = await (await call(workoutDetail, "coachA", "id=" + manualId)).json();
+  assert.equal(detail.workout.prescribed_duration,70);
+  assert.equal(detail.workout.prescribed_distance,20);
+  assert.equal(detail.workout.recorded_duration,25);
+  assert.equal(detail.workout.recorded_distance,0);
+  assert.equal(detail.workout.athlete_comment,"Relato de execução");
+  assert.equal(detail.workout.coach_reply,"Retorno do treinador");
+  assert.equal((await (await call(workoutDetail, "ana", "id=strava")).json()).workout.recorded_distance,4.301);
+  assert.equal((await (await call(workoutDetail, "ana", "id=strava")).json()).workout.prescribed_distance,null);
+
+  const partial = "e7e131c7-2cdf-4ece-96dc-4df2eb0c3c3e";
+  const missed = "9876c2f6-47be-4780-b92f-19029b6761f1";
+  addWorkout.run(partial,"coachA","ana",yesterday,"Parcial","released");
+  addWorkout.run(missed,"coachA","ana",yesterday,"Ausência","released");
+  assert.equal((await call(complete, "ana", "", { id:partial, action:"complete", outcome:"partial", durationMinutes:15 })).status,200);
+  assert.equal((await call(complete, "ana", "", { id:missed, action:"complete", outcome:"missed", durationMinutes:90 })).status,200);
+  const updated = await (await call(panel, "coachA")).json();
+  assert.equal(updated.execution.completed,4);
+  assert.equal(updated.execution.duration.total,71.5);
+  assert.equal(updated.history.find(row => row.id === partial).execution_outcome,"partial");
+  assert(!updated.history.some(row => row.id === missed));
+  const absence = (await (await call(workoutDetail, "ana", "id=" + missed)).json()).workout;
+  assert.equal(absence.status,"missed");
+  assert.equal(absence.recorded_duration,null);
+  assert.equal(absence.prescribed_duration,70);
+
+  addWorkout.run("late","coachA","ana",shiftPanelDate(today,-3),"Prazo encerrado","released");
+  addWorkout.run("not-late","coachA","ana",shiftPanelDate(today,-2),"Prazo aberto","released");
+  const entries = (await (await call(records, "coachA")).json()).workouts;
+  assert(entries.some(row => row.id === "late"));
+  assert(entries.some(row => row.id === manualId && row.has_reply));
+  assert(entries.some(row => row.id === missed && row.status === "missed"));
+  assert(!entries.some(row => ["not-late","inactive","other"].includes(row.id)));
+
+  const draftInWeek = "ee038ca1-4a8f-4729-ac14-7bfa011d4cc3";
+  const unrelatedDraft = "526df130-f7c2-4224-92ed-955357452ffb";
+  addWorkout.run(draftInWeek,"coachA","ana",week.start,"Publicar","planned");
+  addWorkout.run(unrelatedDraft,"coachB","ana",week.start,"Outro treinador","planned");
+  const action = { action:"release-week", week:week.start, ids:[draftInWeek,unrelatedDraft] };
+  assert.equal((await (await call(release,"coachA","",action)).json()).published,1);
+  assert.equal((await (await call(release,"coachA","",action)).json()).published,0);
+  assert.equal(db.prepare("SELECT status FROM workouts WHERE id=?").get(unrelatedDraft).status,"planned");
+
+  assert.equal((await call(setLevel, "coachA", "", {id:"ana",trainingLevel:"intermediate"})).status,200);
+  assert.equal((await call(setLevel, "coachA", "", {id:"bruno",trainingLevel:"advanced"})).status,404);
+  assert.equal((await (await call(athleteProfile, "coachA", "id=ana")).json()).profile.training_level,"intermediate");
+  assert.equal((await call(setCoach, "ana", "", {id:"coachB"})).status,200);
+  assert.equal((await call(setCoach, "ana", "", {id:"coachC"})).status,404);
+  let choices = (await (await call(coaches, "ana")).json()).coaches;
+  assert.equal(choices[0].id,"coachB");
+  assert.equal(choices[0].is_primary,1);
+  assert.equal(choices[1].training_level,"intermediate");
+  assert.equal((await call(setCoach, "ana", "", {id:"coachA"})).status,200);
+  choices = (await (await call(coaches, "ana")).json()).coaches;
+  assert.deepEqual(choices.map(coach => [coach.id,coach.is_primary]),[["coachA",1],["coachB",0]]);
 });
