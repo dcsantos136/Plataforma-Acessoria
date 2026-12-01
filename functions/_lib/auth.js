@@ -36,12 +36,29 @@ export async function requireUser(request, env, role) {
   if (role && session.role !== role) return { error: json({ error: "Acesso não autorizado." }, 403) };
   return { user: session };
 }
+function appOrigin(value) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+    throw new Error("A origem da Vetra precisa usar HTTPS.");
+  }
+  return url.origin;
+}
+
+function appOrigins(request, env) {
+  const current = new URL(request.url).origin;
+  if (!env.APP_BASE_URL) return { current, primary: current, accepted: true };
+  const primary = appOrigin(env.APP_BASE_URL);
+  const alternate = env.APP_ALTERNATE_ORIGIN ? appOrigin(env.APP_ALTERNATE_ORIGIN) : "";
+  return { current, primary, accepted: current === primary || current === alternate };
+}
+
 export async function sameOrigin(request, env) {
-  const origin = request.headers.get("Origin");
-  if (!origin) return false;
-  let expected;
-  try { expected = new URL(env.APP_BASE_URL || request.url).origin; } catch { return false; }
-  return origin === expected;
+  try {
+    const { current, accepted } = appOrigins(request, env);
+    return accepted && request.headers.get("Origin") === current;
+  } catch {
+    return false;
+  }
 }
 export const PASSWORD_HASH_ITERATIONS = 100000;
 export const PASSWORD_HASH_ALGORITHM = `PBKDF2-SHA256-${PASSWORD_HASH_ITERATIONS}`;
@@ -61,13 +78,11 @@ export async function rateLimit(env, request, action, max = 10, windowSeconds = 
   const row = await env.DB.prepare(sql).bind(key, windowSeconds, windowSeconds).first();
   return Number(row?.attempts || 0) <= max;
 }
-export const baseUrl = (request, env) => {
-  const configured = env.APP_BASE_URL;
-  if (!configured) return new URL(request.url).origin;
-  const url = new URL(configured);
-  if (url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("APP_BASE_URL precisa usar HTTPS.");
-  return url.origin;
-};
+export function baseUrl(request, env) {
+  const { current, primary, accepted } = appOrigins(request, env);
+  return accepted ? current : primary;
+}
+
 export function redirectToApp(request, env, fragment = "login", message = "") {
   const url = new URL("/app.html", baseUrl(request, env));
   url.searchParams.set("auth", message || "success");

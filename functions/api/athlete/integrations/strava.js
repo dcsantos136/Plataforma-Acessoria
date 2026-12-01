@@ -10,10 +10,14 @@ export async function onRequestGet({ request, env }) {
   if (error) return error;
   if (!env.STRAVA_CLIENT_ID || !env.STRAVA_CLIENT_SECRET || !env.WEARABLES_ENCRYPTION_KEY) return reply({ error: "A integração Strava ainda não foi configurada." }, 503);
 
+  const app = baseUrl(request, env);
+  const oauthOrigin = env.STRAVA_OAUTH_ORIGIN || app;
+  if (app !== oauthOrigin) return Response.redirect(new URL("/app.html?integration=connect_on_strava_origin#integrations", oauthOrigin).toString(), 303);
+
   const state = randomToken(32);
   await env.DB.prepare("DELETE FROM wearable_oauth_states WHERE created_at<=?").bind(new Date(Date.now() - 10 * 60 * 1000).toISOString()).run();
   await env.DB.prepare("INSERT INTO wearable_oauth_states (state_hash,user_id,provider) VALUES (?,?,'strava')").bind(await sha256(state), user.user_id).run();
-  const redirectUri = baseUrl(request, env) + "/api/athlete/integrations/strava/callback";
+  const redirectUri = oauthOrigin + "/api/athlete/integrations/strava/callback";
   const authorization = new URL("https://www.strava.com/oauth/authorize");
   authorization.search = new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, response_type: "code", redirect_uri: redirectUri, approval_prompt: "auto", scope: "read,activity:read_all", state }).toString();
   return new Response(null, { status: 302, headers: { location: authorization.toString(), "set-cookie": setStateCookie(request, state), "cache-control": "no-store" } });
