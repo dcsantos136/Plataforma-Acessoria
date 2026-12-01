@@ -372,3 +372,21 @@ body[data-role="trainer"] .next-action .primary-button:hover{background:#1e3d33}
 .overview-photo-actions{min-height:25px;margin-top:.75rem}
 @media(max-width:640px){.overview-main{padding:0 13px 14px}.overview-cover{height:86px;padding:0}.overview-avatar-row{margin-top:-38px}.overview-photo-wrap,.overview-photo{width:76px;height:76px;flex-basis:76px}.overview-photo{border-width:4px}.overview-header{align-items:flex-start;gap:.5rem;margin:.45rem 0 .1rem}.overview-identity{padding:0}.overview-identity .eyebrow{font-size:8px}.overview-identity h2{font-size:1.22rem;line-height:1.1;margin:0}.overview-identity p{font-size:.8rem;margin-top:.28rem}.overview-identity small{font-size:inherit}.overview-meta-line{font-size:.72rem}.overview-level-row{align-items:flex-start;flex-direction:column;gap:.35rem}.overview-level-caption{text-align:left}.overview-divider{margin:.72rem 0}.overview-photo-actions{margin-top:.55rem}}
 @media(max-width:370px){.overview-main{padding-left:13px;padding-right:13px}.overview-identity h2{font-size:1.17rem}.overview-photo-wrap,.overview-photo{width:76px;height:76px;flex-basis:76px}.overview-photo-wrap{flex:0 0 76px}.overview-identity small{font-size:inherit}}
+
+
+/* Detalhes de um treino aberto pela agenda do atleta. */
+.athlete-calendar-workout{width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;color:inherit;border:1px solid #cfddf0;border-left:2px solid var(--blue);cursor:pointer}
+.athlete-calendar-workout b{font-size:13px;overflow-wrap:anywhere}
+.athlete-calendar-workout small{font-size:12px}
+.athlete-calendar-workout:hover{background:#deebfc}
+.athlete-calendar-workout:focus-visible,.workout-details button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.workout-open-icon{font-size:20px;color:var(--blue)}
+.workout-details{width:min(calc(100% - 32px),480px);border:0;color:inherit}
+.workout-details::backdrop{background:#17243e80}
+.workout-details h2,.workout-details dd{overflow-wrap:anywhere}
+.workout-details-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:0 0 18px}
+.workout-details-meta dt{font-size:12px;color:#495b71}
+.workout-details-meta dd{margin:4px 0 0;font-size:14px;font-weight:700}
+.workout-details-prescription h3{font-size:14px;margin:0 0 8px}
+.workout-details-prescription p{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 18px}
+.workout-details button{min-height:44px}

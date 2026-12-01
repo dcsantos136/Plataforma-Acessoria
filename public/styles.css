@@ -129,3 +129,21 @@ body[data-role="athlete"] .workspace-label{color:#8ecdbd}
 .pending-invite-row small{color:#8995a2;font-size:8px}
 .pending-invite-row .text-action{white-space:nowrap}
 @media(max-width:640px){.athlete-profile-card .detail-card{grid-template-columns:1fr}.health-facts{grid-template-columns:1fr 1fr}.pending-invite-row{align-items:flex-start;flex-wrap:wrap}.pending-invite-row .text-action{margin-left:44px}}
+
+
+/* Detalhes de um treino aberto pela agenda do atleta. */
+.athlete-calendar-workout{width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;color:inherit;border:1px solid #cfddf0;border-left:2px solid var(--blue);cursor:pointer}
+.athlete-calendar-workout b{font-size:13px;overflow-wrap:anywhere}
+.athlete-calendar-workout small{font-size:12px}
+.athlete-calendar-workout:hover{background:#deebfc}
+.athlete-calendar-workout:focus-visible,.workout-details button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.workout-open-icon{font-size:20px;color:var(--blue)}
+.workout-details{width:min(calc(100% - 32px),480px);border:0;color:inherit}
+.workout-details::backdrop{background:#17243e80}
+.workout-details h2,.workout-details dd{overflow-wrap:anywhere}
+.workout-details-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:0 0 18px}
+.workout-details-meta dt{font-size:12px;color:#495b71}
+.workout-details-meta dd{margin:4px 0 0;font-size:14px;font-weight:700}
+.workout-details-prescription h3{font-size:14px;margin:0 0 8px}
+.workout-details-prescription p{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 18px}
+.workout-details button{min-height:44px}
