@@ -17,22 +17,26 @@ function auth(screenName,msg){
  $("#app-loading")?.remove();
  screen=screenName;$("#auth-view").classList.remove("is-hidden");$("#coach-view").classList.add("is-hidden");
  const invite=Boolean(pendingInvitation),inviteSignup=invite&&screen==="signup",socialSignup=pendingSocialRegistration&&screen==="signup"&&!invite;
+ const simpleSignup=screen==="signup"&&!invite&&!socialSignup;
+ $("#auth-form").classList.remove("is-hidden");$("#email-sent").classList.add("is-hidden");$("#registration-profile").classList.add("is-hidden");
  if(socialSignup){role="treinador(a)";$(".role[data-role='treinador(a)']").classList.add("active");$(".role[data-role='treinador(a)']").setAttribute("aria-selected","true");$(".role[data-role='atleta']").classList.remove("active");$(".role[data-role='atleta']").setAttribute("aria-selected","false");}
  $("#auth-eyebrow").textContent=socialSignup?"CADASTRO SOCIAL":invite?"CONVITE DA ASSESSORIA":screen==="signup"?"COMECE SUA JORNADA":"BEM-VINDO DE VOLTA";
  $("#auth-title").textContent=socialSignup?"Como você vai usar a Vetra?":invite?(inviteSignup?"Concluir meu cadastro":"Aceitar convite"):(screen==="signup"?"Criar sua conta":"Entrar na Vetra");
  $("#auth-subtitle").textContent=socialSignup?"Sua identidade foi confirmada. Escolha seu perfil para concluir o cadastro.":invite?pendingInvitation.trainerName+" convidou você para treinar com a Vetra.":screen==="signup"?"É rápido e gratuito. Vamos nessa?":"Acesse sua conta e acompanhe sua jornada.";
- $("#signup-role").classList.toggle("is-hidden",screen!=="signup"||invite);$$(".signup-only").forEach(x=>x.classList.toggle("is-hidden",screen!=="signup"));
- $("#name-field").classList.toggle("is-hidden",socialSignup);$("#gender-field").classList.toggle("is-hidden",screen!=="signup");$("#email-field").classList.toggle("is-hidden",socialSignup);$("#password-field").classList.toggle("is-hidden",socialSignup);
+ $("#signup-role").classList.toggle("is-hidden",screen!=="signup"||simpleSignup);$$(".signup-only").forEach(x=>x.classList.toggle("is-hidden",screen!=="signup"));
+ $("#name-field").classList.toggle("is-hidden",socialSignup||simpleSignup);$("#gender-field").classList.toggle("is-hidden",screen!=="signup"||simpleSignup);$("#email-field").classList.toggle("is-hidden",socialSignup);$("#password-field").classList.toggle("is-hidden",socialSignup);
  $("#invite-consent-wrap").classList.toggle("is-hidden",!invite);$("#invite-trainer-name").textContent=invite?pendingInvitation.trainerName:"meu treinador";
  $("#social-actions").classList.toggle("is-hidden",socialSignup||invite&&!pendingInvitation.hasAccount);$("#auth-divider").classList.toggle("is-hidden",socialSignup||invite&&!pendingInvitation.hasAccount);$("#provider-note").classList.toggle("is-hidden",socialSignup||invite&&!pendingInvitation.hasAccount);
  $("#auth-submit").innerHTML=socialSignup?"Concluir cadastro <span>→</span>":screen==="signup"?"Criar minha conta <span>→</span>":"Entrar <span>→</span>";
- $("#password").autocomplete=screen==="signup"?"new-password":"current-password";$("#name").required=screen==="signup";$("#password").minLength=screen==="signup"?8:0;
+ $("#password").autocomplete=screen==="signup"?"new-password":"current-password";$("#name").required=inviteSignup;$("#password").minLength=screen==="signup"?8:0;
  $("#auth-switch").innerHTML=invite?"":screen==="signup"?'Já tem uma conta? <button type="button" data-screen="login">Entrar</button>':'Ainda não tem conta? <button type="button" data-screen="signup">Criar conta</button>';
  $("#auth-switch").classList.toggle("is-hidden",invite||socialSignup);$("#auth-form").reset();
  if(invite){$("#email").value=pendingInvitation.email;$("#email").readOnly=true;$("#invite-consent").checked=sessionStorage.getItem("vetra_invite_consent")==="1";}
  else $("#email").readOnly=false;
  $("#auth-feedback").textContent=msg||"";$("#auth-feedback").classList.toggle("error",!!msg);$$(".field").forEach(x=>x.classList.remove("invalid"));
 }
+function showEmailSent(email){$("#app-loading")?.remove();screen="signup";$("#auth-view").classList.remove("is-hidden");$("#coach-view").classList.add("is-hidden");$("#auth-form").classList.add("is-hidden");$("#signup-role").classList.add("is-hidden");$("#email-sent").classList.remove("is-hidden");$("#registration-profile").classList.add("is-hidden");$("#auth-divider").classList.add("is-hidden");$("#social-actions").classList.add("is-hidden");$("#provider-note").classList.add("is-hidden");$("#auth-switch").classList.add("is-hidden");$("#auth-eyebrow").textContent="QUASE LÁ";$("#auth-title").textContent="Confirme seu e-mail";$("#auth-subtitle").textContent="Só falta confirmar seu endereço para continuar.";$("#verification-email").textContent=email;}
+function showRegistrationProfile(email){$("#app-loading")?.remove();screen="profile-setup";$("#auth-view").classList.remove("is-hidden");$("#coach-view").classList.add("is-hidden");$("#auth-form").classList.add("is-hidden");$("#email-sent").classList.add("is-hidden");$("#signup-role").classList.add("is-hidden");$("#registration-profile").classList.remove("is-hidden");$("#registration-email").textContent=email||"confirmado";$("#auth-divider").classList.add("is-hidden");$("#social-actions").classList.add("is-hidden");$("#provider-note").classList.add("is-hidden");$("#auth-switch").classList.add("is-hidden");$("#auth-eyebrow").textContent="E-MAIL CONFIRMADO";$("#auth-title").textContent="Complete seu perfil";$("#auth-subtitle").textContent="Agora conte um pouco sobre você. Gênero é opcional.";$("#registration-profile-feedback").textContent="";$("#registration-profile-form").reset();}
 async function loadProviders(){try{providers=await api("/api/auth/providers");}catch{providers={google:false,apple:false};}
  $$(".social-button").forEach(b=>{b.disabled=!providers[b.dataset.provider];b.setAttribute("aria-disabled",String(!providers[b.dataset.provider]));});
  const absent=[];if(!providers.google)absent.push("Google");if(!providers.apple)absent.push("Apple");$("#provider-note").textContent=absent.length?"Configure as credenciais de "+absent.join(" e ")+" no Cloudflare para ativar estes botões.":"Escolha Google ou Apple para continuar.";
@@ -57,17 +61,19 @@ function restoreOAuthPage() {
 function setupAuth(){
  $$(".role").forEach(b=>b.addEventListener("click",()=>{$$(".role").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-selected",String(x===b));});role=b.dataset.role;}));
  $("#auth-switch").addEventListener("click",e=>{const b=e.target.closest("[data-screen]");if(b)auth(b.dataset.screen);});
+ $("#email-sent").addEventListener("click",e=>{const b=e.target.closest("[data-screen]");if(b)auth(b.dataset.screen);});
  $$(".social-button").forEach(b=>b.addEventListener("click",()=>social(b.dataset.provider)));
  $("#toggle-password").addEventListener("click",e=>{const i=$("#password"),show=i.type==="password";i.type=show?"text":"password";e.currentTarget.setAttribute("aria-label",show?"Ocultar senha":"Mostrar senha");});
  $("#auth-form").addEventListener("submit",async e=>{e.preventDefault();const socialSignup=pendingSocialRegistration&&screen==="signup"&&!pendingInvitation,data={email:$("#email").value.trim(),password:$("#password").value};let ok=true;
- if(screen==="signup"&&!socialSignup){data.name=$("#name").value.trim();data.gender=$("#gender").value;data.role=role;data.termsAccepted=$("#terms").checked;if(data.name.length<2){$("#name").closest(".field").classList.add("invalid");$(".field-error",$("#name").closest(".field")).textContent="Informe seu nome completo.";ok=false;}if(!data.termsAccepted){$("#auth-feedback").textContent="Aceite os termos para continuar.";$("#auth-feedback").classList.add("error");ok=false;}}
+ if(screen==="signup"&&!socialSignup){data.termsAccepted=$("#terms").checked;if(pendingInvitation){data.name=$("#name").value.trim();data.gender=$("#gender").value;data.role="atleta";if(data.name.length<2){$("#name").closest(".field").classList.add("invalid");$(".field-error",$("#name").closest(".field")).textContent="Informe seu nome completo.";ok=false;}}if(!data.termsAccepted){$("#auth-feedback").textContent="Aceite os termos para continuar.";$("#auth-feedback").classList.add("error");ok=false;}}
  if(socialSignup){data.role=role;data.gender=$("#gender").value;data.termsAccepted=$("#terms").checked;if(!data.termsAccepted){$("#auth-feedback").textContent="Aceite os termos para continuar.";$("#auth-feedback").classList.add("error");ok=false;}}
  if(pendingInvitation){if(!$("#invite-consent").checked){$("#auth-feedback").textContent="Confirme o compartilhamento do perfil para aceitar o convite.";$("#auth-feedback").classList.add("error");ok=false;}else{sessionStorage.setItem("vetra_invite_consent","1");if(screen==="signup"){data.role="atleta";data.invitationToken=pendingInviteToken;data.shareProfile=true;}}}
  if(!socialSignup&&!$("#email").checkValidity()){const f=$("#email").closest(".field");f.classList.add("invalid");$(".field-error",f).textContent="Informe um e-mail válido.";ok=false;}
  if(!socialSignup&&(!data.password||(screen==="signup"&&new TextEncoder().encode(data.password).length<8))){const f=$("#password").closest(".field");f.classList.add("invalid");$(".field-error",f).textContent="A senha precisa ter pelo menos 8 caracteres.";ok=false;}if(!ok)return;
- const btn=$("#auth-submit");btn.disabled=true;try{const r=await api(socialSignup?"/api/auth/complete-social":screen==="signup"?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify(socialSignup?{role,termsAccepted:$("#terms").checked}:data)});if(socialSignup){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");}user=r.user;await enter();}
+ const btn=$("#auth-submit");btn.disabled=true;try{const r=await api(socialSignup?"/api/auth/complete-social":screen==="signup"?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify(socialSignup?{role,gender:$("#gender").value,termsAccepted:$("#terms").checked}:data)});if(r.verificationRequired){showEmailSent(data.email);return;}if(socialSignup){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");}user=r.user;await enter();}
  catch(err){if(socialSignup&&err.message.toLowerCase().includes("expirou")){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");auth("login",err.message);}else{$("#auth-feedback").textContent=err.message;$("#auth-feedback").classList.add("error");}}finally{btn.disabled=false;}
  });
+ $("#registration-profile-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button[type='submit']"),name=$("#registration-name").value.trim(),roleValue=$("#registration-role").value,gender=$("#registration-gender").value;if(name.length<2){$("#registration-name").closest(".field").classList.add("invalid");$(".field-error",$("#registration-name").closest(".field")).textContent="Informe seu nome completo.";return;}if(!roleValue){$("#registration-profile-feedback").textContent="Escolha se você é treinador(a) ou atleta.";$("#registration-profile-feedback").classList.add("error");return;}button.disabled=true;try{const result=await api("/api/auth/registration-profile",{method:"POST",body:JSON.stringify({name,role:roleValue,gender})});user=result.user;await enter();}catch(error){$("#registration-profile-feedback").textContent=error.message;$("#registration-profile-feedback").classList.add("error");}finally{button.disabled=false;}});
 
 }
 function stat(label,value,icon,foot){return '<article class="stat-card"><div class="stat-top"><span>'+label+'</span><span class="stat-icon">'+icon+'</span></div><b class="stat-value">'+value+'</b><div class="stat-foot">'+foot+'</div></article>';}
@@ -911,6 +917,14 @@ async function initialize(){
  restoreOAuthPage();
  setupAuth();await loadProviders();let msg=callbackMessage();
  const hashParams=new URLSearchParams(location.hash.slice(1));
+ const activationToken=hashParams.get("confirmar-email");
+ if(activationToken){
+  history.replaceState(null,"",location.pathname+location.search);
+  try{const verified=await api("/api/auth/verify-email",{method:"POST",body:JSON.stringify({token:activationToken})});showRegistrationProfile(verified.email);return;}
+  catch(error){msg=error.message;}
+ }else{
+  try{const registration=await api("/api/auth/registration-profile");if(registration.profileRequired){showRegistrationProfile(registration.email);return;}}catch{}
+ }
  const incomingToken=hashParams.get("convite");
  if(incomingToken){
   sessionStorage.setItem("vetra_invite_token",incomingToken);

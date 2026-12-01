@@ -15,6 +15,9 @@ export const oauthCookieName = (request) => isHttps(request) ? "__Host-vetra_oau
 export const pendingOAuthCookieName = (request) => isHttps(request) ? "__Host-vetra_pending_oauth" : "vetra_pending_oauth";
 export const setPendingOAuthCookie = (request, token) => pendingOAuthCookieName(request) + "=" + encodeURIComponent(token) + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=600" + (isHttps(request) ? "; Secure" : "");
 export const clearPendingOAuthCookie = (request) => pendingOAuthCookieName(request) + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" + (isHttps(request) ? "; Secure" : "");
+export const registrationCookieName = (request) => isHttps(request) ? "__Host-vetra_registration" : "vetra_registration";
+export const setRegistrationCookie = (request, token) => registrationCookieName(request) + "=" + encodeURIComponent(token) + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=900" + (isHttps(request) ? "; Secure" : "");
+export const clearRegistrationCookie = (request) => registrationCookieName(request) + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" + (isHttps(request) ? "; Secure" : "");
 export const setOAuthStateCookie = (request, state) => oauthCookieName(request) + "=" + encodeURIComponent(state) + "; Path=/; HttpOnly; SameSite=" + (isHttps(request) ? "None; Secure" : "Lax") + "; Max-Age=600";
 export const clearOAuthStateCookie = (request) => oauthCookieName(request) + "=; Path=/; HttpOnly; SameSite=" + (isHttps(request) ? "None; Secure" : "Lax") + "; Max-Age=0";
 export const oauthStateMatches = (request, state) => Boolean(state && cookieToken(request, oauthCookieName(request)) === state);
@@ -131,8 +134,8 @@ export async function finishOAuth(env, request, provider, identity, state) {
       if (!state.terms_accepted_at) throw new Error("Aceite os termos antes de criar sua conta.");
       const id = crypto.randomUUID(), salt = crypto.getRandomValues(new Uint8Array(16));
       const name = identity.name || identity.email.split("@")[0];
-      await env.DB.prepare("INSERT INTO users (id,name,email,email_normalized,role,password_salt,password_hash,password_algorithm,terms_accepted_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .bind(id, name, identity.email, email, state.role, b64u(salt), randomToken(32), "OAUTH-ONLY", state.terms_accepted_at).run();
+      await env.DB.prepare("INSERT INTO users (id,name,email,email_normalized,role,password_salt,password_hash,password_algorithm,terms_accepted_at,email_verified_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .bind(id, name, identity.email, email, state.role, b64u(salt), randomToken(32), "OAUTH-ONLY", state.terms_accepted_at, new Date().toISOString()).run();
       user = { id, name, email: identity.email, role: state.role };
     }
     await env.DB.prepare("INSERT OR IGNORE INTO oauth_accounts (provider,provider_subject,user_id,email,email_verified) VALUES (?,?,?,?,1)").bind(provider, identity.sub, user.id, email).run();

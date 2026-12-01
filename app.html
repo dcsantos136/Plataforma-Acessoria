@@ -7,7 +7,7 @@
   <title>Vetra — Treino com direção</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=notifications-1">
+  <link rel="stylesheet" href="styles.css?v=activation-1">
 </head>
 <body>
 <p id="app-loading" role="status" style="text-align:center;margin:2rem 1rem">Carregando a Vetra…</p>
@@ -39,6 +39,22 @@
           <button class="submit" id="auth-submit" type="submit">Criar minha conta <span>→</span></button>
           <p class="feedback" id="auth-feedback" aria-live="polite"></p>
         </form>
+        <section id="email-sent" class="email-sent is-hidden" aria-live="polite">
+          <div class="email-sent-icon" aria-hidden="true">✉</div><h3>Confirme seu e-mail</h3>
+          <p>Enviamos um link para <b id="verification-email"></b>. Abra a mensagem para confirmar seu endereço e continuar o cadastro. Confira também o spam.</p>
+          <p class="email-expiry">O link é válido por 24 horas. Se ele vencer, você pode repetir o cadastro para receber outro.</p>
+          <button type="button" class="email-back-login" data-screen="login">Voltar para entrar</button>
+        </section>
+        <section id="registration-profile" class="registration-profile is-hidden">
+          <p class="registration-email">E-mail confirmado: <b id="registration-email"></b></p>
+          <form id="registration-profile-form" novalidate>
+            <div class="field"><label for="registration-name">Nome completo</label><div class="input"><span>♙</span><input id="registration-name" autocomplete="name" maxlength="120" placeholder="Como podemos te chamar?" required></div><small class="field-error"></small></div>
+            <div class="field"><label for="registration-role">Seu perfil</label><div class="input"><span>◉</span><select id="registration-role" required><option value="">Selecione uma opção</option><option value="treinador(a)">Treinador(a)</option><option value="atleta">Atleta</option></select></div></div>
+            <div class="field"><label for="registration-gender">Gênero <span>(opcional)</span></label><div class="input"><span>◉</span><select id="registration-gender"><option value="prefiro_nao_informar">Prefiro não informar</option><option value="feminino">Feminino</option><option value="masculino">Masculino</option><option value="nao_binario">Não binário</option></select></div></div>
+            <button class="submit" type="submit">Concluir cadastro <span>→</span></button>
+            <p class="feedback" id="registration-profile-feedback" aria-live="polite"></p>
+          </form>
+        </section>
           <div class="divider" id="auth-divider"><span>ou continue com</span></div>
         <div class="social-actions" id="social-actions">
           <button class="social-button" data-provider="google"><span class="google-mark">G</span><span>Google</span></button>
@@ -74,5 +90,5 @@
   </div>
 </div>
 <div id="modal-root"></div>
-<script src="app.js?v=notifications-1"></script>
+<script src="app.js?v=activation-1"></script>
 </body></html>

@@ -54,6 +54,8 @@ O convite é enviado pelo serviço transacional [Resend](https://resend.com/docs
 - Variável `EMAIL_FROM` com o remetente autorizado, por exemplo `Vetra <convites@seudominio.com.br>`.
 - Variável `APP_BASE_URL` com a URL pública da aplicação.
 
+O cadastro com senha envia uma confirmação de e-mail de validade de 24 horas. Para habilitá-lo, o domínio remetente precisa estar validado no Resend e `RESEND_API_KEY` e `EMAIL_FROM` configurados como variáveis/Secrets do Pages. Após confirmar a caixa de entrada, a pessoa escolhe nome e perfil; gênero é opcional. O Google e a Apple continuam usando a confirmação de identidade do próprio provedor.
+
 Depois de salvar as configurações, publique novamente para ativar o envio automático. Se o serviço de e-mail não estiver configurado ou falhar, o convite continua disponível como link seguro para o treinador copiar e compartilhar manualmente. O convite vence em sete dias e o token bruto aparece somente nesse link; o banco guarda o hash. O atleta precisa entrar ou criar a conta com o e-mail convidado e aceitar o compartilhamento antes da criação do vínculo. O treinador vê os dados apenas enquanto o consentimento estiver ativo. Se o atleta retirar a autorização, as observações de saúde são apagadas e os dados do perfil deixam de ser exibidos ao treinador.
 
 As observações sobre saúde são informações sensíveis. Colete somente o necessário para adaptar o treino e mantenha uma política de privacidade compatível com o uso desses dados.
@@ -85,13 +87,13 @@ A Apple exige uma conta de desenvolvedor, Services ID associado a um App ID habi
 
 A pasta functions/ implementa as rotas de API. O arquivo wrangler.jsonc e as configurações do Cloudflare Pages vinculam a aplicação ao D1 vetra-users, usando a ligação DB. A pasta raiz serve a interface estática. As migrações 0002, 0003 e 0004 criam autenticação, perfis, assessorias e equipes de treinadores.
 
-Para preparar outro ambiente Cloudflare, aplique as migrações na seguinte ordem:
+Para preparar outro ambiente Cloudflare, aplique as migrações em ordem numérica. O fluxo de ativação por e-mail requer também `migrations/0017_email_activation.sql`, antes da publicação deste código.
 
 1. Aplique api/migrations/0001_create_users.sql, migrations/0002_auth_and_trainer.sql, migrations/0003_role_profiles.sql, migrations/0004_assessoria_management.sql, migrations/0005_wearable_integrations.sql, migrations/0006_athlete_invites_and_profile.sql, migrations/0007_coach_feedback_replies.sql e migrations/0008_pending_oauth_registrations.sql.
 2. Cadastre o binding D1 DB no Pages em Settings > Bindings.
 3. Cadastre as variáveis e Secrets de OAuth, Strava e e-mail necessários no Pages e publique novamente.
 
-O cadastro e o login por senha ficam ativos após as migrações e a ligação do D1. Login social permanece desabilitado até que os respectivos Secrets sejam cadastrados.
+O login por senha continua disponível para contas existentes. Novos cadastros por senha exigem a migração 0017 e a configuração de envio pelo Resend. Login social permanece desabilitado até que os respectivos Secrets sejam cadastrados.
 
 ## Observação de escopo
 

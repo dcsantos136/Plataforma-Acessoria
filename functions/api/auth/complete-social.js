@@ -38,8 +38,8 @@ export async function onRequestPost({ request, env }) {
   const termsAcceptedAt = now, expires = new Date(Date.now() + 7 * 86400000).toISOString();
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO users (id,name,email,email_normalized,role,password_salt,password_hash,password_algorithm,terms_accepted_at,gender) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .bind(id, name, pending.email, pending.email_normalized, role, btoa(String.fromCharCode(...salt)), randomToken(32), "OAUTH-ONLY", termsAcceptedAt, gender),
+      env.DB.prepare("INSERT INTO users (id,name,email,email_normalized,role,password_salt,password_hash,password_algorithm,terms_accepted_at,gender,email_verified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id, name, pending.email, pending.email_normalized, role, btoa(String.fromCharCode(...salt)), randomToken(32), "OAUTH-ONLY", termsAcceptedAt, gender, termsAcceptedAt),
       env.DB.prepare("INSERT INTO oauth_accounts (provider,provider_subject,user_id,email,email_verified) VALUES (?,?,?,?,1)")
         .bind(pending.provider, pending.provider_subject, id, pending.email_normalized),
       env.DB.prepare("INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)")

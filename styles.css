@@ -603,3 +603,19 @@ body[data-role="trainer"] .next-action .primary-button:hover{background:#1e3d33}
   .notification-page-actions .secondary-button { min-height: 36px; }
   .notification-center .notification-item { padding: 14px 13px; }
 }
+#auth-view .input select{width:100%;height:100%;border:0;outline:0;background:transparent;color:#f7faff;font:12px Inter,Arial,sans-serif}
+#auth-view .input select option{color:#10243a;background:#fff}
+.email-sent{padding:20px 18px;border:1px solid #ffffff30;border-radius:12px;background:#ffffff0b;text-align:center}
+.email-sent-icon{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 12px;border-radius:50%;background:#c5f04420;color:#c5f044;font-size:20px}
+.email-sent h3{margin:0 0 9px;color:#f7faff;font:700 16px Manrope,Inter,sans-serif}
+.email-sent p{margin:0;color:#c2d2e1;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.email-sent p b{color:#fff}
+.email-sent .email-expiry{margin-top:12px;color:#a8bbcd;font-size:10px}
+.email-back-login{margin-top:17px;border:0;background:transparent;color:#c5f044;font-size:11px;font-weight:600}
+.registration-profile .field{margin-bottom:14px}
+.registration-email{margin:0 0 16px;color:#c2d2e1;font-size:10px;overflow-wrap:anywhere}
+.registration-email b{color:#f7faff;font-weight:600}
+.registration-profile .submit{margin-top:4px}
+.registration-profile .feedback{color:#c2d2e1}
+.registration-profile .feedback.error{color:#ffabb3}
+#auth-view .registration-profile .field.invalid .field-error{display:block}
