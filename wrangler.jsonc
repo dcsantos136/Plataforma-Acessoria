@@ -5,6 +5,7 @@
   "vars": {
     "APP_BASE_URL": "https://vetrafit.com.br",
     "APP_ALTERNATE_ORIGIN": "https://plataforma-acessoria.pages.dev",
+    "EMAIL_FROM": "Vetra <convites@vetrafit.com.br>",
     "STRAVA_OAUTH_ORIGIN": "https://plataforma-acessoria.pages.dev"
   },
   "d1_databases": [

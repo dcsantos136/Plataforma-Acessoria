@@ -51,7 +51,7 @@ O callback OAuth é `https://plataforma-acessoria.pages.dev/api/athlete/integrat
 O convite é enviado pelo serviço transacional [Resend](https://resend.com/docs/api-reference/emails/send-email). Para ativá-lo, verifique um domínio no Resend e cadastre no Cloudflare Pages:
 
 - Secret `RESEND_API_KEY` com a chave do Resend.
-- Variável `EMAIL_FROM` com o remetente autorizado, por exemplo `Vetra <convites@seudominio.com.br>`.
+- Variável `EMAIL_FROM` com o remetente autorizado: `Vetra <convites@vetrafit.com.br>`.
 - Variável `APP_BASE_URL` com a URL pública da aplicação.
 
 O cadastro com senha envia uma confirmação de e-mail de validade de 24 horas. Para habilitá-lo, o domínio remetente precisa estar validado no Resend e `RESEND_API_KEY` e `EMAIL_FROM` configurados como variáveis/Secrets do Pages. Após confirmar a caixa de entrada, a pessoa escolhe nome e perfil; gênero é opcional. O Google e a Apple continuam usando a confirmação de identidade do próprio provedor.
