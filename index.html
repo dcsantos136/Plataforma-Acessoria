@@ -1,8 +1,23 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#10283F">
 <title>Vetra — Treino com direção</title><meta name="description" content="A Vetra conecta a semana que você planeja ao que cada atleta conta depois de correr. Veja quem precisa de retorno e responda com o treino em mãos."><link rel="icon" href="/marketing/assets/vetra-simbolo-salvia.svg">
+<style>
+#legacy-app-loading { display: none; }
+.app-redirecting body > :not(#legacy-app-loading) { display: none !important; }
+.app-redirecting #legacy-app-loading { display: block; margin: 2rem 1rem; text-align: center; }
+</style>
+<script>
+(() => {
+  const fragment = location.hash.slice(1);
+  const route = fragment.split("?")[0];
+  const routes = ["dashboard","administration","athletes","workouts","calendar","feedback","reports","integrations","profile","settings","indicator","coaches","athlete-profile","records","notifications","login","signup"];
+  if (!fragment.startsWith("convite=") && !fragment.startsWith("confirmar-email=") && !routes.includes(route)) return;
+  document.documentElement.classList.add("app-redirecting");
+  location.replace("/app.html" + location.search + location.hash);
+})();
+</script>
 <link rel="stylesheet" href="/marketing/assets/fonts.css"><link rel="stylesheet" href="/marketing/site.css"><link rel="stylesheet" href="/marketing/assets/identidade-vetra.css"><link rel="stylesheet" href="/marketing/redesign.css"><link rel="stylesheet" href="/marketing/assets/home-dark.css"><script defer src="/marketing/site.js"></script></head>
-<body class="turma design-salvia home-dark"><a class="skip" href="#main">Ir para o conteúdo</a><header class="page-header"><div class="wrap topbar"><a class="home-logo" href="/" aria-label="Vetra · início"><img class="brand-logo" src="/marketing/assets/vetra-logo-salvia-escuro.svg" width="172" height="43" alt="Vetra"></a><nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#para-quem">Para quem</a><a href="#duvidas">Dúvidas</a></nav><a href="/app.html#login" class="button primary header-login">Login</a></div></header>
+<body class="turma design-salvia home-dark"><p id="legacy-app-loading" role="status">Carregando a Vetra…</p><a class="skip" href="#main">Ir para o conteúdo</a><header class="page-header"><div class="wrap topbar"><a class="home-logo" href="/" aria-label="Vetra · início"><img class="brand-logo" src="/marketing/assets/vetra-logo-salvia-escuro.svg" width="172" height="43" alt="Vetra"></a><nav aria-label="Seções"><a href="#como-funciona">Como funciona</a><a href="#para-quem">Para quem</a><a href="#duvidas">Dúvidas</a></nav><a href="/app.html#login" class="button primary header-login">Login</a></div></header>
 <main id="main"><section class="wrap hero-salvia"><div class="hero-copy"><p class="eyebrow">Para assessorias de corrida</p><h1>Acompanhe sua turma, <em>treino a treino.</em></h1><p class="intro">Planeje a semana da sua assessoria, veja como cada atleta treinou e responda com o registro em mãos.</p><div class="actions"><button type="button" class="button primary" data-open-demo>Testar demonstração</button><a class="button secondary" href="#como-funciona">Como funciona</a></div></div><figure class="art-salvia"><img src="/marketing/assets/corredores-grupo.webp" width="1536" height="1024" fetchpriority="high" alt="Grupo de corredores vistos de costas durante um treino em pista ao ar livre"></figure></section><section id="como-funciona" class="section flow wrap">
   <div class="section-top"><div><p class="eyebrow">Como funciona</p><h2>Da semana publicada ao feedback.</h2></div><p>Conheça o ciclo que a Vetra propõe para assessorias de corrida.</p></div>
   <div class="flow-grid">
@@ -15,4 +30,4 @@
 <details><summary>Quem pode participar do piloto?</summary><p>O público inicial são assessorias de corrida de rua. O teste com turmas reais depende de seleção e configuração com a assessoria.</p></details>
 <details><summary>Já existe um plano para contratar?</summary><p>A Vetra está na fase de demonstração e validação. O preço e as condições de contratação serão definidos após os testes.</p></details>
 </div></section></main>
-<footer class="page-footer"><div class="wrap"><a class="home-logo" href="/" aria-label="Vetra · voltar ao início"><img class="brand-logo" src="/marketing/assets/vetra-logo-salvia.svg" width="172" height="43" alt="Vetra"></a><p>Vetra · Plataforma para assessorias de corrida em validação.</p></div></footer><dialog class="demo-dialog" id="demo" aria-labelledby="demo-title"><div class="demo-content"><button type="button" class="close" data-close-demo aria-label="Fechar demonstração">×</button><p class="eyebrow">Demonstração · Dados fictícios</p><h2 id="demo-title" tabindex="-1">Da publicação ao feedback</h2><div id="demo-stage"></div><p id="demo-announcement" class="visually-hidden" role="status"></p></div></dialog><script>if (location.hash.startsWith("#convite=") || ["dashboard","administration","athletes","workouts","calendar","feedback","reports","integrations","profile","settings","indicator","coaches","athlete-profile","records","login","signup"].includes(location.hash.slice(1).split("?")[0])) location.replace("/app.html" + location.search + location.hash);</script></body></html>
+<footer class="page-footer"><div class="wrap"><a class="home-logo" href="/" aria-label="Vetra · voltar ao início"><img class="brand-logo" src="/marketing/assets/vetra-logo-salvia.svg" width="172" height="43" alt="Vetra"></a><p>Vetra · Plataforma para assessorias de corrida em validação.</p></div></footer><dialog class="demo-dialog" id="demo" aria-labelledby="demo-title"><div class="demo-content"><button type="button" class="close" data-close-demo aria-label="Fechar demonstração">×</button><p class="eyebrow">Demonstração · Dados fictícios</p><h2 id="demo-title" tabindex="-1">Da publicação ao feedback</h2><div id="demo-stage"></div><p id="demo-announcement" class="visually-hidden" role="status"></p></div></dialog></body></html>

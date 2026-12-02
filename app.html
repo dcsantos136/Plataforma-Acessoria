@@ -7,11 +7,18 @@
   <title>Vetra — Treino com direção</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=account-menu-1">
+  <style>
+    #auth-view[hidden], #coach-view[hidden], #app-loading[hidden], #app-loading-retry[hidden] { display: none !important; }
+    #app-loading { margin: 2rem 1rem; text-align: center; }
+  </style>
+  <link rel="stylesheet" href="styles.css?v=route-restore-1">
 </head>
 <body>
-<p id="app-loading" role="status" style="text-align:center;margin:2rem 1rem">Carregando a Vetra…</p>
-<div id="auth-view" class="is-hidden">
+<section id="app-loading">
+  <p id="app-loading-message" role="status">Carregando a Vetra…</p>
+  <button id="app-loading-retry" class="secondary-button" type="button" hidden>Tentar novamente</button>
+</section>
+<div id="auth-view" hidden>
   <main class="auth-shell">
     <aside class="brand">
       <a class="logo-link" href="/" aria-label="Voltar para a página inicial da Vetra"><img class="logo" src="assets/vetra-logo-branco.svg" alt="Vetra — Treino com direção"></a>
@@ -67,7 +74,7 @@
     </section>
   </main>
 </div>
-<div id="coach-view" class="is-hidden">
+<div id="coach-view" hidden>
   <div class="app-frame">
     <aside class="sidebar" id="sidebar">
       <div class="side-brand"><img src="assets/vetra-logo-branco.svg" alt="Vetra"><button type="button" id="close-sidebar" aria-label="Fechar menu">×</button></div>
@@ -106,5 +113,5 @@
   </div>
 </div>
 <div id="modal-root"></div>
-<script src="app.js?v=account-menu-1"></script>
+<script src="app.js?v=route-restore-1"></script>
 </body></html>

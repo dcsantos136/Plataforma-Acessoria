@@ -1,8 +1,8 @@
-const CACHE_NAME = "vetra-app-v4";
+const CACHE_NAME = "vetra-app-v5";
 const APP_SHELL = [
   "/app.html",
-  "/app.js",
-  "/styles.css",
+  "/app.js?v=route-restore-1",
+  "/styles.css?v=route-restore-1",
   "/manifest.webmanifest",
   "/assets/vetra-logo.svg",
   "/assets/vetra-logo-branco.svg",
@@ -12,6 +12,7 @@ const APP_SHELL = [
   "/assets/avatar-feminine.svg",
   "/assets/avatar-masculine.svg",
 ];
+const SHELL_PATHS = new Set(APP_SHELL.map(asset => asset.split("?")[0]));
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
@@ -26,7 +27,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  const shellAsset = APP_SHELL.includes(url.pathname);
+  const shellAsset = SHELL_PATHS.has(url.pathname);
   const appNavigation = request.mode === "navigate" && (url.pathname === "/app.html" || url.pathname === "/app");
   if (!shellAsset && !appNavigation) return;
 
@@ -37,7 +38,8 @@ self.addEventListener("fetch", event => {
     }
     return response;
   }).catch(async () => {
-    const cached = await caches.match(request, { ignoreSearch: true });
-    return cached || (appNavigation ? caches.match("/app.html") : Response.error());
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+    return cached || (appNavigation && await cache.match("/app.html")) || Response.error();
   }));
 });
