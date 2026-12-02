@@ -10,9 +10,10 @@ import { onRequestGet as coaches, onRequestPatch as setCoach } from "../function
 import { onRequestPatch as setLevel } from "../functions/api/trainer/athlete-level.js";
 import { onRequestGet as workoutDetail } from "../functions/api/workout-detail.js";
 import { onRequestGet as records } from "../functions/api/records.js";
+import { onRequestPost as changeWorkout } from "../functions/api/trainer/workout-changes.js";
 import { onRequestPatch as release } from "../functions/api/trainer/workouts.js";
 import { onRequestGet as athleteFeedback } from "../functions/api/athlete/feedback.js";
-import { onRequestGet as trainerFeedback } from "../functions/api/trainer/feedback.js";
+import { onRequestGet as trainerFeedback, onRequestPost as sendReply } from "../functions/api/trainer/feedback.js";
 import { onRequestPatch as complete } from "../functions/api/athlete/workouts.js";
 
 test("períodos do painel seguem as datas locais da assessoria", () => {
@@ -81,7 +82,7 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   }) }) } };
   const call = (fn, actor, params = "", body) => fn({
     request: new Request("http://vetra.test/?" + params, body ? {
-      method: "PATCH", headers: { cookie: "vetra_session=" + actor, origin: "http://vetra.test", "content-type": "application/json" },
+      method: fn === sendReply || fn === changeWorkout ? "POST" : "PATCH", headers: { cookie: "vetra_session=" + actor, origin: "http://vetra.test", "content-type": "application/json" },
       body: JSON.stringify(body),
     } : { headers: actor ? { cookie: "vetra_session=" + actor } : {} }),
     env,
@@ -133,10 +134,10 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert.equal((await call(workoutDetail, "ana", "id=draft")).status, 404);
   assert.equal((await call(workoutDetail, "coachA", "id=inactive")).status, 404);
   assert.equal((await call(workoutDetail, "coachB", "id=" + manualId)).status, 404);
-  db.exec(`INSERT INTO workout_feedback(id,workout_id,athlete_id,body,effort)
-    VALUES ('entry','${manualId}','ana','Relato de execução',6);
-    INSERT INTO workout_coach_replies(feedback_id,trainer_id,body)
-    VALUES ('entry','coachA','Retorno do treinador');`);
+  db.prepare("UPDATE workout_feedback SET body=?,effort=6 WHERE workout_id=?")
+    .run("Relato de execução",manualId);
+  db.prepare("INSERT INTO workout_coach_replies(feedback_id,trainer_id,body) SELECT id,'coachA',? FROM workout_feedback WHERE workout_id=?")
+    .run("Retorno do treinador",manualId);
   const detail = await (await call(workoutDetail, "coachA", "id=" + manualId)).json();
   assert.equal(detail.workout.prescribed_duration,70);
   assert.equal(detail.workout.prescribed_distance,20);
@@ -215,4 +216,61 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert.equal(fullReport.recorded_duration,null);
   assert.equal((await (await call(athleteFeedback,"ana")).json()).feedback.find(x=>x.workout_id===reportId).effort,0);
   assert.equal((await (await call(trainerFeedback,"coachA")).json()).feedback.find(x=>x.id===fullReport.feedback_id).effort,0);
+
+  const firstReply = await call(sendReply,"coachA","",{ id:fullReport.feedback_id, action:"reply", body:"Primeira orientação." });
+  assert.equal(firstReply.status,200);
+  const before = (await (await call(workoutDetail,"ana","id="+reportId)).json()).workout;
+  assert.equal(before.coach_reply,"Primeira orientação.");
+  assert.equal(before.execution_revision,1);
+
+  const correction = { ...submission,action:"correct",revision:1,outcome:"partial",durationMinutes:18,effort:"5",
+    comment:"Corri parte do treino.",submissionId:"6a713b96-1414-4256-b512-a558b29da213" };
+  assert.equal((await call(complete,"bruno","",correction)).status,404);
+  assert.deepEqual(await (await call(complete,"ana","",correction)).json(),{ok:true,replayed:false});
+  assert.deepEqual(await (await call(complete,"ana","",correction)).json(),{ok:true,replayed:true});
+  assert.equal((await call(complete,"ana","",{...correction,comment:"Edição concorrente."})).status,409);
+  assert.equal((await call(sendReply,"coachA","",{ id:fullReport.feedback_id, action:"reply", body:"Minha tela está desatualizada." })).status,409);
+
+  const after = await (await call(workoutDetail,"ana","id="+reportId)).json();
+  assert.equal(after.workout.execution_revision,2);
+  assert.equal(after.workout.coach_reply,null);
+  assert.equal(after.workout.athlete_comment,"Corri parte do treino.");
+  assert.equal(after.workout.recorded_duration,18);
+  assert.equal(after.previousRevisions[0].execution_result,"missed");
+  assert.equal(after.previousRevisions[0].coach_reply,"Primeira orientação.");
+  assert.equal(after.previousRevisions[0].effort,0);
+  const coachQueue = (await (await call(trainerFeedback,"coachA")).json()).feedback;
+  assert(!coachQueue.some(row => row.id===fullReport.feedback_id));
+  assert.equal(coachQueue.find(row=>row.id===after.workout.feedback_id).coach_seen_at,null);
+  assert.equal((await call(sendReply,"coachB","",{ id:after.workout.feedback_id,action:"reply",body:"Outro treinador." })).status,404);
+  assert.equal((await call(sendReply,"coachA","",{ id:after.workout.feedback_id,action:"reply",body:"Orientação da segunda revisão." })).status,200);
+  assert.equal((await (await call(athleteFeedback,"ana")).json()).feedback.find(x=>x.workout_id===reportId).coach_reply,
+    "Orientação da segunda revisão.");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE resource_id=? AND type='workout_activity'").get(reportId).n,1);
+  const lateId = "65438844-89f2-4154-ad82-04a4d7be7529";
+  addWorkout.run(lateId,"coachA","ana",shiftPanelDate(today,-3),"Treino atrasado","released");
+  assert((await (await call(records,"coachA")).json()).workouts.some(x=>x.id===lateId && x.status==="released"));
+  assert.equal((await call(complete,"ana","",{ id:lateId,action:"complete",outcome:"completed" })).status,200);
+  const lateReport = (await (await call(records,"coachA")).json()).workouts.find(x=>x.id===lateId);
+  assert.equal(lateReport.status,"completed");
+  assert(lateReport.feedback_id);
+
+  const cancelled = "024fe74a-51ee-43e5-9770-2c18c6e44c10";
+  const replaced = "9f247b39-73e6-4284-a60b-753af8e0d80b";
+  const replacement = "60da0eb3-9b63-4f3e-a51a-5153bf88503e";
+  addWorkout.run(cancelled,"coachA","ana",shiftPanelDate(today,-3),"Cancelar","released");
+  addWorkout.run(replaced,"coachA","ana",yesterday,"Substituir","released");
+  addWorkout.run(replacement,"coachA","ana",today,"Nova sessão","planned");
+  assert.equal((await call(changeWorkout,"coachB","",{ id:cancelled })).status,404);
+  assert.equal((await call(changeWorkout,"coachA","",{ id:replaced,replacementId:unrelatedDraft })).status,409);
+  assert.equal((await call(changeWorkout,"coachA","",{ id:cancelled })).status,200);
+  assert.equal((await call(complete,"ana","",{ id:cancelled,action:"complete" })).status,404);
+  assert(!(await (await call(records,"coachA")).json()).workouts.some(x=>x.id===cancelled));
+  assert.equal((await call(changeWorkout,"coachA","",{ id:replaced,replacementId:replacement })).status,200);
+  assert.equal((await (await call(changeWorkout,"coachA","",{ id:replaced,replacementId:replacement })).json()).replayed,true);
+  const originalDetail = (await (await call(workoutDetail,"ana","id="+replaced)).json()).workout;
+  assert.equal(originalDetail.replacement_id,replacement);
+  assert(originalDetail.cancelled_at);
+  assert.equal(db.prepare("SELECT status FROM workouts WHERE id=?").get(replacement).status,"released");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE resource_id=? AND type='workout_published'").get(replacement).n,1);
 });

@@ -52,7 +52,7 @@ export function panelWorkouts(db, user, period, { history = false, athleteId = n
   if (!next) values.push(period.end);
   if (athleteId) values.push(athleteId);
   return db.prepare(`SELECT ${workoutFields},${measures} FROM workouts w ${workoutUsers} ${source}
-    WHERE ${scope} AND ${status} AND w.workout_date>=? ${next ? "" : "AND w.workout_date<=?"}
+    WHERE ${scope} AND w.cancelled_at IS NULL AND ${status} AND w.workout_date>=? ${next ? "" : "AND w.workout_date<=?"}
     ${athleteId ? "AND w.athlete_id=?" : ""}
     ORDER BY w.workout_date ${history ? "DESC" : "ASC"},athlete.name COLLATE NOCASE,w.created_at,w.id
     ${next ? "LIMIT 1" : ""}`).bind(...values);

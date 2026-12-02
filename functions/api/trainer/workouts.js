@@ -9,7 +9,7 @@ export async function onRequestGet({ request, env }) {
     ? "AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')"
     : "";
   const workouts = env.DB.prepare(
-    "SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.athlete_id,u.name AS athlete_name " +
+    "SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,w.cancelled_at,w.replacement_id,w.athlete_id,u.name AS athlete_name " +
     "FROM workouts w JOIN users u ON u.id=w.athlete_id " +
     "WHERE w.trainer_id=? AND w.workout_date>=? AND w.workout_date<date(?,'+7 day') " +
     activeAthletes + " ORDER BY w.workout_date,u.name,w.created_at"

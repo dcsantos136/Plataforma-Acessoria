@@ -8,7 +8,7 @@ import { onRequestGet } from "../functions/api/trainer/workouts.js";
 test("agenda entrega só a carteira ativa do treinador e preserva a consulta anterior", async t => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const path of ["api/migrations/0001_create_users.sql", "migrations/0002_auth_and_trainer.sql", "migrations/0010_gender.sql", "migrations/0014_prescribed_workout_measures.sql"]) {
+  for (const path of ["api/migrations/0001_create_users.sql", "migrations/0002_auth_and_trainer.sql", "migrations/0010_gender.sql", "migrations/0014_prescribed_workout_measures.sql", "migrations/0018_execution_report.sql", "migrations/0019_execution_revisions.sql"]) {
     db.exec(readFileSync(new URL("../" + path, import.meta.url), "utf8"));
   }
 

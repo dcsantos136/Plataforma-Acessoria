@@ -16,13 +16,13 @@ export async function onRequestGet({ request, env }) {
   if (view === "matchable") {
     const activityDate = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : "";
     if (!activityDate) return reply({ error: "Informe o dia da atividade." }, 400);
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.title,w.modality,w.status FROM workouts w WHERE w.athlete_id=? AND w.status IN ('released','completed') AND w.workout_date=? ORDER BY w.created_at DESC LIMIT 30").bind(user.user_id, activityDate).all();
+    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.title,w.modality,w.status FROM workouts w WHERE w.athlete_id=? AND w.status IN ('released','completed') AND w.cancelled_at IS NULL AND w.workout_date=? ORDER BY w.created_at DESC LIMIT 30").bind(user.user_id, activityDate).all();
   } else if (view === "history") {
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status IN ('completed','missed') ORDER BY w.workout_date DESC,w.created_at DESC LIMIT 100").bind(user.user_id).all();
+    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,w.cancelled_at,w.replacement_id,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status IN ('completed','missed') ORDER BY w.workout_date DESC,w.created_at DESC LIMIT 100").bind(user.user_id).all();
   } else if (view === "calendar") {
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.workout_date>=? AND w.workout_date<date(?,'+7 day') AND w.status IN ('released','completed','missed') ORDER BY w.workout_date,w.created_at").bind(user.user_id, start, start).all();
+    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,w.cancelled_at,w.replacement_id,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.workout_date>=? AND w.workout_date<date(?,'+7 day') AND w.status IN ('released','completed','missed') ORDER BY w.workout_date,w.created_at").bind(user.user_id, start, start).all();
   } else {
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status='released' AND w.workout_date>=? ORDER BY w.workout_date,w.created_at LIMIT 100").bind(user.user_id, today).all();
+    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,w.cancelled_at,w.replacement_id,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status='released' AND w.cancelled_at IS NULL AND w.workout_date>=? ORDER BY w.workout_date,w.created_at LIMIT 100").bind(user.user_id, today).all();
   }
 
   return reply({ workouts: rows.results || [], view, start });
@@ -35,7 +35,10 @@ export async function onRequestPatch({ request, env }) {
 
   const data = await parseJson(request);
   const id = String(data?.id || "");
-  if (!/^[0-9a-f-]{36}$/i.test(id) || data?.action !== "complete") {
+  const revision = data?.revision;
+  const correcting = data?.action === "correct";
+  if (!/^[0-9a-f-]{36}$/i.test(id) || (!correcting && data?.action !== "complete") ||
+      (correcting && (!Number.isSafeInteger(revision) || revision < 0))) {
     return reply({ error: "Não foi possível identificar o treino." }, 400);
   }
 
@@ -63,30 +66,32 @@ export async function onRequestPatch({ request, env }) {
   if (typeof submissionId !== "string" || !/^[0-9a-f-]{36}$/i.test(submissionId)) {
     return reply({ error: "Não foi possível identificar o envio do registro." }, 400);
   }
-  const receipt = await sha256(JSON.stringify([submissionId,id,user.user_id,outcome,duration,distance,effort,comment]));
+  const receipt = await sha256(JSON.stringify([submissionId,id,user.user_id,outcome,duration,distance,effort,comment,correcting ? revision : null]));
   const dataAccess = env.DB;
+  const scope = correcting ? "status IN ('completed','missed') AND execution_submission_hash IS NOT NULL AND execution_revision=?" : "status='released'";
+  const bindings = [outcome === "missed" ? "missed" : "completed",outcome,duration,distance,duration,distance,receipt,id,user.user_id];
+  if (correcting) bindings.push(revision);
   const update = dataAccess.prepare(`UPDATE workouts SET status=?,execution_outcome=?,duration_minutes=COALESCE(?,duration_minutes),
-    distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=?,execution_submission_hash=?
-    WHERE id=? AND athlete_id=? AND status='released'`)
-    .bind(outcome === "missed" ? "missed" : "completed",outcome,duration,distance,duration,distance,receipt,id,user.user_id);
-  const hasReport = effort !== null || !!comment;
-  let result;
-  if (hasReport) {
-    const report = dataAccess.prepare(`INSERT INTO workout_feedback (id,workout_id,athlete_id,body,effort,execution_effort)
-      SELECT ?,w.id,w.athlete_id,?,NULL,? FROM workouts w
-      WHERE w.id=? AND w.athlete_id=? AND w.execution_submission_hash=?
-      AND NOT EXISTS (SELECT 1 FROM workout_feedback f WHERE f.workout_id=w.id AND f.athlete_id=w.athlete_id)`)
-      .bind(crypto.randomUUID(),comment,effort,id,user.user_id,receipt);
-    [result] = await dataAccess.batch([update,report]);
-  } else {
-    result = await update.run();
-  }
+    distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=?,execution_submission_hash=?,
+    execution_revision=execution_revision+1 WHERE id=? AND athlete_id=? AND cancelled_at IS NULL AND ${scope}`).bind(...bindings);
+  const report = dataAccess.prepare(`INSERT INTO workout_feedback (id,workout_id,athlete_id,body,effort,execution_effort,
+    revision,execution_result,execution_duration,execution_distance)
+    SELECT ?,w.id,w.athlete_id,?,NULL,?,w.execution_revision,w.execution_outcome,w.recorded_duration_minutes,w.recorded_distance_km
+    FROM workouts w WHERE w.id=? AND w.athlete_id=? AND w.execution_submission_hash=?
+    AND NOT EXISTS (SELECT 1 FROM workout_feedback f WHERE f.workout_id=w.id AND f.revision=w.execution_revision)`)
+    .bind(crypto.randomUUID(),comment,effort,id,user.user_id,receipt);
+  const [result] = await dataAccess.batch([update,report]);
   const replayed = !result.meta?.changes;
-  if (replayed && (!data.submissionId || !await dataAccess.prepare(
-    "SELECT 1 FROM workouts WHERE id=? AND athlete_id=? AND execution_submission_hash=?")
-    .bind(id,user.user_id,receipt).first())) {
-    return reply({ error: "Treino não encontrado ou já registrado." }, 404);
+  if (replayed) {
+    const existing = await dataAccess.prepare("SELECT execution_submission_hash FROM workouts WHERE id=? AND athlete_id=?")
+      .bind(id,user.user_id).first();
+    if (!data.submissionId || existing?.execution_submission_hash !== receipt) {
+      if (correcting && existing?.execution_submission_hash) {
+        return reply({ error: "O registro mudou. Reabra os detalhes do treino para consultar a versão atual." }, 409);
+      }
+      return reply({ error: "Treino não encontrado ou já registrado." }, 404);
+    }
   }
-  await notifyWorkoutActivity(env,id,user.user_id,outcome,!!comment);
+  await notifyWorkoutActivity(env,id,user.user_id,outcome,!!comment,correcting);
   return reply({ ok: true, replayed });
 }

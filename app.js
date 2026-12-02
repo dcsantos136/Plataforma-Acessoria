@@ -562,8 +562,8 @@ async function athleteWorkoutsPage(box){const [upcoming,history]=await Promise.a
 const sessionStatus = { planned: "Rascunho", released: "Publicado", completed: "Concluído", missed: "Não realizado" };
 const localToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format();
 const dateText = (date, options) => localDate(date).toLocaleDateString("pt-BR", options);
-const workoutStatus = workout => workout.execution_outcome === "partial" ? "Parcial" : sessionStatus[workout.status] || "Treino";
-const workoutBadge = workout => '<span class="status-pill ' + esc(workout.status) + '">' + esc(workoutStatus(workout)) + '</span>';
+const workoutStatus = workout => workout.cancelled_at ? (workout.replacement_id ? "Substituído" : "Cancelado") : workout.execution_outcome === "partial" ? "Parcial" : sessionStatus[workout.status] || "Treino";
+const workoutBadge = workout => '<span class="status-pill ' + esc(workout.cancelled_at ? "missed" : workout.status) + '">' + esc(workoutStatus(workout)) + '</span>';
 
 function personFilters(people, selected, style, sessions) {
   if (!people.length) return "";
@@ -700,7 +700,7 @@ async function weekAgendaPage(box) {
     try {
       const data = await fetchWorkoutDetail(workout.id);
       if (location.hash !== detailRoute || !target.isConnected) return;
-      target.innerHTML = workoutDetailBody(data.workout, data.today);
+      target.innerHTML = workoutDetailBody(data.workout, data.today, data.previousRevisions);
       bindWorkoutDetailActions(target, data.workout, () => navigate("calendar"));
       if (button) $("h3", target)?.focus({ preventScroll: true });
     } catch (error) {
@@ -736,9 +736,9 @@ function fetchWorkoutDetail(id) {
   return api("/api/workout-detail?id=" + encodeURIComponent(id));
 }
 
-function workoutDetailBody(workout, today) {
+function workoutDetailBody(workout, today, previousRevisions = []) {
   const athlete = panelIsAthlete();
-  const pending = workout.status === "released" && workout.workout_date <= panelDateShift(today,-3);
+  const pending = !workout.cancelled_at && workout.status === "released" && workout.workout_date <= panelDateShift(today,-3);
   const person = athlete ? workout.trainer_name : workout.athlete_name;
   const measure = (value, unit) => value == null ? "Não informado" : panelNumber(value) + " " + unit;
   const measurements = (duration, distance) => '<div class="workout-measures"><span>Duração <strong>' +
@@ -755,27 +755,47 @@ function workoutDetailBody(workout, today) {
     '<section class="workout-detail-block feedback"><h4>Feedback do treinador</h4><p class="workout-message">' +
       esc(workout.coach_reply) + '</p></section>' : (workout.feedback_id ?
     '<section class="workout-detail-block feedback"><h4>Feedback do treinador</h4><p>Aguardando retorno do treinador.</p></section>' : "");
+  const history = previousRevisions.length ? '<details class="workout-detail-block"><summary>Histórico de revisões</summary>' +
+    previousRevisions.map(entry => '<section class="workout-detail-block"><h4>' +
+      (entry.revision ? "Revisão " + entry.revision : "Registro anterior") + '</h4>' +
+      (entry.execution_result ? '<p>' + esc({ completed:"Concluído",partial:"Parcial",missed:"Não realizado" }[entry.execution_result] || "") + '</p>' : '') +
+      (entry.execution_duration != null || entry.execution_distance != null ? measurements(entry.execution_duration,entry.execution_distance) : '') +
+      (entry.effort != null ? '<p>Esforço <strong>' + entry.effort + '/10</strong></p>' : '') +
+      (entry.athlete_comment ? '<p class="workout-message">' + esc(entry.athlete_comment) + '</p>' : '') +
+      (entry.coach_reply ? '<p><strong>Feedback do treinador</strong></p><p class="workout-message">' + esc(entry.coach_reply) + '</p>' : '') +
+      '</section>').join("") + '</details>' : "";
   let action = "";
-  if (athlete && workout.status === "released") action = "Registrar execução";
-  if (athlete && workout.status === "completed" && !workout.feedback_id) action = "Enviar feedback";
+  if (athlete && workout.status === "released" && !workout.cancelled_at) action = "Registrar execução";
+  if (athlete && workout.can_correct && ["completed","missed"].includes(workout.status)) action = "Corrigir registro";
+  else if (athlete && workout.status === "completed" && !workout.feedback_id) action = "Enviar feedback";
   if (!athlete && workout.feedback_id) action = workout.coach_reply ? "Editar feedback" : "Responder ao aluno";
+  const changes = workout.cancelled_at ? '<p class="workout-detail-block pending">' +
+    (workout.replacement_id ? "Treino substituído. Consulte a nova sessão na agenda." : "Treino cancelado pelo treinador.") +
+    '</p>' : (!athlete && workout.status === "released" ?
+      '<button type="button" class="secondary-button workout-detail-action" data-workout-change>Cancelar ou substituir</button>' : "");
   return '<article class="workout-full-detail"><header><div><p>' +
     esc([dateText(workout.workout_date, { dateStyle: "long" }), person, workout.training_group].filter(Boolean).join(" · ")) +
     '</p><h3 tabindex="-1">' + esc(workout.title) + '</h3><p>' + esc(workout.modality || "Treino") + '</p></div>' +
     workoutBadge(workout) + '</header><section class="workout-detail-block prescription"><h4>Prescrição do treinador</h4>' +
     measurements(workout.prescribed_duration, workout.prescribed_distance) +
     '<p class="workout-message">' + esc(workout.prescription?.trim() || "Nenhuma instrução registrada para este treino.") +
-    '</p></section>' + record + feedback +
+    '</p></section>' + record + feedback + history + changes +
     (action ? '<button type="button" class="primary-button workout-detail-action" data-workout-action>' + action + '</button>' : "") + '</article>';
 }
 
-function bindWorkoutDetailActions(root, workout, refresh, dismiss = () => {}) {
+function bindWorkoutDetailActions(root, workout, refresh, dismiss = () => {}, replacements = []) {
+  const change = $("[data-workout-change]", root);
+  if (change) change.onclick = async () => {
+    await dismiss();
+    openWorkoutChange(workout, replacements, refresh);
+  };
   const action = $("[data-workout-action]", root);
   if (!action) return;
   action.onclick = async () => {
     await dismiss();
     if (panelIsAthlete()) {
       if (workout.status === "released") openCompletion(workout.id, refresh);
+      else if (workout.can_correct) openCompletion(workout.id, refresh, workout);
       else openAthleteFeedback(workout.id, workout.title, refresh);
     } else {
       openCoachReply({ id: workout.feedback_id, athlete: workout.athlete_name, title: workout.title,
@@ -784,6 +804,34 @@ function bindWorkoutDetailActions(root, workout, refresh, dismiss = () => {}) {
   };
 }
 
+
+function openWorkoutChange(workout, replacements, refresh) {
+  modal("Alterar treino publicado", workout.title,
+    '<form class="modal-form" id="workout-change-form"><div class="modal-field"><label for="workout-replacement">O que deseja fazer?</label>' +
+    '<select id="workout-replacement"><option value="">Cancelar este treino</option>' +
+    replacements.map(item => '<option value="' + esc(item.id) + '">Substituir por ' + esc(item.title) + ' · ' +
+      esc(fmt(item.workout_date)) + '</option>').join("") + '</select></div>' +
+    '<p>O treino original continuará na agenda. Ao escolher um rascunho, ele será publicado para o mesmo atleta.</p>' +
+    '<p id="workout-change-message" role="status"></p>' +
+    '<div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Voltar</button>' +
+    '<button class="primary-button">Confirmar alteração</button></div></form>');
+  $("#cancel-modal").onclick = closeModal;
+  $("#workout-change-form").onsubmit = async event => {
+    event.preventDefault();
+    const button = event.submitter;
+    const replacementId = $("#workout-replacement").value || null;
+    button.disabled = true;
+    try {
+      await api("/api/trainer/workout-changes", { method:"POST",body:JSON.stringify({ id:workout.id,replacementId }) });
+      closeModal();
+      toast(replacementId ? "Treino substituído. A nova sessão foi publicada." : "Treino cancelado.");
+      refresh();
+    } catch (error) {
+      $("#workout-change-message").textContent = error.message;
+      button.disabled = false;
+    }
+  };
+}
 function openWorkoutDetails(workout, trigger, returnLabel = "Voltar à agenda") {
   if (!workout) return;
   const root = $("#modal-root");
@@ -810,7 +858,7 @@ function openWorkoutDetails(workout, trigger, returnLabel = "Voltar à agenda") 
       const data = await fetchWorkoutDetail(workout.id);
       if (!dialog.open) return;
       $("#workout-details-title", dialog).textContent = data.workout.title;
-      target.innerHTML = workoutDetailBody(data.workout, data.today);
+      target.innerHTML = workoutDetailBody(data.workout, data.today, data.previousRevisions);
       bindWorkoutDetailActions(target, data.workout, () => navigate(page), () => new Promise(resolve => {
         const restore = new Promise(done => window.addEventListener("popstate", done, { once: true }));
         dialog.addEventListener("close", () => {
@@ -818,7 +866,7 @@ function openWorkoutDetails(workout, trigger, returnLabel = "Voltar à agenda") 
           else resolve();
         }, { once: true, capture: true });
         dialog.close();
-      }));
+      }), data.replacements);
     } catch (error) {
       if (!dialog.open) return;
       target.textContent = error.message;
@@ -949,11 +997,11 @@ async function reportsPage(box){const d=await api("/api/trainer/overview");box.i
 function settingsPage(box){const athlete=user.role==="atleta";box.innerHTML=heading("Configurações da conta","Gerencie seus dados de acesso.")+'<section class="surface-card settings-list"><div class="surface-head"><h2>Meu perfil</h2></div><div class="settings-row"><b>Nome</b><span>'+esc(user.name)+'</span></div><div class="settings-row"><b>E-mail</b><span>'+esc(user.email)+'</span></div><div class="settings-row"><b>Tipo de conta</b><span>'+(athlete?"Atleta":"Treinador(a)")+'</span></div><button class="secondary-button" id="settings-logout">Sair da conta</button></section>';$("#settings-logout").onclick=logout;}
 function modal(title,desc,form){$("#modal-root").innerHTML='<div class="modal-backdrop" id="backdrop"><section class="modal" role="dialog" aria-modal="true"><div class="modal-head"><div><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p></div><button class="modal-close" id="close-modal" aria-label="Fechar">×</button></div>'+form+'</section></div>';$("#close-modal").onclick=closeModal;$("#backdrop").onclick=e=>{if(e.target.id==="backdrop")closeModal();};}
 function closeModal(){$("#modal-root").innerHTML="";}
-function openCompletion(id,afterSave=()=>navigate("workouts")) {
-  const key = "vetra:execution:" + user.id + ":" + id;
+function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
+  const key = "vetra:execution:" + user.id + ":" + id + (current ? ":revision:" + current.execution_revision : "");
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
-  modal("Registrar treino","Informe o resultado. Medidas, esforço e comentário são opcionais.",
+  modal(current ? "Corrigir registro" : "Registrar treino",current ? "A correção abre uma nova revisão para o treinador." : "Informe o resultado. Medidas, esforço e comentário são opcionais.",
     '<form class="modal-form" id="completion-form">' +
     '<div class="modal-field"><label for="completed-outcome">Resultado</label><select id="completed-outcome">' +
     '<option value="completed">Concluído</option><option value="partial">Parcial</option><option value="missed">Não realizado</option></select></div>' +
@@ -975,9 +1023,13 @@ function openCompletion(id,afterSave=()=>navigate("workouts")) {
   };
   const message = $("#completion-message");
   const submissionId = draft?.submissionId || crypto.randomUUID();
-  if (draft) {
-    for (const [name,control] of Object.entries(fields)) if (typeof draft[name] === "string") control.value = draft[name];
-    message.textContent = "Rascunho restaurado.";
+  const original = current ? { outcome: current.execution_outcome || (current.status === "missed" ? "missed" : "completed"),
+    durationMinutes: current.recorded_duration, distanceKm: current.recorded_distance,
+    effort: current.effort, comment:current.athlete_comment } : null;
+  const values = draft || original;
+  if (values) {
+    for (const [name,control] of Object.entries(fields)) if (values[name] != null) control.value = String(values[name]);
+    if (draft) message.textContent = "Rascunho restaurado.";
   }
   function adjustResult() {
     const missed = fields.outcome.value === "missed";
@@ -1002,10 +1054,10 @@ function openCompletion(id,afterSave=()=>navigate("workouts")) {
     button.disabled = true;
     message.textContent = "Enviando registro…";
     try {
-      const result = await api("/api/athlete/workouts", { method:"PATCH",body:JSON.stringify({ ...payload,id,action:"complete" }) });
+      const result = await api("/api/athlete/workouts", { method:"PATCH",body:JSON.stringify({ ...payload,id,action:current ? "correct" : "complete",revision:current?.execution_revision }) });
       try { sessionStorage.removeItem(key); } catch {}
       if (form.isConnected) closeModal();
-      toast(result.replayed ? "Registro já recebido." : "Registro do treino recebido.");
+      toast(result.replayed ? "Registro já recebido." : current ? "Correção enviada para revisão." : "Registro do treino recebido.");
       afterSave();
     } catch (error) {
       message.textContent = error.message + (error.status >= 500 || !error.status ? " O rascunho continua disponível." : "");

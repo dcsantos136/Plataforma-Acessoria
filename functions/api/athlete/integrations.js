@@ -29,15 +29,15 @@ export async function onRequestPost({ request, env }) {
     const activityId = String(data?.activityId || ""), workoutId = String(data?.workoutId || "");
     if (!/^[0-9a-f-]{36}$/i.test(activityId) || !/^[0-9a-f-]{36}$/i.test(workoutId)) return reply({ error: "Selecione uma atividade e um treino válidos." }, 400);
     const activity = await env.DB.prepare("SELECT started_at,duration_seconds,distance_meters,linked_workout_id FROM device_activities WHERE id=? AND user_id=? AND provider='strava'").bind(activityId,user.user_id).first();
-    const workout = await env.DB.prepare("SELECT id,workout_date,status FROM workouts WHERE id=? AND athlete_id=? AND status IN ('released','completed')").bind(workoutId,user.user_id).first();
+    const workout = await env.DB.prepare("SELECT id,workout_date,status FROM workouts WHERE id=? AND athlete_id=? AND cancelled_at IS NULL AND status IN ('released','completed')").bind(workoutId,user.user_id).first();
     if (!activity || !workout) return reply({ error: "Atividade ou treino não encontrado." }, 404);
     if (activity.linked_workout_id) return reply({ error: "Esta atividade já está associada a um treino." }, 409);
     if (String(activity.started_at).slice(0,10) !== workout.workout_date) return reply({ error: "A atividade e o treino precisam ser do mesmo dia." }, 400);
     const duration = activity.duration_seconds!=null && Number.isFinite(Number(activity.duration_seconds)) ? Math.max(1,Math.round(Number(activity.duration_seconds)/60)) : null;
     const distance = activity.distance_meters!=null && Number.isFinite(Number(activity.distance_meters)) && Number(activity.distance_meters)>0 ? Number(activity.distance_meters)/1000 : null;
     const result = await env.DB.batch([
-      env.DB.prepare("UPDATE device_activities SET linked_workout_id=? WHERE id=? AND user_id=? AND linked_workout_id IS NULL").bind(workoutId,activityId,user.user_id),
-      env.DB.prepare("UPDATE workouts SET status='completed',duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km) WHERE id=? AND athlete_id=? AND status IN ('released','completed') AND EXISTS (SELECT 1 FROM device_activities WHERE id=? AND user_id=? AND linked_workout_id=?)").bind(duration,distance,workoutId,user.user_id,activityId,user.user_id,workoutId),
+      env.DB.prepare("UPDATE device_activities SET linked_workout_id=? WHERE id=? AND user_id=? AND linked_workout_id IS NULL AND EXISTS (SELECT 1 FROM workouts WHERE id=? AND athlete_id=? AND cancelled_at IS NULL AND status IN ('released','completed'))").bind(workoutId,activityId,user.user_id,workoutId,user.user_id),
+      env.DB.prepare("UPDATE workouts SET status='completed',duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km) WHERE id=? AND athlete_id=? AND cancelled_at IS NULL AND status IN ('released','completed') AND EXISTS (SELECT 1 FROM device_activities WHERE id=? AND user_id=? AND linked_workout_id=?)").bind(duration,distance,workoutId,user.user_id,activityId,user.user_id,workoutId),
     ]);
     if (!result[0]?.meta?.changes || !result[1]?.meta?.changes) return reply({ error: "Esta atividade já foi associada a outro treino." }, 409);
     await notifyWorkoutActivity(env,workoutId,user.user_id,"completed",false);

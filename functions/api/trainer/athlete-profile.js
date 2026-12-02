@@ -27,7 +27,7 @@ export async function onRequestGet({ request, env }) {
     panelWorkouts(env.DB, user, { start: today }, { athleteId, next: true }).first(),
     panelWorkouts(env.DB, user, history, { athleteId, history: true }).all(),
     env.DB.prepare(`SELECT COUNT(*) AS total FROM workouts
-      WHERE trainer_id=? AND athlete_id=? AND workout_date BETWEEN ? AND ? AND status IN ('released','completed','missed')`)
+      WHERE trainer_id=? AND athlete_id=? AND workout_date BETWEEN ? AND ? AND cancelled_at IS NULL AND status IN ('released','completed','missed')`)
       .bind(user.user_id,athleteId,history.start,history.end).first(),
   ]);
   return reply({ profile, next, history, recent: summarizeExecutions(recent.results), eligible: eligible.total });
