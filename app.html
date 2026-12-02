@@ -7,7 +7,7 @@
   <title>Vetra — Treino com direção</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=activation-1">
+  <link rel="stylesheet" href="styles.css?v=account-menu-1">
 </head>
 <body>
 <p id="app-loading" role="status" style="text-align:center;margin:2rem 1rem">Carregando a Vetra…</p>
@@ -84,11 +84,27 @@
       <div class="sidebar-bottom"><button class="nav-item" data-page="profile" id="profile-nav"><span>♙</span>Meu perfil</button><button class="nav-item" data-page="settings"><span>⚙</span>Configurações</button><div class="user-mini"><div class="avatar" id="side-avatar">V</div><div><b id="side-name">Vetra</b><small id="user-role-label">Treinador Vetra</small></div><button id="logout" aria-label="Sair">↪</button></div></div>
     </aside><button type="button" class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Fechar menu lateral" aria-hidden="true" tabindex="-1"></button>
     <main class="workspace">
-      <header class="topbar"><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><button class="avatar top-avatar profile-avatar-link" id="top-avatar" type="button" aria-label="Abrir meu perfil">V</button></div></header>
+      <header class="topbar"><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><div class="account-menu" id="account-menu">
+          <button class="avatar top-avatar profile-avatar-link" id="top-avatar" type="button" aria-label="Opções da conta" aria-controls="account-popover" aria-expanded="false">V</button>
+          <div class="account-popover" id="account-popover" hidden>
+            <a class="account-option" href="#profile">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></svg>
+              Meu perfil
+            </a>
+            <a class="account-option" href="#settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg>
+              Configurações da conta
+            </a>
+            <button class="account-option account-logout" id="account-logout" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5v16h6m-1-8h10m-4-4 4 4-4 4"/></svg>
+              Sair da conta
+            </button>
+          </div>
+        </div></div></header>
       <section id="page-content" class="page-content"></section><div id="mobile-task-nav"></div>
     </main>
   </div>
 </div>
 <div id="modal-root"></div>
-<script src="app.js?v=activation-1"></script>
+<script src="app.js?v=account-menu-1"></script>
 </body></html>

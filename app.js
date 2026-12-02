@@ -12,7 +12,7 @@ const monday=d=>{d=new Date(d);d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.get
 let user=null,screen="signup",role="treinador(a)",providers={},page="dashboard",start=monday(new Date()),athletes=[],overview=null,activeAssessmentId=null,pendingInviteToken="",pendingInvitation=null,notificationCount=0,notificationPoll=null;
 let pendingSocialRegistration=new URLSearchParams(location.search).get("auth")==="role-required"||sessionStorage.getItem("vetra_social_role_required")==="1";
 if(new URLSearchParams(location.search).get("auth")==="role-required")sessionStorage.setItem("vetra_social_role_required","1");
-function toast(msg,bad){const el=document.createElement("div");el.className="toast"+(bad?" error":"");el.textContent=msg;document.body.append(el);setTimeout(()=>el.remove(),3500);}
+function toast(msg,bad){const el=document.createElement("div");el.className="toast"+(bad?" error":"");el.setAttribute("role",bad?"alert":"status");el.textContent=msg;document.body.append(el);setTimeout(()=>el.remove(),3500);}
 function auth(screenName,msg){
  $("#app-loading")?.remove();
  screen=screenName;$("#auth-view").classList.remove("is-hidden");$("#coach-view").classList.add("is-hidden");
@@ -103,7 +103,7 @@ async function navigate(which){
  $("#page-crumb").textContent=labels[which] || ({indicator:"Indicadores",coaches:"Meu treinador","athlete-profile":"Perfil do atleta",records:"Registros"})[which];$$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===which));setSidebarOpen(false);const box=$("#page-content");box.innerHTML='<div class="skeleton"></div><div class="skeleton"></div>';
   try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else settingsPage(box);}
  catch(err){if(route!==location.hash)return;box.innerHTML=heading("Não foi possível carregar a página",esc(err.message),'<button class="secondary-button" id="retry">Tentar novamente</button>');$("#retry").onclick=()=>navigate(which);}
-  if (route === location.hash && ["indicator","coaches","athlete-profile","calendar","records","notifications"].includes(which)) {
+  if (route === location.hash && ["indicator","coaches","athlete-profile","calendar","records","notifications","profile","settings"].includes(which)) {
     const title = $("h1", box);
     if (title && !box.contains(document.activeElement)) {
       title.tabIndex = -1;
@@ -881,7 +881,7 @@ async function workoutsPage(box){const pair=await Promise.all([api("/api/trainer
 async function feedbackPage(box){const d=await api("/api/trainer/feedback");$("#feedback-count").style.display=d.feedback.some(f=>!f.coach_seen_at)?"block":"none";box.innerHTML=heading("Feedbacks","Acompanhe a percepção dos atletas e devolva orientação para a próxima sessão.")+'<section class="surface-card"><div class="surface-head"><h2>Comentários recentes</h2><span class="week-title">'+d.feedback.filter(f=>!f.coach_seen_at).length+' sem leitura</span></div><div class="feedback-list">'+(d.feedback.map(f=>'<article class="feedback-row"><div class="avatar">'+initials(f.athlete_name)+'</div><div><b>'+esc(f.athlete_name)+' · '+esc(f.title)+'</b><small>'+fmt(f.workout_date)+(f.effort?" · esforço "+f.effort+"/10":"")+'</small><p>'+esc(f.body)+'</p>'+(f.coach_reply?'<div class="coach-reply"><b>Sua resposta</b><p>'+esc(f.coach_reply)+'</p><small>Atualizada em '+fmt(f.coach_reply_at)+'</small></div>':"")+'</div><div class="feedback-row-actions"><button class="secondary-button reply-feedback" data-id="'+esc(f.id)+'" data-athlete="'+esc(f.athlete_name)+'" data-title="'+esc(f.title)+'" data-date="'+esc(f.workout_date)+'" data-body="'+esc(f.body)+'" data-reply="'+esc(f.coach_reply||"")+'">'+(f.coach_reply?"Editar resposta":"Responder")+'</button>'+(!f.coach_seen_at?'<button class="text-action seen-button" data-id="'+esc(f.id)+'">Marcar como lido</button>':"")+'</div></article>').join("")||'<div class="empty-state"><div class="empty-icon">◌</div><strong>Seus feedbacks aparecem aqui</strong>Os comentários dos atletas ficam reunidos nesta página.</div>')+'</div></section>';
  $$(".seen-button").forEach(b=>b.onclick=async()=>{try{await api("/api/trainer/feedback",{method:"POST",body:JSON.stringify({id:b.dataset.id})});navigate("feedback");}catch(e){toast(e.message,true);}});$$(".reply-feedback",box).forEach(b=>b.onclick=()=>openCoachReply(b.dataset));}
 async function reportsPage(box){const d=await api("/api/trainer/overview");box.innerHTML=heading("Relatórios","Indicadores para acompanhar o ritmo da sua assessoria.")+'<div class="stats-grid">'+stat("Atletas ativos",d.stats.athletes,"♧","Dados da equipe")+stat("Treinos na semana",d.stats.upcoming,"▤","Planejados e liberados")+stat("Treinos concluídos",d.stats.completed,"✓","Últimos 7 dias")+stat("Distância registrada",Number(d.stats.km).toLocaleString("pt-BR")+" km","↗","Últimos 7 dias")+'</div><section class="surface-card"><div class="surface-head"><h2>Visão da equipe</h2><span class="week-title">Indicadores atuais</span></div><div class="settings-row"><b>Atletas vinculados</b><span>'+d.stats.athletes+'</span></div><div class="settings-row"><b>Treinos concluídos</b><span>'+d.stats.completed+'</span></div><div class="settings-row"><b>Distância registrada</b><span>'+Number(d.stats.km).toLocaleString("pt-BR")+' km</span></div></section>';}
-function settingsPage(box){const athlete=user.role==="atleta";box.innerHTML=heading("Configurações","Gerencie seus dados de acesso.")+'<section class="surface-card settings-list"><div class="surface-head"><h2>Meu perfil</h2></div><div class="settings-row"><b>Nome</b><span>'+esc(user.name)+'</span></div><div class="settings-row"><b>E-mail</b><span>'+esc(user.email)+'</span></div><div class="settings-row"><b>Tipo de conta</b><span>'+(athlete?"Atleta":"Treinador(a)")+'</span></div><button class="secondary-button" id="settings-logout">Sair da conta</button></section>';$("#settings-logout").onclick=logout;}
+function settingsPage(box){const athlete=user.role==="atleta";box.innerHTML=heading("Configurações da conta","Gerencie seus dados de acesso.")+'<section class="surface-card settings-list"><div class="surface-head"><h2>Meu perfil</h2></div><div class="settings-row"><b>Nome</b><span>'+esc(user.name)+'</span></div><div class="settings-row"><b>E-mail</b><span>'+esc(user.email)+'</span></div><div class="settings-row"><b>Tipo de conta</b><span>'+(athlete?"Atleta":"Treinador(a)")+'</span></div><button class="secondary-button" id="settings-logout">Sair da conta</button></section>';$("#settings-logout").onclick=logout;}
 function modal(title,desc,form){$("#modal-root").innerHTML='<div class="modal-backdrop" id="backdrop"><section class="modal" role="dialog" aria-modal="true"><div class="modal-head"><div><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p></div><button class="modal-close" id="close-modal" aria-label="Fechar">×</button></div>'+form+'</section></div>';$("#close-modal").onclick=closeModal;$("#backdrop").onclick=e=>{if(e.target.id==="backdrop")closeModal();};}
 function closeModal(){$("#modal-root").innerHTML="";}
 function openCompletion(id,afterSave=()=>navigate("workouts")){modal("Registrar treino","Informe como foi a execução da sessão.",'<form class="modal-form" id="completion-form"><div class="modal-field"><label for="completed-outcome">Resultado</label><select id="completed-outcome"><option value="completed">Concluído</option><option value="partial">Parcial</option><option value="missed">Não realizado</option></select></div><div id="completion-measures"><div class="modal-field"><label for="completed-duration">Duração real (minutos)</label><input id="completed-duration" type="number" min="1" max="1440" placeholder="Opcional"></div><div class="modal-field"><label for="completed-distance">Distância realizada (km)</label><input id="completed-distance" type="number" min="0" max="1000" step="0.1" placeholder="Opcional"></div><p class="provider-note" style="text-align:left">As medidas são opcionais.</p></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Salvar registro</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#completed-outcome").onchange=event=>{$("#completion-measures").hidden=event.target.value==="missed";};$("#completion-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/workouts",{method:"PATCH",body:JSON.stringify({id,action:"complete",outcome:$("#completed-outcome").value,durationMinutes:$("#completed-duration").value,distanceKm:$("#completed-distance").value})});closeModal();toast("Registro do treino salvo.");afterSave();}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
@@ -891,12 +891,41 @@ function openTrainer(assessmentId){modal("Adicionar treinador","Vincule um trein
 function openWorkout(eligible=athletes.filter(person=>person.status==="active"), selectedDate=iso(new Date())){if(!eligible.length){toast("Adicione primeiro um atleta à equipe.",true);navigate("athletes");return;}modal("Prescrever treino","Crie uma sessão para um atleta vinculado à sua assessoria.",'<form class="modal-form" id="workout-form"><div class="modal-field"><label>Atleta</label><select id="w-athlete">'+eligible.map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join("")+'</select></div><div class="detail-card"><div class="modal-field"><label>Data</label><input "id="w-date" type="date" value="'+esc(selectedDate)+'" required></div><div class="modal-field"><label>Modalidade</label><select id="w-mod"><option>Corrida</option><option>Ciclismo</option><option>Natação</option><option>Musculação</option><option>Outro</option></select></div></div><div class="modal-field"><label>Nome do treino</label><input id="w-title" required maxlength="120" placeholder="Ex.: Corrida leve + educativos"></div><div class="modal-field"><label>Orientações</label><textarea id="w-prescription" maxlength="2000" placeholder="Aquecimento, séries, ritmo e desaquecimento"></textarea></div><div class="detail-card"><div class="modal-field"><label>Duração (min)</label><input id="w-duration" type="number" min="1" max="1440"></div><div class="modal-field"><label>Distância (km)</label><input id="w-distance" type="number" min="0.1" max="1000" step="0.1"></div></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Salvar treino</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#workout-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/trainer/workouts",{method:"POST",body:JSON.stringify({athleteId:$("#w-athlete").value,date:$("#w-date").value,modality:$("#w-mod").value,title:$("#w-title").value,prescription:$("#w-prescription").value,duration:$("#w-duration").value,distance:$("#w-distance").value})});closeModal();toast("Treino salvo como rascunho.");navigate(page);}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
 function openPlan(){if(!athletes.length){toast("Adicione primeiro um atleta à equipe.",true);return;}modal("Criar ciclo de treinamento","Defina o período e o objetivo principal.",'<form class="modal-form" id="plan-form"><div class="modal-field"><label>Atleta</label><select id="p-athlete">'+athletes.map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join("")+'</select></div><div class="modal-field"><label>Título do ciclo</label><input id="p-title" required maxlength="120" placeholder="Ex.: Base para meia maratona"></div><div class="detail-card"><div class="modal-field"><label>Início</label><input id="p-start" type="date" value="'+iso(new Date())+'" required></div><div class="modal-field"><label>Fim</label><input id="p-end" type="date"></div></div><div class="modal-field"><label>Objetivo e observações</label><textarea id="p-notes" maxlength="2000"></textarea></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Criar ciclo</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#plan-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/trainer/plans",{method:"POST",body:JSON.stringify({athleteId:$("#p-athlete").value,title:$("#p-title").value,startDate:$("#p-start").value,endDate:$("#p-end").value,notes:$("#p-notes").value})});closeModal();toast("Ciclo criado.");navigate("workouts");}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
 async function release(id){try{await api("/api/trainer/workouts",{method:"PATCH",body:JSON.stringify({id:id,action:"release"})});toast("Treino liberado para o atleta.");navigate("workouts");}catch(e){toast(e.message,true);}}
-async function logout(){try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}user=null;location.hash="";auth("login","Você saiu da sua conta.");loadProviders();}
+let logoutPending = false;
+async function logout(event) {
+  if (logoutPending) return;
+  const button = event.currentTarget;
+  logoutPending = true;
+  button.setAttribute("aria-disabled", "true");
+  try {
+    await api("/api/auth/logout", { method: "POST", body: "{}" });
+  } catch {
+    toast("Não foi possível sair da conta. Tente novamente.", true);
+    return;
+  } finally {
+    logoutPending = false;
+    button.removeAttribute("aria-disabled");
+  }
+
+  user = null;
+  clearInterval(notificationPoll);
+  notificationPoll = null;
+  setAccountMenuOpen(false);
+  setSidebarOpen(false);
+  closeModal();
+  $("#page-content").replaceChildren();
+  history.replaceState(null, "", location.pathname + location.search + "#login");
+  auth("login", "Você saiu da sua conta.");
+  $("#auth-feedback").classList.remove("error");
+  $("#email").focus();
+  loadProviders();
+}
 function setSidebarOpen(open){const side=$("#sidebar"),toggle=$("#mobile-menu");side.classList.toggle("open",open);toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Fechar menu":"Abrir menu");$("#sidebar-backdrop").setAttribute("aria-hidden",String(!open));}
 $("#sidebar").addEventListener("click",e=>{if(e.target.closest("#close-sidebar")){setSidebarOpen(false);$("#mobile-menu").focus();return;}const b=e.target.closest(".nav-item[data-page]");if(b)location.hash=b.dataset.page;});
 $("#mobile-menu").onclick=()=>setSidebarOpen(!$("#sidebar").classList.contains("open"));$("#sidebar-backdrop").onclick=()=>{setSidebarOpen(false);$("#mobile-menu").focus();};
 $("#notifications-button").onclick=async()=>{const button=$("#notifications-button"),popover=$("#notification-popover"),open=button.getAttribute("aria-expanded")==="true";button.setAttribute("aria-expanded",String(!open));popover.hidden=open;if(!open)await refreshNotificationBell();};
 document.addEventListener("click",async e=>{
+ if (!$("#account-menu").contains(e.target)) setAccountMenuOpen(false);
  const item=e.target.closest(".notification-item");
  if(item){await openNotification(item);return;}
  const markAll=e.target.closest(".notification-read-all");
@@ -910,8 +939,32 @@ document.addEventListener("click",async e=>{
  const menu=$("#notification-menu");
  if(menu&&!menu.contains(e.target)&&$("#notifications-button").getAttribute("aria-expanded")==="true"){$("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#notification-popover")&&!$("#notification-popover").hidden){$("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");$("#notifications-button").focus();return;}if(e.key==="Escape"&&$("#sidebar").classList.contains("open")){setSidebarOpen(false);$("#mobile-menu").focus();}});
-$("#top-avatar").onclick=()=>navigate("profile");$("#logout").onclick=logout;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#account-popover").hidden){e.preventDefault();setAccountMenuOpen(false);$("#top-avatar").focus();return;}if(e.key==="Escape"&&$("#notification-popover")&&!$("#notification-popover").hidden){$("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");$("#notifications-button").focus();return;}if(e.key==="Escape"&&$("#sidebar").classList.contains("open")){setSidebarOpen(false);$("#mobile-menu").focus();}});
+function setAccountMenuOpen(open) {
+  const trigger = $("#top-avatar");
+  trigger.setAttribute("aria-expanded", String(open));
+  $("#account-popover").hidden = !open;
+  if (open) {
+    $("#notification-popover").hidden = true;
+    $("#notifications-button").setAttribute("aria-expanded", "false");
+  }
+}
+
+$("#top-avatar").onclick = () => setAccountMenuOpen($("#account-popover").hidden);
+$("#account-menu").addEventListener("focusout", event => {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+    setAccountMenuOpen(false);
+  }
+});
+$("#account-popover").addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (!link) return;
+  $("#top-avatar").focus();
+  setAccountMenuOpen(false);
+  if (link.hash === location.hash) navigate(link.hash.slice(1));
+});
+$("#account-logout").onclick = logout;
+$("#logout").onclick = logout;
 window.addEventListener("hashchange",()=>{if(user)navigate(location.hash.slice(1));});
 async function initialize(){
  restoreOAuthPage();
