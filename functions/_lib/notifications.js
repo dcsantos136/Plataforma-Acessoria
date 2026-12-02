@@ -31,7 +31,8 @@ export async function notifyWorkoutActivity(env, workoutId, athleteId, outcome, 
     VALUES (?,?,?,'workout_activity',?,?,'workout',?,?,?)
     ON CONFLICT(recipient_user_id,type,resource_id) DO UPDATE SET
       actor_user_id=excluded.actor_user_id,title=excluded.title,body=excluded.body,
-      context_date=excluded.context_date,created_at=excluded.created_at,read_at=NULL`)
+      context_date=excluded.context_date,created_at=excluded.created_at,read_at=NULL
+    WHERE notifications.body IS NOT excluded.body`)
     .bind(notificationId(),workout.trainer_id,athleteId,"Atualização de treino",body,
       workout.id,workout.workout_date,now).run();
 }

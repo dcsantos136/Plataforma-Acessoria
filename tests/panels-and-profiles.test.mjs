@@ -11,6 +11,8 @@ import { onRequestPatch as setLevel } from "../functions/api/trainer/athlete-lev
 import { onRequestGet as workoutDetail } from "../functions/api/workout-detail.js";
 import { onRequestGet as records } from "../functions/api/records.js";
 import { onRequestPatch as release } from "../functions/api/trainer/workouts.js";
+import { onRequestGet as athleteFeedback } from "../functions/api/athlete/feedback.js";
+import { onRequestGet as trainerFeedback } from "../functions/api/trainer/feedback.js";
 import { onRequestPatch as complete } from "../functions/api/athlete/workouts.js";
 
 test("períodos do painel seguem as datas locais da assessoria", () => {
@@ -190,4 +192,27 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert.equal((await call(setCoach, "ana", "", {id:"coachA"})).status,200);
   choices = (await (await call(coaches, "ana")).json()).coaches;
   assert.deepEqual(choices.map(coach => [coach.id,coach.is_primary]),[["coachA",1],["coachB",0]]);
+
+  const reportId = "ef0a443c-fd1f-426e-8448-537cc4035fa0";
+  addWorkout.run(reportId,"coachA","ana",yesterday,"Relato com esforço zero","released");
+  const submission = {
+    id:reportId, action:"complete", outcome:"missed", effort:"0", comment:"Não consegui sair.",
+    submissionId:"bd48ebc5-57e6-4966-9892-dbfb291c4f90",
+  };
+  assert.equal((await call(complete,"bruno","",submission)).status,404);
+  assert.equal((await call(complete,"ana","",{...submission,effort:11})).status,400);
+  assert.equal((await call(complete,"ana","",{...submission,comment:"x".repeat(1201)})).status,400);
+  assert.deepEqual(await (await call(complete,"ana","",submission)).json(),{ok:true,replayed:false});
+  db.prepare("UPDATE notifications SET read_at='2026-01-01' WHERE resource_id=?").run(reportId);
+  assert.deepEqual(await (await call(complete,"ana","",submission)).json(),{ok:true,replayed:true});
+  assert.equal((await call(complete,"ana","",{...submission,comment:"Texto alterado"})).status,404);
+  assert.deepEqual(db.prepare("SELECT body,execution_effort FROM workout_feedback WHERE workout_id=?").all(reportId)
+    .map(x=>[x.body,x.execution_effort]),[["Não consegui sair.",0]]);
+  assert.equal(db.prepare("SELECT read_at FROM notifications WHERE resource_id=?").get(reportId).read_at,"2026-01-01");
+  const fullReport = (await (await call(workoutDetail,"coachA","id="+reportId)).json()).workout;
+  assert.equal(fullReport.effort,0);
+  assert.equal(fullReport.athlete_comment,"Não consegui sair.");
+  assert.equal(fullReport.recorded_duration,null);
+  assert.equal((await (await call(athleteFeedback,"ana")).json()).feedback.find(x=>x.workout_id===reportId).effort,0);
+  assert.equal((await (await call(trainerFeedback,"coachA")).json()).feedback.find(x=>x.id===fullReport.feedback_id).effort,0);
 });

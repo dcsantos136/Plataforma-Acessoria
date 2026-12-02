@@ -1,4 +1,4 @@
-const CACHE_NAME = "vetra-app-v5";
+const CACHE_NAME = "vetra-app-v6";
 const APP_SHELL = [
   "/app.html",
   "/app.js?v=route-restore-1",

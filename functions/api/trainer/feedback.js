@@ -2,7 +2,7 @@ import { reply, requireUser, sameOrigin, parseJson } from "../../_lib/auth.js";
 import { notifyWorkoutFeedbackReply } from "../../_lib/notifications.js";
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "treinador(a)"); if (error) return error;
-  const result = await env.DB.prepare("SELECT f.id,f.body,f.effort,f.created_at,f.coach_seen_at,w.title,w.workout_date,u.name AS athlete_name,r.body AS coach_reply,r.updated_at AS coach_reply_at FROM workout_feedback f JOIN workouts w ON w.id=f.workout_id JOIN users u ON u.id=f.athlete_id LEFT JOIN workout_coach_replies r ON r.feedback_id=f.id AND r.trainer_id=w.trainer_id WHERE w.trainer_id=? ORDER BY CASE WHEN f.coach_seen_at IS NULL THEN 0 ELSE 1 END,f.created_at DESC LIMIT 100").bind(user.user_id).all();
+  const result = await env.DB.prepare("SELECT f.id,f.body,COALESCE(f.execution_effort,f.effort) AS effort,f.created_at,f.coach_seen_at,w.title,w.workout_date,u.name AS athlete_name,r.body AS coach_reply,r.updated_at AS coach_reply_at FROM workout_feedback f JOIN workouts w ON w.id=f.workout_id JOIN users u ON u.id=f.athlete_id LEFT JOIN workout_coach_replies r ON r.feedback_id=f.id AND r.trainer_id=w.trainer_id WHERE w.trainer_id=? ORDER BY CASE WHEN f.coach_seen_at IS NULL THEN 0 ELSE 1 END,f.created_at DESC LIMIT 100").bind(user.user_id).all();
   return reply({ feedback: result.results||[] });
 }
 export async function onRequestPost({ request, env }) {

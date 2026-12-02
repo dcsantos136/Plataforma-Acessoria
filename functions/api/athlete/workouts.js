@@ -1,4 +1,4 @@
-import { reply, requireUser, sameOrigin, parseJson } from "../../_lib/auth.js";
+import { reply, requireUser, sameOrigin, parseJson, sha256 } from "../../_lib/auth.js";
 import { notifyWorkoutActivity } from "../../_lib/notifications.js";
 
 export async function onRequestGet({ request, env }) {
@@ -50,9 +50,43 @@ export async function onRequestPatch({ request, env }) {
     return reply({ error: "Informe uma distância entre 0 e 1.000 km." }, 400);
   }
 
-  const result = await env.DB.prepare("UPDATE workouts SET status=?,execution_outcome=?,duration_minutes=COALESCE(?,duration_minutes),distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=? WHERE id=? AND athlete_id=? AND status='released'")
-    .bind(outcome === "missed" ? "missed" : "completed", outcome, duration, distance, duration, distance, id, user.user_id).run();
-  if (!result.meta?.changes) return reply({ error: "Treino não encontrado ou já concluído." }, 404);
-  await notifyWorkoutActivity(env,id,user.user_id,outcome,false);
-  return reply({ ok: true });
+  const effort = data.effort === "" || data.effort == null ? null : Number(data.effort);
+  if (effort !== null && (!Number.isInteger(effort) || effort < 0 || effort > 10 ||
+      (typeof data.effort !== "number" && !/^\d{1,2}$/.test(data.effort)))) {
+    return reply({ error: "Informe um esforço inteiro de 0 a 10." }, 400);
+  }
+  if (data.comment != null && (typeof data.comment !== "string" || data.comment.length > 1200)) {
+    return reply({ error: "O comentário pode ter até 1.200 caracteres." }, 400);
+  }
+  const comment = (data.comment || "").trim();
+  const submissionId = data.submissionId ?? crypto.randomUUID();
+  if (typeof submissionId !== "string" || !/^[0-9a-f-]{36}$/i.test(submissionId)) {
+    return reply({ error: "Não foi possível identificar o envio do registro." }, 400);
+  }
+  const receipt = await sha256(JSON.stringify([submissionId,id,user.user_id,outcome,duration,distance,effort,comment]));
+  const dataAccess = env.DB;
+  const update = dataAccess.prepare(`UPDATE workouts SET status=?,execution_outcome=?,duration_minutes=COALESCE(?,duration_minutes),
+    distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=?,execution_submission_hash=?
+    WHERE id=? AND athlete_id=? AND status='released'`)
+    .bind(outcome === "missed" ? "missed" : "completed",outcome,duration,distance,duration,distance,receipt,id,user.user_id);
+  const hasReport = effort !== null || !!comment;
+  let result;
+  if (hasReport) {
+    const report = dataAccess.prepare(`INSERT INTO workout_feedback (id,workout_id,athlete_id,body,effort,execution_effort)
+      SELECT ?,w.id,w.athlete_id,?,NULL,? FROM workouts w
+      WHERE w.id=? AND w.athlete_id=? AND w.execution_submission_hash=?
+      AND NOT EXISTS (SELECT 1 FROM workout_feedback f WHERE f.workout_id=w.id AND f.athlete_id=w.athlete_id)`)
+      .bind(crypto.randomUUID(),comment,effort,id,user.user_id,receipt);
+    [result] = await dataAccess.batch([update,report]);
+  } else {
+    result = await update.run();
+  }
+  const replayed = !result.meta?.changes;
+  if (replayed && (!data.submissionId || !await dataAccess.prepare(
+    "SELECT 1 FROM workouts WHERE id=? AND athlete_id=? AND execution_submission_hash=?")
+    .bind(id,user.user_id,receipt).first())) {
+    return reply({ error: "Treino não encontrado ou já registrado." }, 404);
+  }
+  await notifyWorkoutActivity(env,id,user.user_id,outcome,!!comment);
+  return reply({ ok: true, replayed });
 }
