@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
     CASE WHEN w.status IN ('planned','released') THEN w.distance_km ELSE w.prescribed_distance_km END AS prescribed_distance,
     COALESCE(w.recorded_duration_minutes,ROUND(d.duration_seconds / 60.0,1)) AS recorded_duration,
     COALESCE(w.recorded_distance_km,ROUND(d.distance_meters / 1000.0,3)) AS recorded_distance,
-    d.provider AS activity_provider,
+    d.provider AS activity_provider, file.format AS import_format,
     f.id AS feedback_id,f.body AS athlete_comment,COALESCE(f.execution_effort,f.effort) AS effort,
     r.body AS coach_reply
     FROM workouts w JOIN users a ON a.id=w.athlete_id JOIN users t ON t.id=w.trainer_id
@@ -27,6 +27,7 @@ export async function onRequestGet({ request, env }) {
     LEFT JOIN device_activities d ON d.id=(SELECT item.id FROM device_activities item
       WHERE item.linked_workout_id=w.id AND item.user_id=w.athlete_id
       ORDER BY item.imported_at DESC,item.id DESC LIMIT 1)
+    LEFT JOIN workout_file_imports file ON file.workout_id=w.id AND file.athlete_id=w.athlete_id
     LEFT JOIN workout_feedback f ON f.id=(SELECT record.id FROM workout_feedback record
       WHERE record.workout_id=w.id AND record.athlete_id=w.athlete_id
       ORDER BY COALESCE(record.revision,0) DESC,record.created_at DESC,record.id DESC LIMIT 1)

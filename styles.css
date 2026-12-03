@@ -697,3 +697,12 @@ body[data-role="trainer"] .next-action .primary-button:hover{background:#1e3d33}
   cursor: wait;
   opacity: .63;
 }
+
+.workout-file-form { display:grid; gap:10px; max-width:32rem; margin-top:14px; }
+.workout-file-form [hidden] { display:none; }
+.workout-file-form p { margin:0; font-size:.875rem; line-height:1.5; }
+.workout-file-form input[type=file] { width:100%; padding:8px; font:inherit; }
+.workout-file-form input[type=file]::file-selector-button { font:inherit; min-height:36px; margin-right:8px; }
+.workout-file-form .integration-actions { margin:0; }
+.workout-file-form .integration-actions:has(> [hidden] + [hidden]), .workout-file-form p:empty { display:none; }
+#workout-file-preview { padding:10px; border-radius:8px; background:#eaf3ec; color:#203d2c; }

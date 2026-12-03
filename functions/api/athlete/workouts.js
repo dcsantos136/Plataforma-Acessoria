@@ -16,7 +16,12 @@ export async function onRequestGet({ request, env }) {
   if (view === "matchable") {
     const activityDate = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : "";
     if (!activityDate) return reply({ error: "Informe o dia da atividade." }, 400);
-    rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.title,w.modality,w.status FROM workouts w WHERE w.athlete_id=? AND w.status IN ('released','completed') AND w.cancelled_at IS NULL AND w.workout_date=? ORDER BY w.created_at DESC LIMIT 30").bind(user.user_id, activityDate).all();
+    const availability = url.searchParams.get("source") === "file"
+      ? "w.status='released'"
+      : "w.status IN ('released','completed') AND NOT EXISTS (SELECT 1 FROM workout_file_imports i WHERE i.workout_id=w.id)";
+    rows = await env.DB.prepare(`SELECT w.id,w.workout_date,w.title,w.modality,w.status FROM workouts w
+      WHERE w.athlete_id=? AND ${availability} AND w.cancelled_at IS NULL AND w.workout_date=?
+      ORDER BY w.created_at DESC LIMIT 30`).bind(user.user_id, activityDate).all();
   } else if (view === "history") {
     rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,w.cancelled_at,w.replacement_id,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status IN ('completed','missed') ORDER BY w.workout_date DESC,w.created_at DESC LIMIT 100").bind(user.user_id).all();
   } else if (view === "calendar") {

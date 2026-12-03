@@ -1,8 +1,9 @@
-const CACHE_NAME = "vetra-app-v7";
+const CACHE_NAME = "vetra-app-v8";
 const APP_SHELL = [
   "/app.html",
-  "/app.js?v=route-restore-1",
-  "/styles.css?v=route-restore-1",
+  "/app.js?v=workout-files-1",
+  "/styles.css?v=workout-files-1",
+  "/assets/workout-files.js?v=workout-files-1",
   "/manifest.webmanifest",
   "/assets/vetra-logo.svg",
   "/assets/vetra-logo-branco.svg",
