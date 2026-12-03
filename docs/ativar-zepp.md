@@ -1,0 +1,11 @@
+# Ativação de Zepp e Amazfit
+
+O atleta conecta a conta Zepp uma vez. A Zepp avisa a Vetra quando o treino chega ao aplicativo. O servidor lê o resumo da atividade, descarta o FIT recebido e mostra a atividade em **Relógio e apps**. O atleta confirma qual prescrição deseja concluir.
+
+1. No [portal oficial da Zepp](https://devopen.zepp.com/), conclua a verificação da organização, crie o aplicativo web Vetra e peça acesso ao recebimento de **Activity FIT**. Descreva o uso de data, duração, distância e modalidade e a exibição do registro vinculado ao treinador autorizado. [Cadastro de parceiros](https://devopen.zepp.com/docs/getting-started/partner-onboarding)
+2. Cadastre como retorno da autorização `https://vetrafit.com.br/api/athlete/integrations/zepp/callback`. Para o callback de dados, use `https://vetrafit.com.br/api/webhooks/zepp/<chave>`, com uma chave aleatória exclusiva de pelo menos 32 caracteres URL-safe.
+3. Confirme no D1 de produção as colunas e tabelas das migrações 0018, 0019 e 0020. Aplique as pendentes na ordem e então a [migração do Zepp](../migrations/0021_zepp_integrations.sql). Preserve o valor de `WEARABLES_ENCRYPTION_KEY` já utilizado pelo Strava.
+4. Após aprovação, salve `ZEPP_CLIENT_ID`, `ZEPP_CLIENT_SECRET` e `ZEPP_WEBHOOK_KEY` no projeto Cloudflare Pages da Vetra. A tela libera a conexão quando as credenciais e a chave de criptografia estão configuradas. Mantenha as chaves fora do Git e do chat.
+5. Entre como atleta, abra **Relógio e apps → Zepp (Amazfit)** e conecte sua conta. Grave e sincronize um treino novo pelo Zepp. Confirme que aparece uma única atividade, associe-a a um treino pendente e confira o registro na conta do treinador. Teste também a revogação pelo app Zepp.
+
+O piloto processa novos treinos de uma sessão após conectar a conta. As notificações são persistidas no D1 e processadas em segundo plano. **Atualizar atividades** reprocessa um evento pendente cujo link ainda esteja válido. A Zepp emite links de download de uso único com validade de 24 horas. A primeira validação com a Zepp precisa verificar a entrega real dos eventos e o tempo de transferência no Cloudflare. [Eventos de atividade](https://devopen.zepp.com/docs/webhook/activity-events) · [Recebimento do FIT](https://devopen.zepp.com/docs/data-apis/download-fit-file)

@@ -9,9 +9,14 @@ import { onRequestGet as workoutDetail } from "../functions/api/workout-detail.j
 import { onRequestPost as stravaLink } from "../functions/api/athlete/integrations.js";
 import { sha256 } from "../functions/_lib/auth.js";
 
+import { onRequestGet as zeppGet } from "../functions/api/athlete/integrations/zepp.js";
+import { onRequestGet as zeppCallback } from "../functions/api/athlete/integrations/zepp/callback.js";
+import { onRequestPost as zeppWebhook } from "../functions/api/webhooks/zepp/[key].js";
+import { zeppPullUrl } from "../functions/_lib/zepp.js";
+
 const startedAt = "2026-01-02T01:30:00.000Z";
 
-function fitActivity(littleEndian, withDistance) {
+function fitActivity(littleEndian, withDistance, date=startedAt) {
   const fields = [2,4,0x86,5,1,0,8,4,0x86,...(withDistance ? [9,4,0x86] : [])];
   const data = Uint8Array.from([
     0x60,0,Number(!littleEndian),littleEndian ? 18 : 0,littleEndian ? 0 : 18,
@@ -20,7 +25,7 @@ function fitActivity(littleEndian, withDistance) {
   ]);
   const view = new DataView(data.buffer);
   const offset = 11 + fields.length;
-  view.setUint32(offset, Date.parse(startedAt)/1000 - 631065600, littleEndian);
+  view.setUint32(offset, Date.parse(date)/1000 - 631065600, littleEndian);
   view.setUint8(offset+4, 1);
   view.setUint32(offset+5, 1832500, littleEndian);
   if (withDistance) view.setUint32(offset+9, 512380, littleEndian);
@@ -134,4 +139,60 @@ test("vincula uma atividade por treino e por atleta, preserva a prescrição e m
   assert.equal((await submit("ana")).status,200);
   const notification = db.prepare("SELECT title FROM notifications WHERE resource_id=? AND recipient_user_id='carlos'").get(workoutId);
   assert.match(notification.title,/revisão 2/);
+  const zeppEnv = {...env, APP_BASE_URL:"https://vetra.test",ZEPP_CLIENT_ID:"test",ZEPP_CLIENT_SECRET:"test",
+    ZEPP_WEBHOOK_KEY:"x".repeat(43),WEARABLES_ENCRYPTION_KEY:btoa("a".repeat(32))};
+  const api = (route,url,actor,cookie="",body) => route({env:zeppEnv,request:new Request(url,{
+    method:body ? "POST" : "GET",headers:{cookie:"__Host-vetra_session="+actor+"; "+cookie,origin:"https://vetra.test"},
+    body:body && JSON.stringify(body),
+  })});
+  const origin = "https://vetra.test";
+  const connect = await api(zeppGet,origin+"/?connect=1","ana");
+  assert.equal(connect.status,303);
+  const cookie = connect.headers.get("set-cookie").split(";")[0];
+  const state = new URLSearchParams(connect.headers.get("location").split("?").at(-1)).get("state");
+  const callback = origin+"/api/athlete/integrations/zepp/callback?code=example&state="+state;
+  assert.match((await api(zeppCallback,callback,"bia",cookie)).headers.get("location"),/zepp=invalid/);
+  const fit = fitActivity(true,true,"2026-01-02T01:31:00.000Z");
+  let pulls = 0;
+  const originalFetch = globalThis.fetch;
+  t.after(() => {globalThis.fetch=originalFetch;});
+  globalThis.fetch = async (url,options) => {
+    if (url === "https://auth.zepp.com/v2/oauth2/access_token") {
+      assert.equal(options.body.get("redirect_uri"),origin+"/api/athlete/integrations/zepp/callback");
+      return Response.json({user_id:"external-ana",access_token:"example-access",refresh_token:"example-refresh",expires_in:3600});
+    }
+    assert.equal(options.headers.authorization,"Bearer example-access");
+    if (url.endsWith("/users/-/profile")) return Response.json({});
+    assert.equal(url,"https://api-open.zepp.com/api/activity/file?id=123&token=abc");
+    pulls++;
+    return new Response(fit);
+  };
+  assert.match((await api(zeppCallback,callback,"ana",cookie)).headers.get("location"),/zepp=connected/);
+  assert.match((await api(zeppCallback,callback,"ana",cookie)).headers.get("location"),/zepp=invalid/);
+  const tasks = [];
+  const web = (key,event) => zeppWebhook({env:zeppEnv,params:{key},waitUntil:task => tasks.push(task),
+    request:new Request(origin+"/api/webhooks/zepp/"+key,{method:"POST",body:JSON.stringify([JSON.stringify(event)])}),
+  });
+  const ping = {activityFiles:[{userId:"external-ana",fileType:"FIT",summaryId:"123-file",
+    callbackURL:"https://api-open.zepp.com/api/activity/file?id=123&token=abc"}]};
+  assert.equal(zeppPullUrl("https://api-open.zepp.com.example.com/api/activity/file?id=1&token=x"),null);
+  assert.equal((await web("bad",ping)).status,404);
+  assert.equal((await web(zeppEnv.ZEPP_WEBHOOK_KEY,ping)).status,204);
+  assert.equal((await web(zeppEnv.ZEPP_WEBHOOK_KEY,ping)).status,204);
+  await Promise.all(tasks);
+  assert.equal(pulls,1);
+  const zepp = await (await api(zeppGet,origin+"/","ana")).json();
+  assert.equal(zepp.activities.length,1);
+  const {id:zeppActivityId} = zepp.activities[0];
+  assert.equal((await api(importWorkout,origin+"/","bia","",{zeppActivityId,workoutId:foreign})).status,404);
+  assert.equal((await api(importWorkout,origin+"/","ana","",{zeppActivityId,workoutId:second,distanceMeters:1})).status,200);
+  const linked = db.prepare("SELECT source,distance_meters FROM workout_file_imports WHERE workout_id=?").get(second);
+  assert.equal(linked.source,"zepp");
+  assert.equal(linked.distance_meters,5123.8);
+  assert.equal(db.prepare("SELECT workout_id,pull_enc FROM zepp_activities WHERE id=?").get(zeppActivityId).workout_id,second);
+  assert.equal(db.prepare("SELECT pull_enc FROM zepp_activities WHERE id=?").get(zeppActivityId).pull_enc,null);
+  const revoke = {userId:"external-ana",eventType:"authorizationChange",changeType:"delete",eventTime:Date.now()};
+  assert.equal((await web(zeppEnv.ZEPP_WEBHOOK_KEY,revoke)).status,204);
+  assert.deepEqual(await (await api(zeppGet,origin+"/","ana")).json(),{configured:true,connected:false,activities:[]});
+  assert.equal(db.prepare("SELECT source FROM workout_file_imports WHERE workout_id=?").get(second).source,"zepp");
 });

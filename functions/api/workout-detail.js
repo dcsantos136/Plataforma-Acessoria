@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
     CASE WHEN w.status IN ('planned','released') THEN w.distance_km ELSE w.prescribed_distance_km END AS prescribed_distance,
     COALESCE(w.recorded_duration_minutes,ROUND(d.duration_seconds / 60.0,1)) AS recorded_duration,
     COALESCE(w.recorded_distance_km,ROUND(d.distance_meters / 1000.0,3)) AS recorded_distance,
-    d.provider AS activity_provider, file.format AS import_format,
+    d.provider AS activity_provider, file.format AS import_format, file.source AS import_source,
     f.id AS feedback_id,f.body AS athlete_comment,COALESCE(f.execution_effort,f.effort) AS effort,
     r.body AS coach_reply
     FROM workouts w JOIN users a ON a.id=w.athlete_id JOIN users t ON t.id=w.trainer_id
