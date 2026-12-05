@@ -12,6 +12,7 @@
     #app-loading { margin: 2rem 1rem; text-align: center; }
   </style>
   <link rel="stylesheet" href="styles.css?v=zepp-1">
+  <link rel="stylesheet" href="assets/login-central.css">
 </head>
 <body>
 <section id="app-loading">
@@ -19,6 +20,7 @@
   <button id="app-loading-retry" class="secondary-button" type="button" hidden>Tentar novamente</button>
 </section>
 <div id="auth-view" hidden>
+  <button type="button" class="login-skip">Ir para o formulário</button>
   <main class="auth-shell">
     <aside class="brand">
       <a class="logo-link" href="/" aria-label="Voltar para a página inicial da Vetra"><img class="logo" src="assets/vetra-logo-branco.svg" alt="Vetra — Treino com direção"></a>
@@ -39,8 +41,8 @@
         <form id="auth-form" novalidate>
           <div class="field signup-only" id="name-field"><label for="name">Nome completo</label><div class="input"><span>♙</span><input id="name" autocomplete="name" placeholder="Como podemos te chamar?"></div><small class="field-error"></small></div>
           <div class="field signup-only" id="gender-field"><label for="gender">Gênero <span>(opcional)</span></label><div class="input"><span>◉</span><select id="gender" autocomplete="sex"><option value="prefiro_nao_informar">Prefiro não informar</option><option value="feminino">Feminino</option><option value="masculino">Masculino</option><option value="nao_binario">Não binário</option></select></div></div>
-          <div class="field" id="email-field"><label for="email">E-mail</label><div class="input"><span>✉</span><input id="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></div><small class="field-error"></small></div>
-          <div class="field" id="password-field"><label for="password">Senha</label><div class="input"><span>♙</span><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha" required><button type="button" id="toggle-password" aria-label="Mostrar senha">◉</button></div><small class="hint signup-only">Use pelo menos 8 caracteres.</small><small class="field-error"></small></div>
+          <div class="field" id="email-field"><label for="email">E-mail</label><div class="input"><span>✉</span><input id="email" aria-describedby="email-error" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></div><small id="email-error" aria-live="polite" class="field-error"></small></div>
+          <div class="field" id="password-field"><button type="button" id="forgot-password">Esqueci minha senha</button><label for="password">Senha</label><div class="input"><span>♙</span><input id="password" aria-describedby="password-error" type="password" autocomplete="current-password" placeholder="Sua senha" required><button type="button" id="toggle-password" aria-label="Mostrar senha">◉</button></div><small class="hint signup-only">Use pelo menos 8 caracteres.</small><small id="password-error" aria-live="polite" class="field-error"></small></div>
           <label class="terms signup-only"><input id="terms" type="checkbox"><span class="check"></span><span>Li e aceito os <a href="#termos">Termos de Uso</a> e a <a href="#privacidade">Política de Privacidade</a>.</span></label>
           <label class="invite-consent is-hidden" id="invite-consent-wrap"><input id="invite-consent" type="checkbox"><span>Ao aceitar, autorizo compartilhar meu perfil e as informações que eu preencher, inclusive observações de saúde, com <b id="invite-trainer-name">meu treinador</b> para orientar meus treinos.</span></label>
           <button class="submit" id="auth-submit" type="submit">Criar minha conta <span>→</span></button>
