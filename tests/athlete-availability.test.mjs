@@ -44,10 +44,15 @@ test("disponibilidade semanal persiste e só fica visível a treinadores vincula
     headers: { cookie: "vetra_session=coachA" },
   }), env })).json();
   assert.deepEqual(JSON.parse(linked.athletes[0].weekly_availability), [1, 3, 5]);
-  const unrelated = await (await trainerAthletes({ request: new Request("http://vetra.test/api/trainer/athletes", {
+  const secondCoach = await (await trainerAthletes({ request: new Request("http://vetra.test/api/trainer/athletes", {
     headers: { cookie: "vetra_session=coachB" },
   }), env })).json();
-  assert.deepEqual(JSON.parse(unrelated.athletes[0].weekly_availability), [1, 3, 5]);
+  assert.deepEqual(JSON.parse(secondCoach.athletes[0].weekly_availability), [1, 3, 5]);
+  db.prepare("UPDATE trainer_athletes SET status='inactive' WHERE trainer_id='coachB'").run();
+  const inactive = await (await trainerAthletes({ request: new Request("http://vetra.test/api/trainer/athletes", {
+    headers: { cookie: "vetra_session=coachB" },
+  }), env })).json();
+  assert.equal(inactive.athletes[0].weekly_availability, null);
 
   assert.equal((await call(saveAvailability, "athlete", "PATCH", { days: [] })).status, 200);
   assert.deepEqual((await (await call(getAvailability, "athlete")).json()).days, []);

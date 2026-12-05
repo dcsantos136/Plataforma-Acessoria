@@ -931,12 +931,98 @@ function profileOverviewCard(data){const fallback=avatarAsset(data.gender),photo
 function profileEditor(title,description,open,content){return '<details class="surface-card profile-editor-card" '+(open?'open':'')+'><summary class="profile-editor-summary"><span><b>'+title+'</b><small>'+description+'</small></span><i aria-hidden="true">⌄</i></summary><div class="profile-editor-body">'+content+'</div></details>';}
 async function encodeProfileImage(file){if(!file||!file.type.startsWith('image/'))throw Error('Escolha um arquivo de imagem.');if(file.size>12*1024*1024)throw Error('A imagem original precisa ter até 12 MB.');const bitmap=await createImageBitmap(file);if(bitmap.width>10000||bitmap.height>10000){bitmap.close();throw Error('A imagem tem dimensões muito grandes.');}const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d',{alpha:false}),side=Math.min(bitmap.width,bitmap.height),sx=(bitmap.width-side)/2,sy=(bitmap.height-side)/2;ctx.fillStyle='#e5f1ed';ctx.fillRect(0,0,512,512);ctx.drawImage(bitmap,sx,sy,side,side,0,0,512,512);bitmap.close();for(const quality of [.86,.74,.62,.5]){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));if(blob&&blob.size<=350*1024)return blob;}throw Error('Não foi possível compactar a foto para até 350 KB. Escolha outra imagem.');}
 function bindProfilePhoto(box,data){const input=$('#profile-photo-input',box),button=$('#change-profile-photo',box);button.onclick=()=>input.click();input.onchange=async()=>{const file=input.files?.[0];if(!file)return;button.disabled=true;try{const image=await encodeProfileImage(file),response=await fetch('/api/profile/photo',{method:'POST',credentials:'same-origin',headers:{'content-type':'image/webp'},body:image}),result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.error||'Não foi possível salvar a foto.');toast('Foto de perfil atualizada.');setUserAvatar($('#top-avatar'),user);setUserAvatar($('#side-avatar'),user);navigate('profile');}catch(error){toast(error.message,true);button.disabled=false;}finally{input.value='';}};const remove=$('#remove-profile-photo',box);if(remove)remove.onclick=async()=>{remove.disabled=true;try{await api('/api/profile/photo',{method:'DELETE',body:'{}'});toast('Foto removida.');setUserAvatar($('#top-avatar'),user);setUserAvatar($('#side-avatar'),user);navigate('profile');}catch(error){toast(error.message,true);remove.disabled=false;}};}
-function availabilityEditor(days){const selected=new Set(Array.isArray(days)?days:[]),weekdays=[[1,"Segunda-feira"],[2,"Terça-feira"],[3,"Quarta-feira"],[4,"Quinta-feira"],[5,"Sexta-feira"],[6,"Sábado"],[7,"Domingo"]];return '<section class="surface-card availability-editor-card"><div class="surface-head"><div><h2>Disponibilidade semanal</h2><p>Escolha os dias em que você pode treinar. Seu treinador vinculado verá esta informação.</p></div></div><form id="athlete-availability-form"><div class="availability-day-grid">'+weekdays.map(([day,label])=>'<label class="availability-day"><input type="checkbox" name="availability-day" value="'+day+'" '+(selected.has(day)?'checked':'')+'><span>'+label+'</span></label>').join('')+'</div><p class="profile-hint">A disponibilidade orienta novas prescrições e não altera treinos já publicados.</p><div class="modal-actions"><button class="primary-button" id="save-athlete-availability">Salvar disponibilidade</button></div></form></section>';}
+const availabilityCard = '<section class="surface-card availability-editor-card" aria-label="Disponibilidade semanal"></section>';
+const trainingDays = ["Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo"];
+
+async function loadAvailability(box, firstAccess = false) {
+  const card = $(".availability-editor-card", box);
+  const later = '<button type="button" class="secondary-button" data-later>Definir depois</button>';
+  card.innerHTML = '<p role="status">Carregando disponibilidade semanal…</p>';
+  let days;
+  try {
+    ({days} = await api("/api/athlete/availability"));
+  } catch {
+    card.innerHTML = '<p role="alert">Não foi possível carregar a disponibilidade.</p><div class="availability-actions"><button class="secondary-button" data-retry>Tentar novamente</button>' + (firstAccess ? later : '') + '</div>';
+    $("[data-retry]",card).onclick = () => loadAvailability(box, firstAccess);
+    if (firstAccess) $("[data-later]",card).onclick = () => navigate("dashboard");
+    return;
+  }
+  if (!card.isConnected) return;
+
+  function summary(saved, returnFocus = false) {
+    const pills = days.map(day => '<span>' + trainingDays[day-1] + '</span>').join("");
+    card.innerHTML = `
+      <h2 tabindex="-1">${saved ? "Disponibilidade salva" : "Minha disponibilidade"}</h2>
+      <div class="availability-pills">${pills || "Disponibilidade ainda não informada"}</div>
+      <p>Mudanças valem para novas prescrições. Treinos já publicados mantêm suas datas.</p>
+      <div class="availability-actions">
+        <button type="button" class="secondary-button" data-edit>${days.length ? "Editar disponibilidade" : "Definir disponibilidade"}</button>
+        ${firstAccess ? '<button type="button" class="primary-button" data-continue>Continuar</button>' : ""}
+      </div>`;
+    $("[data-edit]",card).onclick = edit;
+    if (firstAccess) $("[data-continue]",card).onclick = () => navigate("dashboard");
+    if (saved || firstAccess) $("h2",card).focus();
+    else if (returnFocus) $("[data-edit]",card).focus({preventScroll:true});
+  }
+
+  function edit() {
+    card.innerHTML = `
+      <h2 tabindex="-1">${firstAccess ? "Em quais dias você pode treinar?" : "Editar disponibilidade"}</h2>
+      <p>Escolha os dias em que pode treinar. Seus treinadores vinculados verão essa preferência semanal.</p>
+      <form id="athlete-availability-form">
+        <fieldset class="availability-day-grid"><legend>Selecione os dias da semana</legend>
+          ${trainingDays.map((name,index) => `<label class="availability-day">
+            <input type="checkbox" name="availability-day" value="${index+1}" ${days.includes(index+1) ? "checked" : ""}>
+            <span>${name}</span><small aria-hidden="true">${name.slice(0,3)}</small>
+          </label>`).join("")}
+        </fieldset>
+        <p role="status" aria-live="polite"></p>
+        <div class="availability-actions">
+          ${firstAccess ? later : '<button type="button" class="secondary-button" data-cancel>Cancelar</button>'}
+          <button type="submit" class="primary-button">${firstAccess ? "Salvar e continuar" : "Salvar dias"}</button>
+        </div>
+      </form>`;
+    const form = $("form",card);
+    const submit = $("button[type=submit]",form);
+    const status = $("[role=status]",form);
+    const selected = () => new FormData(form).getAll("availability-day").map(Number);
+    form.onchange = () => {
+      const count = selected().length;
+      submit.disabled = firstAccess && !count;
+      status.textContent = count ? (count === 1 ? "1 dia selecionado" : count + " dias selecionados") :
+        firstAccess ? "Escolha pelo menos um dia ou use Definir depois." : "Sem dias selecionados. Ao salvar, a disponibilidade ficará como não informada.";
+    };
+    form.onchange();
+    $("button[type=button]",form).onclick = () => firstAccess ? navigate("dashboard") : summary(false,true);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const chosen = selected();
+      for (const control of form.elements) control.disabled = true;
+      status.textContent = "Salvando…";
+      try {
+        ({days} = await api("/api/athlete/availability",{method:"PATCH",body:JSON.stringify({days:chosen})}));
+        if (card.isConnected) summary(true);
+      } catch {
+        for (const control of form.elements) control.disabled = false;
+        status.textContent = "Não foi possível salvar. Sua seleção foi mantida. Tente novamente.";
+        submit.focus();
+      }
+    };
+    $("h2",card).focus();
+  }
+
+  if (firstAccess && !days.length) edit();
+  else summary(false);
+}
 async function athleteProfilePage(box){
  const route = location.hash;
- const [data,overview,availability]=await Promise.all([api('/api/athlete/profile'),api('/api/athlete/overview'),api('/api/athlete/availability')]);
+ const [data,overview]=await Promise.all([api('/api/athlete/profile'),api('/api/athlete/overview')]);
  if (route !== location.hash) return;
- const p=data.profile||{},coaches=data.coaches||[],joined=p.created_at?new Date(p.created_at).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'—',goalDate=p.goal_target_date?localDate(p.goal_target_date).toLocaleDateString('pt-BR'):'Data não definida',trainerNames=coaches.map(c=>c.name).join(', ')||overview.trainerName||'Sem vínculo ativo',weekLabel='Últimos 7 dias',card=profileOverviewCard({userId:user.id,name:user.name,role:'Aluno'+(p.primary_modality?' · '+p.primary_modality:''),eyebrow:'PERFIL DO ALUNO',email:user.email,gender:data.gender,joined,hasPhoto:data.hasPhoto,focusLabel:'Objetivo atual',focus:p.training_goal||'Defina o que deseja alcançar com os treinos',focusMeta:(p.training_goal?'Meta para '+goalDate:'Seu treinador poderá acompanhar seu objetivo quando compartilhar o perfil.')+' · '+(p.training_group||'Turma não definida'),highlight:{value:String(overview.stats.completed),label:'Treinos concluídos',detail:weekLabel+' · '+Number(overview.stats.km).toLocaleString('pt-BR')+' km'}});const editor='<form id="athlete-profile-form" class="athlete-profile-form"><div class="profile-editor-grid"><div class="modal-field"><label for="profile-gender">Gênero <span>(opcional)</span></label><select id="profile-gender">'+genderOptions(data.gender)+'</select></div><div class="modal-field"><label for="profile-goal">Objetivo atual <span>(opcional)</span></label><input id="profile-goal" maxlength="200" placeholder="Ex.: completar minha primeira prova de 10 km" value="'+esc(p.training_goal||'')+'"></div><div class="modal-field"><label for="profile-goal-date">Data da meta <span>(opcional)</span></label><input id="profile-goal-date" type="date" value="'+esc(p.goal_target_date||'')+'"></div><div class="modal-field"><label for="profile-birth-date">Data de nascimento</label><input id="profile-birth-date" type="date" required max="'+iso(new Date())+'" value="'+esc(p.birth_date||'')+'"></div><div class="modal-field"><label for="profile-weight">Peso (kg)</label><input id="profile-weight" type="number" required min="20" max="350" step="0.1" inputmode="decimal" placeholder="Ex.: 68,5" value="'+(p.weight_kg==null?'':esc(p.weight_kg))+'"></div><div class="modal-field"><label for="profile-height">Altura (cm)</label><input id="profile-height" type="number" required min="100" max="250" step="0.1" inputmode="decimal" placeholder="Ex.: 172" value="'+(p.height_cm==null?'':esc(p.height_cm))+'"></div></div><div class="modal-field"><label for="profile-health-notes">Observações sobre saúde e limitações <span>(opcional)</span></label><textarea id="profile-health-notes" maxlength="1200" placeholder="Descreva somente o que seu treinador precisa saber para adaptar os treinos.">'+esc(p.health_notes||'')+'</textarea><small class="profile-hint">As observações só serão exibidas ao treinador se você autorizar o compartilhamento.</small></div><label class="profile-consent"><input id="profile-share-consent" type="checkbox" '+(p.health_data_consent_at?'checked':'')+' '+(!data.complete?'required':'')+'><span>Autorizo compartilhar meu perfil e as observações informadas com os treinadores vinculados à minha conta, para orientar meus treinos. Posso retirar essa autorização depois.</span></label><p class="profile-hint">Se retirar a autorização, seus dados deixarão de aparecer para os treinadores e as observações de saúde serão apagadas.</p><div class="modal-actions"><button class="primary-button" id="save-athlete-profile">Salvar perfil</button></div></form>';box.innerHTML=heading(data.complete?'Meu perfil':'Complete seu perfil','Seus dados e sua foto, organizados em um só lugar.')+card+profileEditor('Dados pessoais e de treino','Atualize seus dados quando precisar.',!data.complete,editor)+availabilityEditor(availability.days);bindProfilePhoto(box,data);$('#athlete-profile-form').onsubmit=async e=>{e.preventDefault();const button=$('#save-athlete-profile');button.disabled=true;try{await api('/api/athlete/profile',{method:'PATCH',body:JSON.stringify({gender:$('#profile-gender').value,birthDate:$('#profile-birth-date').value,weightKg:$('#profile-weight').value,heightCm:$('#profile-height').value,healthNotes:$('#profile-health-notes').value,shareProfile:$('#profile-share-consent').checked,trainingGoal:$('#profile-goal').value,goalTargetDate:$('#profile-goal-date').value})});user.gender=$('#profile-gender').value;setUserAvatar($('#top-avatar'),user);setUserAvatar($('#side-avatar'),user);toast('Perfil atualizado.');if(!data.complete)navigate('dashboard');else navigate('profile');}catch(error){toast(error.message,true);button.disabled=false;}};$('#athlete-availability-form').onsubmit=async e=>{e.preventDefault();const button=$('#save-athlete-availability');button.disabled=true;const days=$$('[name="availability-day"]:checked',e.currentTarget).map(input=>Number(input.value));try{await api('/api/athlete/availability',{method:'PATCH',body:JSON.stringify({days})});toast('Disponibilidade atualizada.');}catch(error){toast(error.message,true);}finally{button.disabled=false;}};}
+ const p=data.profile||{},coaches=data.coaches||[],joined=p.created_at?new Date(p.created_at).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'—',goalDate=p.goal_target_date?localDate(p.goal_target_date).toLocaleDateString('pt-BR'):'Data não definida',trainerNames=coaches.map(c=>c.name).join(', ')||overview.trainerName||'Sem vínculo ativo',weekLabel='Últimos 7 dias',card=profileOverviewCard({userId:user.id,name:user.name,role:'Aluno'+(p.primary_modality?' · '+p.primary_modality:''),eyebrow:'PERFIL DO ALUNO',email:user.email,gender:data.gender,joined,hasPhoto:data.hasPhoto,focusLabel:'Objetivo atual',focus:p.training_goal||'Defina o que deseja alcançar com os treinos',focusMeta:(p.training_goal?'Meta para '+goalDate:'Seu treinador poderá acompanhar seu objetivo quando compartilhar o perfil.')+' · '+(p.training_group||'Turma não definida'),highlight:{value:String(overview.stats.completed),label:'Treinos concluídos',detail:weekLabel+' · '+Number(overview.stats.km).toLocaleString('pt-BR')+' km'}});const editor='<form id="athlete-profile-form" class="athlete-profile-form"><div class="profile-editor-grid"><div class="modal-field"><label for="profile-gender">Gênero <span>(opcional)</span></label><select id="profile-gender">'+genderOptions(data.gender)+'</select></div><div class="modal-field"><label for="profile-goal">Objetivo atual <span>(opcional)</span></label><input id="profile-goal" maxlength="200" placeholder="Ex.: completar minha primeira prova de 10 km" value="'+esc(p.training_goal||'')+'"></div><div class="modal-field"><label for="profile-goal-date">Data da meta <span>(opcional)</span></label><input id="profile-goal-date" type="date" value="'+esc(p.goal_target_date||'')+'"></div><div class="modal-field"><label for="profile-birth-date">Data de nascimento</label><input id="profile-birth-date" type="date" required max="'+iso(new Date())+'" value="'+esc(p.birth_date||'')+'"></div><div class="modal-field"><label for="profile-weight">Peso (kg)</label><input id="profile-weight" type="number" required min="20" max="350" step="0.1" inputmode="decimal" placeholder="Ex.: 68,5" value="'+(p.weight_kg==null?'':esc(p.weight_kg))+'"></div><div class="modal-field"><label for="profile-height">Altura (cm)</label><input id="profile-height" type="number" required min="100" max="250" step="0.1" inputmode="decimal" placeholder="Ex.: 172" value="'+(p.height_cm==null?'':esc(p.height_cm))+'"></div></div><div class="modal-field"><label for="profile-health-notes">Observações sobre saúde e limitações <span>(opcional)</span></label><textarea id="profile-health-notes" maxlength="1200" placeholder="Descreva somente o que seu treinador precisa saber para adaptar os treinos.">'+esc(p.health_notes||'')+'</textarea><small class="profile-hint">As observações só serão exibidas ao treinador se você autorizar o compartilhamento.</small></div><label class="profile-consent"><input id="profile-share-consent" type="checkbox" '+(p.health_data_consent_at?'checked':'')+' '+(!data.complete?'required':'')+'><span>Autorizo compartilhar meu perfil e as observações informadas com os treinadores vinculados à minha conta, para orientar meus treinos. Posso retirar essa autorização depois.</span></label><p class="profile-hint">Se retirar a autorização, seus dados deixarão de aparecer para os treinadores e as observações de saúde serão apagadas.</p><div class="modal-actions"><button class="primary-button" id="save-athlete-profile">Salvar perfil</button></div></form>';box.innerHTML=heading(data.complete?'Meu perfil':'Complete seu perfil','Seus dados e sua foto, organizados em um só lugar.')+card+profileEditor('Dados pessoais e de treino','Atualize seus dados quando precisar.',!data.complete,editor)+availabilityCard;bindProfilePhoto(box,data);$('#athlete-profile-form').onsubmit=async e=>{e.preventDefault();const button=$('#save-athlete-profile');button.disabled=true;try{await api('/api/athlete/profile',{method:'PATCH',body:JSON.stringify({gender:$('#profile-gender').value,birthDate:$('#profile-birth-date').value,weightKg:$('#profile-weight').value,heightCm:$('#profile-height').value,healthNotes:$('#profile-health-notes').value,shareProfile:$('#profile-share-consent').checked,trainingGoal:$('#profile-goal').value,goalTargetDate:$('#profile-goal-date').value})});user.gender=$('#profile-gender').value;setUserAvatar($('#top-avatar'),user);setUserAvatar($('#side-avatar'),user);toast('Perfil atualizado.');if(!data.complete){if(box.isConnected && route===location.hash){box.innerHTML=availabilityCard;loadAvailability(box,true);}}else navigate('profile');}catch(error){toast(error.message,true);button.disabled=false;}};
+ if(data.complete) loadAvailability(box);
+ else $(".availability-editor-card",box).remove();
+}
 async function trainerProfilePage(box){const [data,team,summary]=await Promise.all([api('/api/trainer/profile'),api('/api/trainer/athletes'),api('/api/trainer/overview')]),p=data.profile||{},joined=p.created_at?new Date(p.created_at).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'—',active=(team.athletes||[]).filter(a=>a.status==='active').length,card=profileOverviewCard({userId:user.id,name:user.name,role:'Treinador · Vetra',eyebrow:'PERFIL DO TREINADOR',email:user.email,gender:p.gender||user.gender,joined,hasPhoto:data.hasPhoto,focusLabel:'Especialidade',focus:p.specialty||'Conte como você orienta seus atletas',focusMeta:p.bio||'Adicione uma breve apresentação para explicar sua abordagem de treino.',highlight:{value:String(active),label:'Atletas ativos',detail:String(summary.stats.upcoming)+' treinos na semana · '+String(summary.stats.pendingFeedback)+' feedbacks pendentes'}});const editor='<form id="trainer-profile-form" class="trainer-profile-form"><div class="profile-editor-grid"><div class="modal-field"><label for="trainer-gender">Gênero <span>(opcional)</span></label><select id="trainer-gender">'+genderOptions(p.gender||user.gender)+'</select></div><div class="modal-field"><label for="trainer-specialty">Especialidade <span>(opcional)</span></label><input id="trainer-specialty" maxlength="120" placeholder="Ex.: corrida de rua, iniciação, retorno gradual" value="'+esc(p.specialty||'')+'"></div></div><div class="modal-field"><label for="trainer-bio">Apresentação e abordagem <span>(opcional)</span></label><textarea id="trainer-bio" maxlength="1200" placeholder="Conte brevemente como você planeja os treinos e acompanha a evolução dos atletas.">'+esc(p.bio||'')+'</textarea><small class="profile-hint">Até 1.200 caracteres.</small></div><div class="modal-actions"><button class="primary-button" id="save-trainer-profile">Salvar perfil</button></div></form>';box.innerHTML=heading('Meu perfil','Apresente sua foto, especialidade e forma de orientar os treinos.')+card+profileEditor('Dados do treinador','Edite suas informações e preferências.',false,editor);bindProfilePhoto(box,data);$('#trainer-profile-form').onsubmit=async e=>{e.preventDefault();const button=$('#save-trainer-profile');button.disabled=true;try{await api('/api/trainer/profile',{method:'PATCH',body:JSON.stringify({gender:$('#trainer-gender').value,specialty:$('#trainer-specialty').value,bio:$('#trainer-bio').value})});user.gender=$('#trainer-gender').value;setUserAvatar($('#top-avatar'),user);setUserAvatar($('#side-avatar'),user);toast('Perfil atualizado.');navigate('profile');}catch(error){toast(error.message,true);button.disabled=false;}};}function wearableActivityCard(a, timeZone){const start=new Date(a.started_at),distance=a.distance_meters==null?"":(Number(a.distance_meters)/1000).toLocaleString("pt-BR",{maximumFractionDigits:2})+" km",minutes=a.duration_seconds==null?"":Math.round(Number(a.duration_seconds)/60)+" min";return '<article class="wearable-activity"><div class="wearable-activity-icon">↗</div><div class="wearable-activity-main"><div class="wearable-activity-title"><b>'+esc(a.title)+'</b><span class="status-pill '+(a.linked_workout_id?"completed":"released")+'">'+(a.linked_workout_id?"Treino associado":"Atividade importada")+'</span></div><small>'+esc(a.sport_type)+' · '+start.toLocaleDateString("pt-BR",{day:"2-digit",month:"short",timeZone})+' · '+start.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone})+'</small><div class="workout-meta">'+(minutes?'<span>◷ '+minutes+'</span>':"")+(distance?'<span>↗ '+distance+'</span>':"")+(a.average_heart_rate?'<span>♡ '+Math.round(a.average_heart_rate)+' bpm médios</span>':"")+(a.calories?'<span>⚡ '+Math.round(a.calories)+' kcal</span>':"")+'</div></div>'+(a.linked_workout_id?"":'<button class="secondary-button link-activity" data-id="'+esc(a.id)+'">Associar treino</button>')+'</article>';}
 function integrationNotice(){const status=new URLSearchParams(location.search).get("integration");if(!status)return "";history.replaceState(null,"",location.pathname+"#integrations");return ({connect_on_strava_origin:"Entre na Vetra neste endereço para autorizar uma nova conexão com o Strava.",strava_connected:"Conta Strava conectada. Sincronize para buscar suas atividades recentes.",cancelled:"A conexão com Strava foi cancelada.",invalid_state:"A solicitação expirou. Tente conectar novamente.",account_in_use:"Esta conta Strava já está vinculada a outro usuário Vetra.",session_expired:"Entre novamente para conectar o Strava.",failed:"Não foi possível conectar ao Strava. Tente novamente."})[status]||"";}
 function workoutFileImportMarkup() {
@@ -1304,8 +1390,9 @@ function openWorkout(eligible = athletes.filter(person => person.status === "act
     return;
   }
   const options = eligible.map(person => '<option value="' + esc(person.id) + '">' + esc(person.name) + '</option>').join("");
-  const weekdayNames = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"];
   modal("Prescrever treino", "Crie uma sessão para um atleta vinculado à sua assessoria.", `<form class="modal-form" id="workout-form">
+    <div class="prescription-selection">
+    <div class="prescription-fields">
     <div class="modal-field">
       <label for="w-athlete">Atleta</label>
       <select id="w-athlete" name="athleteId" required>${options}</select>
@@ -1313,14 +1400,16 @@ function openWorkout(eligible = athletes.filter(person => person.status === "act
     <div class="detail-card">
       <div class="modal-field">
         <label for="w-date">Data</label>
-        <input id="w-date" name="date" type="date" value="${esc(selectedDate)}" required>
+        <input id="w-date" name="date" type="date" value="${esc(selectedDate)}" aria-describedby="workout-availability" required>
       </div>
       <div class="modal-field">
         <label for="w-mod">Modalidade</label>
         <select id="w-mod" name="modality"><option>Corrida</option><option>Ciclismo</option><option>Natação</option><option>Musculação</option><option>Outro</option></select>
       </div>
     </div>
-    <section class="availability-check" id="workout-availability" aria-live="polite"></section>
+    </div>
+    <aside class="availability-check" id="workout-availability" aria-live="polite" tabindex="-1"></aside>
+    </div>
     <div class="modal-field">
       <label for="w-title">Nome do treino</label>
       <input id="w-title" name="title" required maxlength="120" placeholder="Ex.: Corrida leve + educativos">
@@ -1356,36 +1445,44 @@ function openWorkout(eligible = athletes.filter(person => person.status === "act
     } catch { return []; }
   };
   const updateAvailability = () => {
-    const person = eligible.find(item => item.id === athleteInput.value), days = daysFor(person), date = dateInput.value;
+    const person = eligible.find(item => String(item.id) === athleteInput.value), days = daysFor(person), date = dateInput.value;
     confirmedDate = confirmedDate === date ? confirmedDate : null;
+    const review = '<strong>Revisão antes de publicar</strong><p>' + esc(person?.name || "") +
+      (date ? ' · ' + localDate(date).toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}) : "") + '</p>';
     if (!days.length) {
-      availabilityPanel.innerHTML = '<p><strong>Disponibilidade não informada</strong></p>';
+      availabilityPanel.innerHTML = review + '<p>Disponibilidade não informada</p>';
       save.disabled = false;
       return;
     }
-    const readableDays = days.slice().sort((a,b)=>a-b).map(day => weekdayNames[day-1]);
+    const readableDays = days.slice().sort((a,b)=>a-b).map(day => trainingDays[day-1]);
+    const summary = review + '<p><strong>Dias disponíveis:</strong> ' + esc(readableDays.join(" · ")) + '</p>';
     const selected = date ? localDate(date).getDay() || 7 : null;
     if (selected == null || days.includes(selected)) {
-      availabilityPanel.innerHTML = '<p><strong>Dias disponíveis:</strong> ' + esc(readableDays.join(", ")) + '</p>';
+      availabilityPanel.innerHTML = summary + (date ? '<p class="availability-ok">Data compatível com a disponibilidade.</p>' : "");
       save.disabled = false;
       return;
     }
     const confirmed = confirmedDate === date;
+    if (confirmed) {
+      availabilityPanel.innerHTML = summary + '<p class="availability-ok">Data fora da disponibilidade confirmada para esta prescrição.</p>';
+      save.disabled = false;
+      return;
+    }
     const message = '<div class="availability-conflict" role="alert"><strong>Conflito de disponibilidade</strong><p>' +
-      'A data escolhida cai fora dos dias indicados pelo atleta (' + esc(readableDays.join(", ")) + '). Você pode trocar a data ou confirmar que deseja manter a prescrição neste dia.</p>' +
+      'Esta data está fora dos dias indicados pelo atleta.</p>' +
       '<div class="availability-actions"><button type="button" class="secondary-button" id="availability-next-day">Trocar para o próximo dia disponível</button>' +
-      '<button type="button" class="text-action" id="availability-confirm-date">' + (confirmed ? 'Data confirmada para esta prescrição' : 'Manter a data mesmo assim') + '</button></div></div>';
-    availabilityPanel.innerHTML = message;
-    save.disabled = !confirmed;
+      '<button type="button" class="text-action" id="availability-confirm-date">Manter a data mesmo assim</button></div></div>';
+    availabilityPanel.innerHTML = summary + message;
+    save.disabled = true;
     $("#availability-next-day", availabilityPanel).onclick = () => {
       const next = localDate(date);
       for (let offset = 1; offset <= 7; offset++) {
         next.setDate(next.getDate() + 1);
         const nextIso = iso(next);
-        if (days.includes(next.getDay() || 7)) { dateInput.value = nextIso; confirmedDate = null; updateAvailability(); break; }
+        if (days.includes(next.getDay() || 7)) { dateInput.value = nextIso; confirmedDate = null; updateAvailability(); dateInput.focus(); break; }
       }
     };
-    $("#availability-confirm-date", availabilityPanel).onclick = () => { confirmedDate = date; updateAvailability(); };
+    $("#availability-confirm-date", availabilityPanel).onclick = () => { confirmedDate = date; updateAvailability(); availabilityPanel.focus(); };
   };
   athleteInput.onchange = () => { confirmedDate = null; updateAvailability(); };
   dateInput.onchange = () => { confirmedDate = null; updateAvailability(); };
