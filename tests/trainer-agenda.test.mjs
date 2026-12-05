@@ -8,7 +8,7 @@ import { onRequestGet } from "../functions/api/trainer/workouts.js";
 test("agenda entrega só a carteira ativa do treinador e preserva a consulta anterior", async t => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const path of ["api/migrations/0001_create_users.sql", "migrations/0002_auth_and_trainer.sql", "migrations/0010_gender.sql", "migrations/0014_prescribed_workout_measures.sql", "migrations/0018_execution_report.sql", "migrations/0019_execution_revisions.sql"]) {
+  for (const path of ["api/migrations/0001_create_users.sql", "migrations/0002_auth_and_trainer.sql", "migrations/0003_role_profiles.sql", "migrations/0010_gender.sql", "migrations/0014_prescribed_workout_measures.sql", "migrations/0018_execution_report.sql", "migrations/0019_execution_revisions.sql", "migrations/0022_athlete_weekly_availability.sql"]) {
     db.exec(readFileSync(new URL("../" + path, import.meta.url), "utf8"));
   }
 
@@ -36,7 +36,7 @@ test("agenda entrega só a carteira ativa do treinador e preserva a consulta ant
   const response = await get("coach", "&view=agenda&trainerId=external&athleteId=nearby");
   assert.equal(response.status, 200);
   const agenda = await response.json();
-  assert.deepEqual(agenda.athletes, [{ id: "active", name: "Ana" }]);
+  assert.deepEqual(agenda.athletes, [{ id: "active", name: "Ana", weekly_availability: "[]" }]);
   assert.deepEqual(agenda.workouts.map(workout => workout.id), ["visible"]);
   assert.equal(agenda.workouts[0].prescription, "Manter ritmo leve");
   assert.equal(agenda.workouts[0].status, "planned");
