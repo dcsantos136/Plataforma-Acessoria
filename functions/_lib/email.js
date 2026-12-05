@@ -21,6 +21,8 @@ async function sendZohoMail(env, { to, subject, html }) {
   });
   const token = await tokenResponse.json().catch(() => ({}));
   if (!tokenResponse.ok || !token.access_token) {
+    const oauthErrors = ["invalid_client", "invalid_code", "invalid_grant", "invalid_scope", "access_denied"];
+    console.warn("Zoho Mail OAuth rejected", { status: tokenResponse.status, code: oauthErrors.includes(token.error) ? token.error : "unknown" });
     throw new Error("Não foi possível autenticar o envio pelo Zoho Mail.");
   }
 
@@ -33,7 +35,9 @@ async function sendZohoMail(env, { to, subject, html }) {
     body: JSON.stringify({ fromAddress: ZOHO_FROM, toAddress: to, subject, content: html, mailFormat: "html" }),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok || Number(result.status?.code) !== 200) {
+  const providerStatus = Number(result.status?.code);
+  if (!response.ok || ![200, 201].includes(providerStatus)) {
+    console.warn("Zoho Mail send rejected", { status: response.status, providerStatus: Number.isInteger(providerStatus) ? providerStatus : null });
     throw new Error("O Zoho Mail não confirmou o envio do e-mail.");
   }
   return result.data?.messageId || null;
