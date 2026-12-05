@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
   const [rows, roster] = await Promise.all([
     workouts.all(),
     env.DB.prepare(
-      "SELECT u.id,u.name FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id " +
+      "SELECT u.id,u.name,COALESCE(ap.weekly_availability,'[]') AS weekly_availability FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id LEFT JOIN athlete_profiles ap ON ap.user_id=u.id " +
       "WHERE ta.trainer_id=? AND ta.status='active' ORDER BY u.name COLLATE NOCASE,u.id"
     ).bind(user.user_id).all(),
   ]);
