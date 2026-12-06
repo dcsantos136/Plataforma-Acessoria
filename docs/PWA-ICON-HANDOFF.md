@@ -22,4 +22,6 @@ Aplicar ao PWA o conceito 01 aprovado no protótipo `prototipos-vetra/dist/icone
 
 ## Publicação
 
-Autorizada pelo usuário em 06/12/2026. Registrar abaixo commit, ambiente, URL e resultado da verificação depois do deploy. Não há migração nem alteração intencional de dados.
+Autorizada pelo usuário em 06/12/2026. Commit de código `878d415` (`Add Vetra trail PWA icons`) enviado ao branch `main`, que publica no Cloudflare Pages. Em 06/12/2026, `/app.html`, `/manifest.webmanifest`, `/sw.js`, favicon SVG e os cinco PNG retornaram HTTP 200 em `https://vetrafit.com.br`. O manifesto servido lista os cinco ícones; o service worker servido informa `vetra-app-v19` e pré-carrega as variantes novas. Sem migração ou alteração intencional de dados.
+
+A tela nativa de instalação mobile continua sem verificação visual: o Chrome bloqueou a origem de prévia local nesta sessão. Os arquivos raster foram inspecionados diretamente; isso não substitui a confirmação de instalação em navegador mobile.
