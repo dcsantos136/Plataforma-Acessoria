@@ -506,7 +506,7 @@ async function indicatorPage(box) {
   if (key === "active") {
     box.innerHTML = back + panelHeading("Detalhes do indicador", metric.label, "Atletas com vínculo ativo na sua assessoria.", '<a class="secondary-button" href="#athletes">Meus atletas</a>') +
       (data.athletes.length ? '<div class="panel-people">' + data.athletes.map(person =>
-        panelPerson(person, rosterCaption(person), panelLink("athlete-profile", { id: person.id, from: "active" }))).join("") +
+        panelPerson(person, "Atleta · " + rosterCaption(person), panelLink("athlete-profile", { id: person.id, from: "active" }))).join("") +
         '</div>' : panelEmpty("Nenhum atleta ativo", "Convide um atleta em Meus atletas."));
     return;
   }
@@ -586,9 +586,12 @@ async function athleteSharedProfilePage(box) {
     ]) + '<section class="panel-profile-next"><h2>Próximo treino</h2>' +
     (next ? panelWorkout(next) : '<p>Nenhum treino liberado no momento.</p>') + '</section>' :
     '<div class="panel-profile-note limited"><strong>Visibilidade limitada</strong><p>Este atleta tem um vínculo ativo. Os dados adicionais do perfil dependem do compartilhamento do atleta.</p></div>';
-  box.innerHTML = panelBack(back, "Voltar aos atletas") + panelHeading("Perfil do aluno", "Perfil do atleta", "Ficha de acompanhamento") +
+  const levelAction = profile.shared ? '<button type="button" class="secondary-button" id="edit-profile-athlete-level">Editar nível</button>' : "";
+  box.innerHTML = panelBack(back, "Voltar aos atletas") + panelHeading("Perfil do aluno", "Perfil do atleta", "Ficha de acompanhamento", levelAction) +
     '<section class="surface-card panel-profile-hero">' + panelAvatar(profile) +
     '<div><h2>' + esc(profile.name) + '</h2><p>' + esc([profile.training_group, "Vínculo ativo"].filter(Boolean).join(" · ")) + '</p></div></section>' + detail;
+  const editLevel = $("#edit-profile-athlete-level", box);
+  if (editLevel) editLevel.onclick = () => editAthleteLevel(profile, () => athleteSharedProfilePage(box));
   if (next) bindPanelWorkouts(box, [next], "Voltar ao perfil");
 }
 
@@ -616,7 +619,7 @@ async function coachesPage(box) {
     panelHeading("Vínculos da assessoria", "Meu treinador", "Consulte os profissionais que acompanham seus treinos.") +
     panelQuickNav("coaches") +
     (coaches.length ? '<div class="panel-people">' + coaches.map(person => panelPerson(person,
-      [person.is_primary ? "Responsável" : "",person.specialty,person.organization].filter(Boolean).join(" · ") || "Treinador vinculado",
+      "Treinador · " + (person.is_primary ? "Responsável" : person.specialty || person.organization || "Vínculo ativo"),
       panelLink("coaches", { id: person.id }))).join("") + '</div>' + select :
       panelEmpty("Você ainda não tem treinador vinculado", "Peça à assessoria um convite para acompanhar seus treinos."));
   const form = $("#primary-coach-form", box);
@@ -644,7 +647,7 @@ async function dashboard(box){const [d,team,feed,panel]=await Promise.all([api("
   '<button class="primary-button" id="new-workout">＋ Prescrever treino</button>') +
  panelCards(panel) + '<section class="surface-card panel-context"><div><h2>Meus atletas</h2><p>Consulte perfis compartilhados e vínculos da sua carteira.</p></div><a class="panel-navy-button" href="#athletes">Ver carteira</a></section>' +
  '<section class="surface-card next-actions-card"><div class="surface-head"><div><h2>Próximas ações</h2><p>Feedbacks, registros pendentes e treinos para liberar.</p></div><span class="action-total">'+actionCount+' '+(actionCount===1?"ação":"ações")+'</span></div><div class="next-actions-list">'+(actionFeedback+actionRecords+actionDrafts||'<div class="empty-state"><div class="empty-icon">✓</div><strong>Tudo em dia</strong>Quando um atleta enviar feedback, um treino ficar sem registro ou uma sessão precisar de liberação, ela aparecerá aqui.</div>')+'</div>'+((unseen.length>4||d.needsRecord.length>4||d.drafts.length>4)?'<button class="text-action all-actions" data-go="feedback">Ver todos os feedbacks e pendências →</button>':"")+'</section>'+
- '<div class="dashboard-grid"><section class="surface-card"><div class="surface-head"><div><h2>Esta semana</h2><p>Prescrições da carteira ativa.</p></div><button class="text-action" data-go="calendar">Abrir agenda →</button></div><div class="upcoming-list">'+(panel.week.length?panel.week.slice(0,6).map(workoutRow).join(""):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Sua semana começa aqui</strong>Adicione atletas e prescreva os primeiros treinos.</div>')+'</div></section><section class="surface-card"><div class="surface-head"><div><h2>Acompanhe seus atletas</h2><p>Contexto rápido da equipe.</p></div><button class="text-action" data-go="athletes">Ver todos →</button></div><div class="focus-list">'+(athletes.slice(0,5).map(a=>'<div class="focus-item"><div class="avatar">'+initials(a.name)+'</div><div><b>'+esc(a.name)+'</b><small>'+(a.next_workout?"Próximo treino "+fmt(a.next_workout):"Sem treino programado")+'</small></div><span class="tag">'+(a.completed||0)+' concluídos</span></div>').join("")||'<div class="empty-state"><strong>Nenhum atleta vinculado</strong>Convide um atleta para começar.</div>')+'</div></section></div>';
+ '<div class="dashboard-grid"><section class="surface-card"><div class="surface-head"><div><h2>Esta semana</h2><p>Prescrições da carteira ativa.</p></div><button class="text-action" data-go="calendar">Abrir agenda →</button></div><div class="upcoming-list">'+(panel.week.length?panel.week.slice(0,6).map(workoutRow).join(""):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Sua semana começa aqui</strong>Adicione atletas e prescreva os primeiros treinos.</div>')+'</div></section><section class="surface-card"><div class="surface-head"><div><h2>Acompanhe seus atletas</h2><p>Contexto rápido da equipe.</p></div><button class="text-action" data-go="athletes">Ver todos →</button></div><div class="focus-list">'+(athletes.slice(0,5).map(a=>'<a class="focus-item" href="#athlete-profile?id='+encodeURIComponent(a.id)+'"><div class="avatar">'+initials(a.name)+'</div><div><b>'+esc(a.name)+'</b><small>Atleta · '+esc(a.training_group||"Vínculo ativo")+'</small></div><span class="focus-open">Ver ficha <span aria-hidden="true">›</span></span></a>').join("")||'<div class="empty-state"><strong>Nenhum atleta vinculado</strong>Convide um atleta para começar.</div>')+'</div></section></div>';
  $("#new-workout").onclick=()=>openWorkout();bindGo(box);$$('.reply-feedback',box).forEach(b=>b.onclick=()=>openCoachReply(b.dataset));$$('.release-draft',box).forEach(b=>b.onclick=()=>confirmRelease(b.dataset));}
 function athleteWorkoutCard(w,actions=true){const status=workoutStatus(w);const date=String(w.workout_date||"").slice(0,10);return '<article class="athlete-workout"><div class="date-chip"><b>'+localDate(date).getDate()+'</b><small>'+localDate(date).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")+'</small></div><div class="athlete-workout-main"><div class="athlete-workout-title"><div><b>'+esc(w.title)+'</b><small>'+esc(w.modality||"Treino")+' · '+fmt(date)+(w.trainer_name?' · '+esc(w.trainer_name):"")+'</small></div><span class="status-pill '+esc(w.status)+'">'+status+'</span></div>'+(w.prescription?'<p class="workout-prescription">'+esc(w.prescription)+'</p>':"")+'<div class="workout-meta">'+(w.duration_minutes?'<span>◷ '+Number(w.duration_minutes)+' min</span>':"")+(w.distance_km?'<span>↗ '+Number(w.distance_km).toLocaleString("pt-BR")+' km</span>':"")+'</div>'+(actions&&w.status==="released"?'<button class="secondary-button complete-workout" data-id="'+esc(w.id)+'">Concluir treino</button>':"")+'</div></article>';}
 async function athleteDashboard(box){
@@ -1381,7 +1384,7 @@ async function athleteIntegrationsPage(box){
  const connect=$("#connect-strava",box);if(connect)connect.onclick=()=>location.assign("/api/athlete/integrations/strava");const sync=$("#sync-strava",box);if(sync)sync.onclick=async()=>{sync.disabled=true;sync.textContent="Sincronizando…";try{const result=await api("/api/athlete/integrations",{method:"POST",body:JSON.stringify({action:"sync",provider:"strava"})});toast(result.synced+" atividades sincronizadas.");navigate("integrations");}catch(err){toast(err.message,true);sync.disabled=false;sync.textContent="↻ Sincronizar atividades";}};const disconnect=$("#disconnect-strava",box);if(disconnect)disconnect.onclick=async()=>{if(!confirm("Desconectar o Strava e remover as atividades importadas da Vetra?"))return;disconnect.disabled=true;try{await api("/api/athlete/integrations",{method:"POST",body:JSON.stringify({action:"disconnect",provider:"strava"})});toast("Conta desconectada e dados importados removidos.");navigate("integrations");}catch(err){toast(err.message,true);disconnect.disabled=false;}};$$('.link-activity',box).forEach(b=>b.onclick=()=>openActivityLink(b.dataset.id));}
 async function openActivityLink(activityId){const {activities}=await api("/api/athlete/integrations"),activity=activities.find(a=>a.id===activityId);if(!activity){toast("Atividade não encontrada. Atualize a lista.",true);return;}const date=String(activity.started_at).slice(0,10),{workouts}=await api("/api/athlete/workouts?view=matchable&date="+encodeURIComponent(date));if(!workouts.length){toast("Não há treino liberado nesse mesmo dia para associar.",true);return;}modal("Associar atividade","Escolha o treino prescrito para o mesmo dia. A associação registra a conclusão para seu treinador.",'<form class="modal-form" id="activity-link-form"><div class="modal-field"><label for="activity-link-workout">Treino do dia</label><select id="activity-link-workout" required>'+workouts.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.title)+' · '+fmt(w.workout_date)+' · '+esc(w.modality)+'</option>').join("")+'</select></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Associar e concluir treino</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#activity-link-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/integrations",{method:"POST",body:JSON.stringify({action:"link-activity",provider:"strava",activityId,workoutId:$("#activity-link-workout").value})});closeModal();toast("Atividade associada e treino concluído.");navigate("integrations");}catch(err){toast(err.message,true);b.disabled=false;}};}
 const trainingLevels = { beginner: "Iniciante", intermediate: "Intermediário", advanced: "Avançado" };
-const rosterCaption = person => [person.training_group, person.profile_shared ? "Resumo compartilhado" : "Visibilidade limitada"].filter(Boolean).join(" · ");
+const rosterCaption = person => person.training_group || (person.profile_shared ? "Resumo compartilhado" : "Visibilidade limitada");
 
 async function teamPage(box) {
   const route = location.hash;
@@ -1422,16 +1425,14 @@ async function teamPage(box) {
       if (!status.value) profileParams.set("status", "all");
       return panelLink("athlete-profile", profileParams);
     };
-    grid.innerHTML = rows.map(person => person.status === "active" ?
-      '<article class="roster-person">' + panelPerson(person, rosterCaption(person), profilePath(person)) +
-      (person.profile_shared ? '<button type="button" class="text-action roster-level" data-athlete-level="' + esc(person.id) +
-        '">' + (person.training_level ? "Nível: " + esc(trainingLevels[person.training_level]) : "Definir nível de treino") + '</button>' : '') +
-      '</article>' :
-      '<div class="panel-person">' + panelAvatar(person) + '<span><strong>' + esc(person.name) +
-      '</strong><small>' + (person.status === "pending" ? "Vínculo pendente" : "Vínculo inativo") + '</small></span></div>').join("") ||
-      panelEmpty(q ? "Nenhum atleta encontrado" : "Nenhum atleta vinculado", q ? "Tente outro nome ou situação." : "Convide um atleta para começar.");
-    $$("[data-athlete-level]", grid).forEach(button => button.onclick = () => editAthleteLevel(
-      rows.find(person => person.id === button.dataset.athleteLevel), () => navigate("athletes")));
+    grid.innerHTML = rows.map(person => {
+      if (person.status === "active") {
+        return '<article class="roster-person">' + panelPerson(person, "Atleta · " + rosterCaption(person), profilePath(person)) + '</article>';
+      }
+      return '<div class="panel-person">' + panelAvatar(person) + '<span><strong>' + esc(person.name) +
+        '</strong><small>Atleta · ' + (person.status === "pending" ? "Vínculo pendente" : "Vínculo inativo") + '</small></span></div>';
+    }).join("") || panelEmpty(q ? "Nenhum atleta encontrado" : "Nenhum atleta vinculado",
+      q ? "Tente outro nome ou situação." : "Convide um atleta para começar.");
   }
   search.oninput = draw;
   status.onchange = draw;

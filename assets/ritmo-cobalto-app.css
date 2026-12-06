@@ -1,0 +1,233 @@
+:root {
+  --navy: #102A43;
+  --navy2: #183B56;
+  --blue: #2856C8;
+  --mint: #B7EF49;
+  --muted: #50647C;
+  --line: #D2DDEC;
+  --card: #FFFFFF;
+  --danger: #B42318;
+  --page: #F2F6FC;
+  --surface: #FFFFFF;
+  --soft: #E2EAF8;
+  --ink: #182E47;
+  --body-font: "DM Sans", Arial, sans-serif;
+  --title-font: "Geist", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  font-family: var(--body-font);
+  color-scheme: light;
+}
+
+html, body { min-width: 320px; background: var(--page); color: var(--ink); font-family: var(--body-font); }
+body { font-size: 16px; }
+button, input, select, textarea { font-family: var(--body-font); }
+h1, h2, h3, h4, .page-head h1, .stat-value, .date-chip b, .profile-editor-summary b { font-family: var(--title-font); }
+a { color: var(--blue); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--navy);
+}
+button:disabled { opacity: .58; }
+
+/* Login mantém o mesmo fluxo; a identidade troca apenas a apresentação. */
+#auth-view .auth-shell { background: var(--navy); }
+#auth-view .brand { background: radial-gradient(ellipse at 85% 87%, #183B56, transparent 42%), linear-gradient(145deg, #102A43, #183B56 68%, #0B2135); }
+#auth-view .brand h1 { font-family: var(--title-font); }
+#auth-view .brand h1 em, #auth-view .quote b { color: var(--mint); }
+#auth-view .eyebrow i { background-color: var(--mint); }
+#auth-view .brand .quote b { background: none; }
+#auth-view .auth-panel { background: var(--navy); }
+#auth-view .auth-heading h2 { font-family: var(--title-font); }
+#auth-view .role-title, #auth-view .field label { color: #F6FAFF; }
+#auth-view .role { min-height: 64px; border-color: #FFFFFF38; background: #183B56; color: #F6FAFF; }
+#auth-view .role.active { border-color: var(--mint); background: #24445A; box-shadow: inset 0 0 0 1px var(--mint); }
+#auth-view .role-icon { background: var(--soft); color: var(--blue); }
+#auth-view .role small { color: #D4E0EB; }
+#auth-view .role.active .radio { border-color: var(--mint); }
+#auth-view .input { min-height: 46px; border-color: #B8C9DC; background: #FFFFFF; }
+#auth-view .input:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px #2856C833; }
+#auth-view .submit { min-height: 48px; background: var(--mint); color: var(--navy); box-shadow: none; font-size: 15px; }
+#auth-view .submit:hover { background: #A4D938; }
+#auth-view .terms, #auth-view .auth-switch, #auth-view .provider-note { color: #D4E0EB; }
+#auth-view .terms a, #auth-view .auth-switch button { color: var(--mint); }
+#auth-view .terms input:checked + .check { background: var(--blue); border-color: var(--blue); }
+#auth-view .auth-panel footer { color: #CBD8E5; }
+#auth-view .auth-panel footer a { color: #C9D8FF; }
+#auth-view .auth-panel .field-error, #auth-view .feedback.error { color: #FFB7B7; }
+#auth-view .feedback { color: var(--mint); }
+
+/* Navegação e moldura compartilhadas por atleta e treinador. */
+#coach-view, .app-frame, .workspace { background: var(--page); color: var(--ink); }
+.sidebar { background: var(--navy); }
+.side-brand { border-color: #FFFFFF2B; }
+.workspace-label { color: #C2D0DE; }
+.nav-item { min-height: 44px; color: #E0E8F0; font-size: 14px; }
+.nav-item:hover { background: #FFFFFF15; color: #FFFFFF; }
+.nav-item.active { background: #FFFFFF1A; color: #FFFFFF; box-shadow: inset 3px 0 var(--mint); }
+.nav-item i { background: var(--mint); }
+.user-mini { border-color: #FFFFFF35; }
+.user-mini small, .user-mini > button { color: #D4E0EB; }
+.topbar { background: var(--surface); border-color: var(--line); }
+.crumb { color: var(--muted); font-size: 14px; }
+.crumb b, #mobile-menu { color: var(--navy); }
+.top-actions { gap: 12px; }
+.today-label { color: var(--muted); font-size: 13px; }
+.icon-button { width: 42px; height: 42px; border-color: var(--line); color: var(--navy); }
+.notification-badge { background: var(--mint); color: var(--navy); }
+.page-content { background: var(--page); }
+.page-head { align-items: center; }
+.page-head h1 { color: var(--navy); font-size: clamp(28px, 3vw, 36px); }
+.page-head p { color: var(--muted); font-size: 15px; line-height: 1.55; }
+.panel-kicker, .eyebrow, .step { color: var(--blue); }
+
+/* Cores, superfícies e hierarquia tipográfica comuns às telas. */
+.surface-card, .stat-card, .metric-card, .panel-person, .roster-person, .panel-profile-hero,
+.notification-item, .notification-card, .report-card, .availability-card, .profile-editor-card,
+.journey-card, .integration-provider, .wearable-activity, .feedback-row, .next-action {
+  border-color: var(--line);
+  background: var(--surface);
+  box-shadow: 0 5px 18px #102A430A;
+}
+.surface-card { border-radius: 16px; padding: 22px; }
+.stat-card { border-radius: 14px; padding: 20px; }
+.surface-head { align-items: flex-start; }
+.surface-head h2 { color: var(--navy); font: 700 19px/1.3 var(--title-font); }
+.surface-head p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.stat-top { color: var(--muted); font-size: 14px; }
+.stat-icon, .empty-icon { background: var(--soft); color: var(--blue); }
+.stat-value { color: var(--navy); font-size: 30px; }
+.stat-foot { color: var(--muted); font-size: 13px; }
+.empty-state { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.empty-state strong { color: var(--navy); font-size: 16px; }
+.empty-icon { width: 46px; height: 46px; }
+.primary-button, .submit { min-height: 46px; height: auto; padding: 10px 17px; border-radius: 9px; background: var(--mint); color: var(--navy); box-shadow: none; font-size: 14px; font-weight: 700; }
+.primary-button:hover:not(:disabled) { background: #A4D938; }
+.secondary-button { min-height: 44px; height: auto; padding: 9px 15px; border-color: var(--line); background: var(--surface); color: var(--navy); font-size: 14px; }
+.secondary-button:hover:not(:disabled) { border-color: var(--blue); background: var(--soft); }
+.text-action, .surface-head a { min-height: 40px; display: inline-flex; align-items: center; color: var(--blue); font-size: 14px; }
+.tag, .week-title, .profile-tag { color: #2448A1; }
+
+/* Filtros, tabs e formulários. */
+.filter-bar { align-items: end; gap: 12px; }
+.filter-bar label, .panel-filter { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.search-input, .filter-select, .modal-field input, .modal-field select, .modal-field textarea,
+.input input, .demo-form select, .demo-form textarea {
+  min-height: 44px; border: 1px solid #9BAEC6; border-radius: 9px; background: #FFFFFF; color: var(--ink); font-size: 14px;
+}
+.search-input, .filter-select { padding: 0 12px; }
+.search-input:focus, .filter-select:focus, .modal-field input:focus, .modal-field select:focus, .modal-field textarea:focus {
+  border-color: var(--blue); box-shadow: 0 0 0 3px #2856C822; outline: 0;
+}
+.tabs { border-color: var(--line); }
+.tab-button { min-height: 46px; color: var(--muted); font-size: 14px; }
+.tab-button.active { color: var(--navy); border-bottom-color: var(--blue); }
+.filter-chip, .period-switch button { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.filter-chip[aria-pressed="true"], .period-switch button[aria-pressed="true"] { border-color: var(--blue); background: var(--soft); color: #183E9B; }
+
+/* Agenda e registros: estado continua expresso pelo texto existente. */
+.date-chip, .athlete-day-date, .day-column { background: var(--surface); border-color: var(--line); }
+.date-chip { color: var(--navy); }
+.date-chip small, .day-heading small, .workout-info small { color: var(--muted); }
+.workout-row, .athlete-calendar-day, .calendar-grid .day-column { border-color: var(--line); }
+.workout-info b, .day-heading b { color: var(--navy); }
+.calendar-workout, .athlete-workout { border-color: var(--line); background: var(--soft); color: var(--ink); }
+.calendar-workout { border-left-color: var(--blue); }
+.status-pill { border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.status-pill.released, .status-pill.completed { border-color: #B7D88A; background: #EDF6DD; color: #36530F; }
+.status-pill.pending, .status-pill.limited, .status-pill.review { border-color: #E7C77F; background: #FFF4D9; color: #63470C; }
+.status-pill.missed, .status-pill.cancelled, .status-pill.error { border-color: #E8B0B0; background: #FFF0F0; color: #8A2525; }
+.status-pill.draft { border-color: var(--line); background: var(--soft); color: #344A63; }
+.workout-meta, .athlete-workout-title small, .athlete-workout-main small { color: var(--muted); }
+
+/* Cards de pessoas exibem papel, contexto curto e a ação da ficha. */
+.panel-people, .athlete-grid, .profile-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.panel-person { min-width: 0; min-height: 88px; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 13px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.panel-person:hover { border-color: #8DA7E4; box-shadow: 0 8px 22px #102A4314; transform: translateY(-1px); }
+.panel-person > span:nth-child(2) { min-width: 0; display: grid; gap: 4px; }
+.panel-person strong { overflow: hidden; color: var(--navy); font: 700 16px/1.3 var(--title-font); text-overflow: ellipsis; white-space: nowrap; }
+.panel-person small { overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.panel-person-arrow { color: var(--blue); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.panel-avatar, .avatar { position: relative; overflow: hidden; background: var(--soft); color: #2448A1; }
+.panel-avatar { width: 48px; height: 48px; font-size: 15px; }
+.panel-avatar .avatar-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.roster-person { min-width: 0; border: 0; background: transparent; box-shadow: none; }
+.athlete-card { border-color: var(--line); border-radius: 14px; }
+.athlete-card-top h3 { color: var(--navy); font: 700 16px/1.3 var(--title-font); }
+.athlete-card-top p { color: var(--muted); font-size: 13px; }
+.athlete-metrics { border-color: var(--line); }
+.focus-list { gap: 9px; }
+.focus-item { min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.focus-item:hover { border-color: #8DA7E4; background: #F8FAFE; }
+.focus-item .avatar { width: 42px; height: 42px; font-size: 14px; }
+.focus-item > div:nth-child(2) { min-width: 0; flex: 1; }
+.focus-item b { display: block; overflow: hidden; color: var(--navy); font: 700 15px/1.3 var(--title-font); text-overflow: ellipsis; white-space: nowrap; }
+.focus-item small { display: block; overflow: hidden; margin-top: 3px; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.focus-open { color: var(--blue); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.focus-item .tag { display: none; }
+
+/* Fichas, evolução, relatório, disponibilidade e notificações. */
+.panel-profile-hero, .profile-overview-card, .athlete-profile-card, .journey-profile-card { border-color: var(--line); border-radius: 16px; background: var(--surface); }
+.panel-profile-hero h2, .panel-profile-next h2, .profile-editor-summary b { color: var(--navy); font-family: var(--title-font); }
+.panel-profile-note, .panel-context, .availability-readout, .profile-pending, .context-card { border-color: var(--line); background: var(--soft); color: var(--ink); }
+.panel-profile-note strong, .panel-profile-next h2 { color: var(--navy); }
+.profile-editor-summary { min-height: 62px; }
+.profile-editor-body { border-color: var(--line); }
+.profile-hint, .profile-photo-note { color: var(--muted); font-size: 13px; }
+.ring { background: conic-gradient(var(--blue) var(--value), var(--soft) 0) !important; }
+.chart-box, .chart-container { border-color: var(--line); background: #F8FAFE; }
+.chart-line, .trend-line { stroke: var(--blue); }
+.chart-dot { fill: var(--mint); stroke: var(--blue); }
+.score-card, .evolution-summary, .notification-hero, .report-header { background: var(--navy); color: #F6FAFF; }
+.score-card h1, .score-card h2, .score-card p, .notification-hero h1, .notification-hero p, .report-header h1 { color: #F6FAFF; }
+.score-card .score-kicker, .score-card em { color: var(--mint); }
+.notification-item, .notification-card { border-radius: 14px; }
+.availability-card, .availability-editor-card, .prescription-selection { border-color: var(--line); border-radius: 14px; background: var(--surface); }
+.availability-option input:checked + label, .day-choice input:checked + label { border-color: var(--blue); background: var(--soft); color: var(--navy); }
+.availability-option input:checked + label:after, .day-choice input:checked + label:after { color: var(--blue); }
+.modal-backdrop, .modal-overlay { background: #102A4380; }
+.modal, .modal-card, .account-popover, .notification-popover { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 18px 56px #102A4333; }
+.modal h2, .modal h3 { color: var(--navy); font-family: var(--title-font); }
+.toast { border: 1px solid var(--line); background: var(--navy); color: #FFFFFF; }
+
+@media (max-width: 960px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-grid, .athlete-dashboard-grid { grid-template-columns: 1fr; }
+  .page-content { padding-inline: 20px; }
+}
+@media (max-width: 720px) {
+  .page-content { padding: 20px 16px 34px; }
+  .page-head { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .page-head > :last-child { width: 100%; }
+  .page-head > :last-child > .primary-button, .page-head > :last-child > .secondary-button { width: 100%; }
+  .panel-people, .athlete-grid, .profile-list { grid-template-columns: 1fr; }
+  .filter-bar > label { flex: 1 1 100%; min-width: 0; }
+  .filter-bar .search-input, .filter-bar .filter-select { width: 100%; }
+  .calendar-grid { min-width: 0; display: grid; grid-template-columns: 1fr; }
+  .week-calendar { overflow: visible; }
+  .day-column { min-height: 0; display: grid; grid-template-columns: minmax(76px, .32fr) minmax(0, 1fr); align-items: start; gap: 10px; }
+  .day-heading { margin: 0; padding: 7px 4px; border: 0; text-align: left; }
+  .day-column .calendar-empty { grid-column: 2; }
+  .day-column .calendar-workout { grid-column: 2; }
+  .surface-card { padding: 17px; }
+  #auth-view .auth-wrap { width: min(100%, 480px); }
+}
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .stat-card { min-height: 100px; padding: 14px; }
+  .stat-top { align-items: flex-start; gap: 7px; font-size: 12px; }
+  .stat-icon { width: 34px; height: 34px; flex: 0 0 34px; }
+  .stat-value { font-size: 25px; }
+  .stat-foot { font-size: 12px; }
+  .panel-person { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 12px; }
+  .panel-avatar { width: 44px; height: 44px; }
+  .panel-person strong { font-size: 15px; }
+  .panel-person small { font-size: 12px; }
+  .panel-person-arrow { font-size: 12px; }
+  .focus-open { font-size: 12px; }
+  .roles { grid-template-columns: 1fr; }
+  #auth-view .roles { grid-template-columns: 1fr 1fr; }
+  #auth-view .role { padding: 9px; }
+  #auth-view .role small { white-space: normal; }
+}
