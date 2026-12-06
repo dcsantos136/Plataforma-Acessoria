@@ -28,7 +28,21 @@ export async function onRequestGet({ request, env }) {
   return reply({ athletes: rows.results || [], invitations: invitations.results || [], emailConfigured: emailIsConfigured(env) });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestDelete({ request, env }) {
+  if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);
+  const { user, error } = await requireUser(request, env, "treinador(a)");
+  if (error) return error;
+  const data = await parseJson(request);
+  const result = await env.DB.prepare("UPDATE athlete_invitations SET status='revoked' WHERE id=? AND trainer_id=? AND status='pending' AND expires_at>?")
+    .bind(String(data?.id || ""),user.user_id,new Date().toISOString()).run();
+  if (!result.meta.changes) return reply({error:"Este convite não está mais pendente."},409);
+  return reply({ok:true});
+}
+
+export const onRequestPatch = context => sendInvitation(context, true);
+export const onRequestPost = context => sendInvitation(context, false);
+
+async function sendInvitation({ request, env }, editing) {
   if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);
   const { user, error } = await requireUser(request, env, "treinador(a)"); if (error) return error;
   if (!await rateLimit(env,request,"athlete-invite",10)) return reply({error:"Muitos convites em pouco tempo. Tente novamente mais tarde."},429,{"retry-after":"900"});
@@ -42,9 +56,22 @@ export async function onRequestPost({ request, env }) {
   }
   const trainer = await env.DB.prepare("SELECT name FROM users WHERE id=?").bind(user.user_id).first();
   const id = crypto.randomUUID(), token = randomToken(32), expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
-  await env.DB.prepare("UPDATE athlete_invitations SET status='revoked' WHERE trainer_id=? AND email_normalized=? AND status='pending'").bind(user.user_id,normalized).run();
-  await env.DB.prepare("INSERT INTO athlete_invitations (id,trainer_id,athlete_id,email,email_normalized,token_hash,expires_at) VALUES (?,?,?,?,?,?,?)")
-    .bind(id,user.user_id,athlete?.id || null,email,normalized,await sha256(token),expiresAt).run();
+  const now = new Date().toISOString();
+  const revoke = editing
+    ? env.DB.prepare(`UPDATE athlete_invitations SET status='revoked'
+        WHERE id=? AND trainer_id=? AND status='pending' AND expires_at>?
+        AND NOT EXISTS (SELECT 1 FROM athlete_invitations other WHERE other.trainer_id=?
+          AND other.email_normalized=? AND other.status='pending' AND other.expires_at>? AND other.id<>?)`)
+        .bind(String(d.id || ""),user.user_id,now,user.user_id,normalized,now,String(d.id || ""))
+    : env.DB.prepare("UPDATE athlete_invitations SET status='revoked' WHERE trainer_id=? AND email_normalized=? AND status='pending'")
+        .bind(user.user_id,normalized);
+  const insert = env.DB.prepare(`INSERT INTO athlete_invitations (id,trainer_id,athlete_id,email,email_normalized,token_hash,expires_at)
+    SELECT ?,?,?,?,?,?,? ${editing ? "WHERE changes()=1" : ""}`)
+    .bind(id,user.user_id,athlete?.id || null,email,normalized,await sha256(token),expiresAt);
+  const cleanup = env.DB.prepare("UPDATE athlete_invitations SET status='revoked' WHERE trainer_id=? AND email_normalized=? AND status='pending' AND expires_at<=?")
+    .bind(user.user_id,normalized,now);
+  const results = await env.DB.batch(editing ? [cleanup,revoke,insert] : [revoke,insert]);
+  if (!results.at(-1).meta.changes) return reply({error:"Convite indisponível ou já existe um convite pendente para este e-mail."},409);
   const inviteUrl = baseUrl(request,env) + "/app.html#convite=" + encodeURIComponent(token);
   let sent = false;
   if (emailIsConfigured(env)) {

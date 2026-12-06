@@ -618,6 +618,30 @@ body[data-role="trainer"] .next-action .primary-button:hover{background:#1e3d33}
 .notification-status { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: transparent; }
 .is-unread .notification-status { background: #2da984; box-shadow: 0 0 0 3px #2da9841b; }
 .notification-item-copy { min-width: 0; display: grid; gap: 4px; }
+.notification-item-copy strong { color:#185e51; font-size:13px; overflow-wrap:anywhere }
+.pending-invite-row>.invite-actions { display:flex; flex:0 1 auto; gap:10px; flex-wrap:wrap }
+.pending-invite-row .invite-actions button.text-action { min-height:44px; margin:0; font-size:13px }
+.invite-actions [data-action=delete] { color:#ad2839 }
+#sidebar-toggle { display:none }
+#sidebar button:focus-visible { outline:2px solid #c9f044; outline-offset:2px }
+#sidebar .nav-item svg { display:block; margin:auto }
+@media(max-width:640px){
+  .pending-invite-row { flex-wrap:wrap }
+  .pending-invite-row>.invite-actions { flex-basis:100%; justify-content:space-between; gap:4px }
+}
+@media(min-width:821px){
+  #sidebar { overflow-y:auto; scrollbar-width:thin }
+  #sidebar-toggle { display:grid; place-items:center; flex:none; width:46px; height:46px; padding:0; margin-bottom:10px; border:0; border-radius:10px; background:#ffffff12; color:white; font-size:22px }
+  #sidebar-toggle:hover { background:#ffffff25 }
+  #sidebar:not(.expanded) { width:76px; padding:14px 10px; align-items:center }
+  #sidebar:not(.expanded)~.workspace { margin-left:76px }
+  #sidebar:not(.expanded) :is(.side-brand,.workspace-label,.user-mini>div) { display:none }
+  #sidebar:not(.expanded) .nav-item { position:relative; justify-content:center; width:46px; height:46px; gap:0; padding:0; font-size:0 }
+  #sidebar:not(.expanded) .nav-item>span { width:20px }
+  #sidebar:not(.expanded) .nav-item i { position:absolute; right:5px; top:5px }
+  #sidebar:not(.expanded) .user-mini { padding:0; margin-top:6px }
+  #sidebar:not(.expanded) #logout { width:46px; height:46px }
+}
 .notification-item-copy b { font-size: 10px; line-height: 1.4; }
 .notification-item-copy>span { color: #56677b; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .notification-item-copy small { color: #8793a2; font-size: 8px; }

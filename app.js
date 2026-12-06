@@ -178,6 +178,7 @@ async function enter(){
  $("#profile-nav").classList.remove("is-hidden");
  $("#main-nav").innerHTML=athlete?'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Meu espaço</button><button class="nav-item" data-page="workouts"><span>▤</span>Meus treinos</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="coaches"><span>♙</span>Meu treinador</button><button class="nav-item" data-page="integrations"><span>⌚</span>Relógio e apps</button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks</button><button class="nav-item" data-page="reports"><span>↗</span>Minha evolução</button>':'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Próximas ações</button><button class="nav-item" data-page="administration"><span>⚙</span>Gestão da assessoria</button><button class="nav-item" data-page="athletes"><span>♧</span>Meus atletas</button><button class="nav-item" data-page="workouts"><span>▤</span>Planos e treinos</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks <i id="feedback-count"></i></button><button class="nav-item" data-page="reports"><span>↗</span>Relatórios</button>';
  $("#today-label").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
+ prepareSidebar();
  showAppView("app");
  if (notificationPoll) clearInterval(notificationPoll);
  refreshNotificationBell();
@@ -267,7 +268,18 @@ async function notificationList(limit, filter = "all") {
 }
 
 function notificationItemsMarkup(items) {
-  return items.map(item => '<button type="button" class="notification-item '+(item.read_at?'is-read':'is-unread')+'" data-notification-id="'+esc(item.id)+'" data-notification-date="'+esc(item.context_date||'')+'" data-notification-workout="'+esc(item.resource_id)+'" aria-label="'+esc(item.title+'. '+item.body+(item.read_at?'. Lida':'. Não lida'))+'"><span class="notification-status" aria-hidden="true"></span><span class="notification-item-copy"><b>'+esc(item.title)+'</b><span>'+esc(item.body)+'</span><small>'+esc(item.actor_name||'Vetra')+(item.created_at?' · '+esc(notificationDate(item.created_at)):' · Agenda')+'</small></span></button>').join("");
+  return items.map(item => {
+    const role = item.type === "workout_activity" ? "Aluno" : "Treinador";
+    const sender = item.actor_name ? role + " · " + item.actor_name : "Vetra";
+    const date = item.created_at ? notificationDate(item.created_at) : "Agenda";
+    return `<button type="button" class="notification-item ${item.read_at ? "is-read" : "is-unread"}"
+      data-notification-id="${esc(item.id)}" data-notification-date="${esc(item.context_date)}"
+      data-notification-workout="${esc(item.resource_id)}"
+      aria-label="${esc(sender + ". " + item.title + ". " + item.body + (item.read_at ? ". Lida" : ". Não lida"))}">
+      <span class="notification-status" aria-hidden="true"></span>
+      <span class="notification-item-copy"><strong>${esc(sender)}</strong><b>${esc(item.title)}</b>
+        <span>${esc(item.body)}</span><small>${esc(date)}</small></span></button>`;
+  }).join("");
 }
 function notificationEmptyMarkup(filter) {
   return '<div class="notification-empty"><span aria-hidden="true">♧</span><b>'+(filter==="unread"?"Tudo em dia":"Nenhuma notificação ainda")+'</b><small>'+(filter==="unread"?"Não há avisos pendentes de leitura.":"Novos treinos e retornos aparecerão aqui.")+'</small></div>';
@@ -1288,7 +1300,10 @@ async function teamPage(box) {
       '<span class="week-title">' + invitations.length + '</span></div><div class="pending-invite-list">' +
       invitations.map(invite => '<div class="pending-invite-row"><span class="avatar" aria-hidden="true">✉</span><div><b>' +
         esc(invite.email) + '</b><small>Vence em ' + new Date(invite.expires_at).toLocaleDateString("pt-BR") +
-        '</small></div><button class="text-action resend-invite" data-email="' + esc(invite.email) + '">Reenviar</button></div>').join("") +
+        '</small></div><div class="invite-actions" data-invite="' + esc(invite.id) + '">' +
+        '<button type="button" class="text-action" data-action="resend">Reenviar</button>' +
+        '<button type="button" class="text-action" data-action="edit">Editar</button>' +
+        '<button type="button" class="text-action" data-action="delete">Excluir</button></div></div>').join("") +
       '</div></section>' : '') +
     '<div class="filter-bar roster-filters"><label for="athlete-search">Buscar por nome<input class="search-input" id="athlete-search" type="search"></label>' +
     '<label for="athlete-status">Situação<select class="filter-select" id="athlete-status"><option value="active">Ativos</option>' +
@@ -1325,7 +1340,10 @@ async function teamPage(box) {
   search.oninput = draw;
   status.onchange = draw;
   $("#add-athlete", box).onclick = () => openAthlete();
-  $$(".resend-invite", box).forEach(button => button.onclick = () => openAthlete(button.dataset.email));
+  $$(".invite-actions button", box).forEach(button => button.onclick = () => {
+    const invite = invitations.find(item => item.id === button.parentElement.dataset.invite);
+    openAthlete(invite, button.dataset.action);
+  });
   draw();
 }
 
@@ -1469,7 +1487,50 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
 }
 
 function openAthleteFeedback(workoutId,title,afterSave=()=>navigate("feedback")){modal("Como foi seu treino?",title||"Conte ao treinador como você se sentiu.",'<form class="modal-form" id="athlete-feedback-form">'+effortSelector("athlete-effort")+'<div class="modal-field"><label for="athlete-feedback-body">Seu comentário</label><textarea id="athlete-feedback-body" required minlength="3" maxlength="1200" placeholder="Como foi o treino? Alguma observação importante?"></textarea></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Enviar feedback</button></div></form>');bindEffortSelector($("#athlete-effort"));$("#cancel-modal").onclick=closeModal;$("#athlete-feedback-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/feedback",{method:"POST",body:JSON.stringify({workoutId,effort:$("#athlete-effort").value,body:$("#athlete-feedback-body").value})});closeModal();toast("Feedback enviado ao seu treinador.");afterSave();}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
-function openAthlete(email=""){modal("Convidar atleta","Enviaremos um link seguro por e-mail ou você poderá compartilhá-lo diretamente.",'<form class="modal-form" id="athlete-form"><div class="modal-field"><label for="athlete-email">E-mail do atleta</label><input id="athlete-email" type="email" required maxlength="254" value="'+esc(email)+'" placeholder="atleta@exemplo.com"></div><p class="provider-note invite-email-note" style="text-align:left">O convite vence em sete dias. Os dados de saúde só serão compartilhados após o aceite do atleta.</p><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Gerar convite</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#athlete-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{const result=await api("/api/trainer/athletes",{method:"POST",body:JSON.stringify({email:$("#athlete-email").value})});closeModal();await navigate("athletes");if(result.sent){toast("Convite enviado por e-mail.");return;}modal("Link de convite pronto","O envio automático de e-mail não está disponível. Compartilhe este link com o atleta para ele entrar na sua equipe.",'<form class="modal-form" id="share-invite-form"><div class="modal-field"><label for="invite-url">Link seguro · válido por sete dias</label><input id="invite-url" type="url" readonly value="'+esc(result.inviteUrl)+'"></div><div class="modal-actions"><button type="button" class="secondary-button" id="done-invite">Concluir</button><button type="button" class="primary-button" id="copy-invite">Copiar link</button></div></form>');$("#invite-url").onclick=e=>e.currentTarget.select();$("#done-invite").onclick=closeModal;$("#copy-invite").onclick=async()=>{try{await navigator.clipboard.writeText(result.inviteUrl);toast("Link copiado. Envie para o atleta.");}catch{$("#invite-url").focus();$("#invite-url").select();toast("Selecione e copie o link para compartilhar.",true);}};}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
+function openAthlete(invite = null, action = "create") {
+  const deleting = action === "delete";
+  const title = {create:"Convidar atleta",edit:"Editar convite",resend:"Reenviar convite",delete:"Excluir convite"}[action];
+  const description = deleting ? "O link enviado para " + invite.email + " deixará de funcionar." :
+    invite ? "O link anterior perderá a validade. O novo convite valerá por sete dias." :
+    "Enviaremos um link seguro por e-mail ou você poderá compartilhá-lo diretamente.";
+  const submitLabel = {create:"Gerar convite",edit:"Salvar e reenviar",resend:"Reenviar convite",delete:"Excluir convite"}[action];
+  modal(title,description,`<form class="modal-form" id="athlete-form">
+    ${deleting ? "" : `<div class="modal-field"><label for="athlete-email">E-mail do atleta</label>
+      <input id="athlete-email" type="email" required maxlength="254" value="${esc(invite?.email)}"
+        ${action === "resend" ? "readonly" : ""} placeholder="atleta@exemplo.com"></div>
+      <p class="provider-note invite-email-note">O convite vence em sete dias. Os dados de saúde só serão compartilhados após o aceite do atleta.</p>`}
+    <div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button>
+    <button type="submit" class="primary-button">${submitLabel}</button></div></form>`);
+  const form = $("#athlete-form");
+  $("#cancel-modal").onclick = closeModal;
+  $(deleting ? "#cancel-modal" : "#athlete-email").focus();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const submit = $("button[type=submit]",form);
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      const result = await api("/api/trainer/athletes", {
+        method: deleting ? "DELETE" : invite ? "PATCH" : "POST",
+        body: JSON.stringify({id:invite?.id, email:$("#athlete-email",form)?.value})
+      });
+      if (!form.isConnected) return;
+      closeModal();
+      await navigate("athletes");
+      if (deleting) return toast("Convite excluído e link invalidado.");
+      if (result.sent) return toast("Convite enviado por e-mail.");
+      showInvitationLink(result);
+    } catch (error) {
+      toast(error.message,true);
+    } finally {
+      submit.disabled = false;
+    }
+  };
+}
+
+function showInvitationLink(result) {
+  modal("Link de convite pronto","O envio automático de e-mail não está disponível. Compartilhe este link com o atleta para ele entrar na sua equipe.",'<form class="modal-form" id="share-invite-form"><div class="modal-field"><label for="invite-url">Link seguro · válido por sete dias</label><input id="invite-url" type="url" readonly value="'+esc(result.inviteUrl)+'"></div><div class="modal-actions"><button type="button" class="secondary-button" id="done-invite">Concluir</button><button type="button" class="primary-button" id="copy-invite">Copiar link</button></div></form>');$("#invite-url").onclick=e=>e.currentTarget.select();$("#done-invite").onclick=closeModal;$("#copy-invite").onclick=async()=>{try{await navigator.clipboard.writeText(result.inviteUrl);toast("Link copiado. Envie para o atleta.");}catch{$("#invite-url").focus();$("#invite-url").select();toast("Selecione e copie o link para compartilhar.",true);}};
+}
 function openTrainer(assessmentId){modal("Adicionar treinador","Vincule um treinador com conta já cadastrada na Vetra. Ele passará a fazer parte desta assessoria e poderá acompanhar seus próprios atletas.",'<form class="modal-form" id="trainer-form"><div class="modal-field"><label for="trainer-email">E-mail do treinador</label><input id="trainer-email" type="email" required placeholder="treinador@exemplo.com"></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Adicionar à assessoria</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#trainer-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/trainer/administration",{method:"POST",body:JSON.stringify({assessmentId,email:$("#trainer-email").value})});closeModal();toast("Treinador adicionado à assessoria.");navigate("administration");}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
 function openWorkout(eligible = athletes.filter(person => person.status === "active"), selectedDate = iso(new Date())) {
   if (!eligible.length) {
@@ -1626,6 +1687,43 @@ async function logout(event) {
   loadProviders();
 }
 function setSidebarOpen(open){const side=$("#sidebar"),toggle=$("#mobile-menu");side.classList.toggle("open",open);toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Fechar menu":"Abrir menu");$("#sidebar-backdrop").setAttribute("aria-hidden",String(!open));}
+function prepareSidebar() {
+  const icons = {
+    dashboard:"M3 10l9-7 9 7v11h-6v-7H9v7H3z",
+    administration:"M3 21h18M5 21V4h10v17m0-12h5v12M9 8h2m-2 4h2m-2 4h2",
+    athletes:"M15 20v-2a5 5 0 00-5-5H7a5 5 0 00-5 5v2M8.5 3a4 4 0 100 8 4 4 0 100-8M16 4a4 4 0 010 7m1 3a5 5 0 015 5",
+    workouts:"M2 9v6m3-9v12m14-12v12m3-9v6M5 12h14",
+    calendar:"M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 15h2m4 0h2",
+    feedback:"M3 4h18v13H9l-6 4zM7 9h10m-10 4h6",
+    reports:"M3 3v18h18M7 16l5-6 3 3 6-8",
+    records:"M5 4h14v17H5zM9 3h6v3H9zM9 11h6m-6 5h6",
+    coaches:"M12 3L2 8l10 5 10-5zM6 11v6q6 5 12 0v-6M22 8v8",
+    integrations:"M10 14l4-4M8 11l-3 3a4 4 0 005 6l4-4M16 13l3-3a4 4 0 00-5-6l-4 4",
+    profile:"M12 3a4 4 0 100 8 4 4 0 100-8M4 21v-2a6 6 0 016-6h4a6 6 0 016 6v2",
+    settings:"M3 7h4m4 0h10M3 17h10m4 0h4M9 5a2 2 0 100 4 2 2 0 100-4M15 15a2 2 0 100 4 2 2 0 100-4"
+  };
+  for (const button of $$("#sidebar .nav-item")) {
+    const label = Array.from(button.childNodes).find(node => node.nodeType === Node.TEXT_NODE).textContent.trim();
+    button.title = label;
+    button.setAttribute("aria-label",label);
+    $("span",button).innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[button.dataset.page]}"/></svg>`;
+  }
+  const toggle = $("#sidebar-toggle");
+  if (toggle) {
+    setDesktopMenu(false);
+    toggle.onclick = () => setDesktopMenu(!$("#sidebar").classList.contains("expanded"));
+  } else {
+    $("#sidebar").classList.add("expanded");
+  }
+}
+function setDesktopMenu(expanded) {
+  const toggle = $("#sidebar-toggle");
+  $("#sidebar").classList.toggle("expanded",expanded);
+  toggle.setAttribute("aria-expanded",String(expanded));
+  toggle.title = expanded ? "Recolher menu" : "Expandir menu";
+  toggle.setAttribute("aria-label",toggle.title);
+}
+matchMedia("(max-width:820px)").addEventListener("change",()=>setSidebarOpen(false));
 $("#sidebar").addEventListener("click", event => {
   if (event.target.closest("#close-sidebar")) {
     setSidebarOpen(false);
