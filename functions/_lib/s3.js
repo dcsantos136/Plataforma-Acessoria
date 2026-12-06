@@ -27,9 +27,10 @@ async function signedRequest(env, method, key, body) {
   if (body) headers.set("content-type", "image/webp");
   if (env.AWS_SESSION_TOKEN) headers.set("x-amz-security-token", env.AWS_SESSION_TOKEN);
 
-  const canonicalHeaders = [...headers.entries()].map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, " ")]).sort(([a], [b]) => a.localeCompare(b));
-  const signedHeaders = ["host", ...canonicalHeaders.map(([name]) => name)].join(";");
-  const canonicalHeaderText = `host:${url.host}\n${canonicalHeaders.map(([name, value]) => `${name}:${value}\n`).join("")}`;
+  const canonicalHeaders = [["host", url.host], ...[...headers.entries()].map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, " ")])]
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const signedHeaders = canonicalHeaders.map(([name]) => name).join(";");
+  const canonicalHeaderText = canonicalHeaders.map(([name, value]) => `${name}:${value}\n`).join("");
   const canonicalRequest = [method, url.pathname, "", canonicalHeaderText, signedHeaders, payloadHash].join("\n");
   const scope = `${date}/${region}/s3/aws4_request`;
   const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${await sha256(canonicalRequest)}`;
@@ -40,7 +41,13 @@ async function signedRequest(env, method, key, body) {
   const signature = hex(await hmac(await importHmacKey(signingKey), stringToSign));
   headers.set("authorization", `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`);
 
-  return fetch(url, { method, headers, body: body || undefined });
+  const response = await fetch(url, { method, headers, body: body || undefined });
+  if (!response.ok) {
+    const details = await response.clone().text().catch(() => "");
+    const code = details.match(/<Code>([^<]+)<\/Code>/)?.[1] || "unknown";
+    console.error("S3 profile photo request failed", { method, status: response.status, code, requestId: response.headers.get("x-amz-request-id") });
+  }
+  return response;
 }
 
 export const putProfilePhoto = (env, userId, image) => signedRequest(env, "PUT", `profile-photos/${userId}.webp`, image);
