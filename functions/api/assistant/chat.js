@@ -4,13 +4,13 @@ const knowledge = [
   {
     id: "ciclo-vetra",
     title: "Como funciona o acompanhamento na Vetra",
-    keywords: "vetra aplicativo app treinador atleta assessoria semana publicar publicar treino agenda",
-    text: "Na Vetra, o treinador organiza a semana e publica os treinos para os atletas vinculados. O atleta consulta os treinos liberados e registra como foi a execução. O treinador acompanha os registros e responde com feedback, que o atleta pode consultar depois."
+    keywords: "vetra aplicativo app treinador atleta assessoria semana publicar treino treinos agenda feedback",
+    text: "Na Vetra, o treinador organiza a semana e publica os treinos para os atletas vinculados. Na Agenda, o atleta consulta os treinos liberados e registra como foi a execução. O treinador acompanha os registros e responde com feedback, que o atleta pode consultar depois."
   },
   {
     id: "registro-esforco",
     title: "Registro de execução e esforço percebido",
-    keywords: "registrar execução concluído parcial não realizado esforço percebido nota escala intensidade feedback",
+    keywords: "registro registrar execução concluído parcial não realizado esforço percebido nota escala intensidade feedback",
     text: "O atleta pode registrar uma sessão como concluída, parcial ou não realizada. Quando disponível, pode informar duração, distância, comentário e esforço percebido de 1 a 10. Esforço percebido é um relato subjetivo do atleta; sozinho, não mede condicionamento, não diagnostica saúde e não substitui a avaliação do treinador."
   },
   {
@@ -31,11 +31,11 @@ const normalize = value => String(value || "").toLocaleLowerCase("pt-BR").normal
 const terms = value => [...new Set(normalize(value).match(/[a-z0-9]{3,}/g) || [])];
 
 function retrieve(query) {
-  const tokens = terms(query);
+  const tokens = terms(query).filter(word => !["como","para","que","uma","meu","minha","nao","dos","com","vetra"].includes(word));
   if (!tokens.length) return [];
   return knowledge.map(item => {
     const title = normalize(item.title), keywords = normalize(item.keywords), text = normalize(item.text);
-    const score = tokens.reduce((total, token) => total + (keywords.includes(token) ? 3 : 0) + (title.includes(token) ? 2 : 0) + (text.includes(token) ? 1 : 0), 0);
+    const score = tokens.reduce((total, token) => total + (keywords.split(" ").includes(token) ? 3 : 0) + (terms(title).includes(token) ? 2 : 0) + (terms(text).includes(token) ? 1 : 0), 0);
     return { item, score };
   }).filter(row => row.score >= 3).sort((a, b) => b.score - a.score).slice(0, 3).map(row => row.item);
 }
@@ -46,17 +46,19 @@ export async function onRequestPost({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);
   const { user, error } = await requireUser(request, env);
   if (error) return error;
+  if (!["atleta", "treinador(a)"].includes(user.role)) return reply({ error: "Acesso não autorizado." }, 403);
   if (!await rateLimit(env, request, "assistant-chat", 20, 900)) return reply({ error: "Você enviou várias perguntas em pouco tempo. Aguarde alguns minutos e tente novamente." }, 429, { "retry-after": "900" });
 
   const data = await parseJson(request);
   const message = String(data?.message || "").trim();
   if (message.length < 2 || message.length > 1200) return reply({ error: "Escreva uma pergunta de 2 a 1.200 caracteres." }, 400);
 
-  const history = Array.isArray(data?.history) ? data.history.slice(-6).map(turn => ({
-    role: turn?.role === "model" ? "model" : "user",
-    text: String(turn?.text || "").trim().slice(0, 1000)
-  })).filter(turn => turn.text) : [];
-  const sources = retrieve([...history.filter(turn => turn.role === "user").map(turn => turn.text), message].join(" "));
+  // A base é geral. Não aceitar vínculos, perfis nem fontes do cliente.
+  const sources = retrieve(message);
+  if (sources.some(source => source.id === "limites-saude") ||
+      /@|\d{5,}|(?:\d\D*){10}|\b(cpf|telefone|senha|email|doenca|medico|pressao|batimentos|sintomas|remedio|exame|diagnostico)\b/.test(normalize(message))) {
+    return reply({ answer: "Faça uma pergunta geral sobre o app sem incluir dados pessoais ou de saúde. Para questões de saúde, procure um profissional de saúde.", sources: [], answeredFromKnowledge: false });
+  }
   if (!sources.length) return reply({
     answer: "Ainda não encontrei uma orientação da Vetra que responda a essa pergunta. Posso ajudar com o funcionamento do app, registro dos treinos e esforço percebido. Para ajustes individuais, converse com seu treinador.",
     sources: [],
@@ -66,20 +68,20 @@ export async function onRequestPost({ request, env }) {
 
   const model = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 80);
   const sourceText = sources.map(source => `[${source.id}] ${source.title}\n${source.text}`).join("\n\n");
-  const contents = [...history, { role: "user", parts: [{ text: message }] }].map(turn => ({
-    role: turn.role,
-    parts: [{ text: turn.text || turn.parts?.[0]?.text || "" }]
-  }));
+  const contents = [{ role: "user", parts: [{ text: message }] }];
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 22000);
 
   try {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: `${SYSTEM_RULES}\n\nFONTES VETRA RECUPERADAS:\n${sourceText}` }] },
         contents,
-        generationConfig: { maxOutputTokens: 500, temperature: 0.2 }
+        generationConfig: { maxOutputTokens: 2048, temperature: 0.2 }
       })
     });
     if (response.status === 429) return reply({ error: "O limite temporário do assistente foi atingido. Tente novamente mais tarde." }, 429);
@@ -87,10 +89,14 @@ export async function onRequestPost({ request, env }) {
     if (!response.ok) {
       return reply({ error: "Não consegui gerar uma resposta agora. Tente novamente." }, 502);
     }
+    if (result.candidates?.[0]?.finishReason === "MAX_TOKENS") return reply({ error: "A resposta ficou incompleta. Tente uma pergunta mais curta." }, 502);
     const answer = String(result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "").trim();
     if (!answer) return reply({ error: "Não consegui formular uma resposta agora. Tente novamente." }, 502);
     return reply({ answer, sources: sources.map(({ id, title }) => ({ id, title })), answeredFromKnowledge: true });
   } catch {
+    if (controller.signal.aborted) return reply({ error: "O assistente demorou para responder. Tente novamente." }, 504);
     return reply({ error: "Não consegui conectar ao assistente agora. Tente novamente." }, 502);
+  } finally {
+    clearTimeout(timeout);
   }
 }
