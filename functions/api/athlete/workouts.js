@@ -88,6 +88,22 @@ export async function onRequestGet({ request, env }) {
     rows = await env.DB.prepare("SELECT w.id,w.workout_date,w.modality,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status,w.execution_outcome,w.cancelled_at,w.replacement_id,u.name AS trainer_name FROM workouts w JOIN users u ON u.id=w.trainer_id WHERE w.athlete_id=? AND w.status='released' AND w.cancelled_at IS NULL AND w.workout_date>=? ORDER BY w.workout_date,w.created_at LIMIT 100").bind(user.user_id, today).all();
   }
 
+  if (view === "calendar" || view === "upcoming") {
+    const dateFilter=view==="calendar"?"s.workout_date>=? AND s.workout_date<date(?,'+7 day')":"s.workout_date>=? AND r.session_id IS NULL";
+    const params=view==="calendar"?[user.user_id,start,start]:[user.user_id,today];
+    const runningRows=await env.DB.prepare(
+      "SELECT s.id,s.workout_date,'Corrida' AS modality,s.title,s.blocks_text AS prescription,s.duration_minutes,NULL AS distance_km,"+
+      "CASE WHEN r.outcome='completed' THEN 'completed' WHEN r.outcome='missed' THEN 'missed' ELSE 'released' END AS status,"+
+      "r.outcome AS execution_outcome,NULL AS cancelled_at,NULL AS replacement_id,s.athlete_id,t.name AS trainer_name,"+
+      "s.blocks_text,s.intensity_text,s.notes,'running_planner' AS source,p.version AS publication_version "+
+      "FROM running_publication_sessions s JOIN running_publications p ON p.id=s.publication_id AND p.published_at IS NOT NULL "+
+      "JOIN users t ON t.id=s.trainer_id LEFT JOIN running_session_reports r ON r.session_id=s.id AND r.athlete_id=s.athlete_id "+
+      "WHERE s.athlete_id=? AND "+dateFilter+" AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=s.trainer_id AND ta.athlete_id=s.athlete_id AND ta.status='active') "+
+      "ORDER BY s.workout_date,s.position"
+    ).bind(...params).all();
+    rows.results=[...(rows.results||[]),...(runningRows.results||[])].sort((a,b)=>a.workout_date.localeCompare(b.workout_date)||String(a.title||"").localeCompare(String(b.title||"")));
+  }
+
   return reply({ workouts: rows.results || [], view, start });
 }
 

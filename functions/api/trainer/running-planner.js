@@ -75,10 +75,12 @@ export async function onRequestGet({request,env}) {
   const [assessments,drafts,publication]=await Promise.all([
     env.DB.prepare("SELECT * FROM running_assessments WHERE trainer_id=? AND athlete_id=? ORDER BY test_date DESC,created_at DESC LIMIT 10").bind(user.user_id,athleteId).all(),
     env.DB.prepare("SELECT id,assessment_id,payload_json,updated_at FROM running_week_drafts WHERE trainer_id=? AND athlete_id=? AND status='draft' ORDER BY updated_at DESC LIMIT 1").bind(user.user_id,athleteId).all(),
-    env.DB.prepare("SELECT version,week_start,zone_status,published_at FROM running_publications WHERE trainer_id=? AND athlete_id=? ORDER BY version DESC LIMIT 1").bind(user.user_id,athleteId).first()
+    env.DB.prepare("SELECT id,version,week_start,objective,snapshot_json,zone_status,published_at FROM running_publications WHERE trainer_id=? AND athlete_id=? ORDER BY version DESC LIMIT 1").bind(user.user_id,athleteId).first()
   ]);
+  const publicationSessions=publication?await env.DB.prepare("SELECT id,workout_date,position,session_type,title,duration_minutes,blocks_text,intensity_text,notes FROM running_publication_sessions WHERE publication_id=? AND trainer_id=? AND athlete_id=? ORDER BY workout_date,position").bind(publication.id,user.user_id,athleteId).all():{results:[]};
   const athlete=await env.DB.prepare("SELECT COALESCE(weekly_availability,'[]') weekly_availability FROM athlete_profiles WHERE user_id=?").bind(athleteId).first();
-  return reply({assessments:assessments.results||[],draft:drafts.results?.[0]?{...drafts.results[0],payload:JSON.parse(drafts.results[0].payload_json)}:null,publication,availableDays:JSON.parse(athlete?.weekly_availability||"[]")});
+  const publicationView=publication?{...publication,snapshot:JSON.parse(publication.snapshot_json||"{}"),sessions:publicationSessions.results||[]}:null;
+  return reply({assessments:assessments.results||[],draft:drafts.results?.[0]?{...drafts.results[0],payload:JSON.parse(drafts.results[0].payload_json)}:null,publication:publicationView,availableDays:JSON.parse(athlete?.weekly_availability||"[]")});
 }
 export async function onRequestPost({request,env}) {
   if(!await sameOrigin(request,env))return reply({error:"Origem não autorizada."},403);

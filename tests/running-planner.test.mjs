@@ -5,6 +5,8 @@ import test from "node:test";
 import { sha256 } from "../functions/_lib/auth.js";
 import * as coachApi from "../functions/api/trainer/running-planner.js";
 import * as athleteApi from "../functions/api/athlete/running-week.js";
+import * as trainerWorkoutsApi from "../functions/api/trainer/workouts.js";
+import * as athleteWorkoutsApi from "../functions/api/athlete/workouts.js";
 
 test("planejamento conecta ações de salvar rascunho e continuar para revisão", () => {
   const ui=readFileSync(new URL("../assets/running-planner-ui.js",import.meta.url),"utf8");
@@ -86,6 +88,15 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   assert.equal(defaultWeekData.publication.week_start,week);assert.equal(defaultWeekData.sessions.length,3);
   assert.equal(weekData.publication.zone_status,"estimated");
   assert.equal(weekData.publication.snapshot.assessment.thresholdSpeedKmh,8.55);
+  const coachPlan=await (await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.athlete,"coach"),env})).json();
+  assert.equal(coachPlan.publication.sessions.length,3);
+  assert.deepEqual(coachPlan.publication.sessions.map(s=>s.id),weekData.sessions.map(s=>s.id));
+  const coachAgenda=await (await trainerWorkoutsApi.onRequestGet({request:req("/api/trainer/workouts?view=agenda&start="+week,"coach"),env})).json();
+  assert.deepEqual(coachAgenda.workouts.filter(w=>w.source==="running_planner").map(w=>w.id).sort(),weekData.sessions.map(s=>s.id).sort());
+  const athleteCalendar=await (await athleteWorkoutsApi.onRequestGet({request:req("/api/athlete/workouts?view=calendar&start="+week,"athlete"),env})).json();
+  assert.deepEqual(athleteCalendar.workouts.filter(w=>w.source==="running_planner").map(w=>w.id).sort(),weekData.sessions.map(s=>s.id).sort());
+  const athleteUpcoming=await (await athleteWorkoutsApi.onRequestGet({request:req("/api/athlete/workouts?view=upcoming","athlete"),env})).json();
+  assert.deepEqual(athleteUpcoming.workouts.filter(w=>w.source==="running_planner").map(w=>w.id).sort(),weekData.sessions.map(s=>s.id).sort());
   const otherWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"otherAthlete"),env});assert.deepEqual(await otherWeek.json(),{publication:null,sessions:[]});
   assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.athlete,"athlete"),env})).status,403);
   const sessionId=weekData.sessions[1].id;

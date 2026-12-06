@@ -23,3 +23,6 @@
 ## Validação
 
 Teste automatizado cobre papéis, vínculo, ritmo médio, limiar, conversão das zonas, ajuste pelo treinador, confirmação de publicação, snapshot 80/20, seleção padrão da próxima semana publicada e registro do atleta. A geração das sugestões ocorre na API do treinador; alterações de frequência, volume ou unidade atualizam as sessões sugeridas. A tela mostra a divisão leve/moderada por sessão e no resumo da revisão. Todas as 14 verificações passam; sintaxe dos scripts e diff também passam. Mobile usa composição de uma coluna abaixo de 760 px e a barra das etapas mantém rolagem horizontal controlada em telas estreitas. A migração D1 0024 foi aplicada no D1 de produção. A visão padrão do atleta retorna a publicação atual ou futura mais próxima; APIs continuam filtradas pela sessão e vínculo ativo. Inspeção visual autenticada continua como próximo passo.
+
+- As sessões da calculadora também aparecem em `view=agenda` para o treinador e em `view=upcoming` / `view=calendar` para o atleta correspondente. A publicação mostra resumo de volume e sessões com atalho para os detalhes no calendário do aluno. As consultas exigem sessão autenticada e vínculo ativo.
+- O cache do PWA é versionado nas alterações da jornada de corrida. Abas já abertas podem manter código em memória até recarga completa, embora a API já retorne os treinos publicados.

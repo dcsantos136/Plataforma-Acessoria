@@ -777,6 +777,17 @@ function athleteActionQueue(next, records) {
     '</div></section>';
 }
 
+function runningAgendaDetail(workout, athlete) {
+  const person=athlete?workout.trainer_name:workout.athlete_name;
+  return '<article class="workout-full-detail running-calendar-detail"><header><div><p>'+
+    esc(dateText(workout.workout_date,{dateStyle:"long"})+" · "+person)+'</p><h3 tabindex="-1">'+esc(workout.title)+
+    '</h3><p>Corrida · '+esc(workout.duration_minutes)+' min · publicação v'+esc(workout.publication_version)+
+    '</p></div>'+workoutBadge(workout)+'</header><section class="workout-detail-block prescription"><h4>Blocos prescritos</h4><p class="workout-message">'+
+    esc(workout.blocks_text||"")+'</p><p>'+esc(workout.intensity_text||"")+'</p>'+
+    (workout.notes?'<p>'+esc(workout.notes)+'</p>':"")+'</section>'+
+    (athlete?'<button type="button" class="primary-button" data-running-week-open>Registrar execução</button>':"")+'</article>';
+}
+
 async function weekAgendaPage(box) {
   const route = location.hash;
   const context = panelCalendarContext();
@@ -828,7 +839,7 @@ async function weekAgendaPage(box) {
     '<div class="agenda-current"><header><h2>' + esc(dateText(day,{weekday:"long"})) + '</h2><p>' +
     esc(dateText(day,{day:"numeric",month:"long"}) + (athlete ? "" : " · " + sessions.length + (sessions.length === 1 ? " prescrição" : " prescrições"))) +
     '</p></header><div class="agenda-workouts">' + rows +
-    (athlete ? '<div id="agenda-inline-detail"></div>' : '') + '</div></div></section>' +
+    '<div id="agenda-inline-detail"></div>' + '</div></div></section>' +
     (athlete ? availabilityCard : "");
 
   if (athlete) {
@@ -852,6 +863,12 @@ async function weekAgendaPage(box) {
     const detailRoute = location.hash;
     target.innerHTML = '<p role="status" class="agenda-empty">Carregando a prescrição…</p>';
     $$("[data-agenda-workout]", box).forEach(control => control.setAttribute("aria-expanded", String(control.dataset.agendaWorkout === workout.id)));
+    if (workout.source === "running_planner") {
+      target.innerHTML=runningAgendaDetail(workout,athlete);
+      $$("[data-running-week-open]",target).forEach(control=>control.onclick=()=>navigate("running-week"));
+      if(button)$("h3",target)?.focus({preventScroll:true});
+      return;
+    }
     try {
       const data = await fetchWorkoutDetail(workout.id);
       if (location.hash !== detailRoute || !target.isConnected) return;
@@ -869,7 +886,7 @@ async function weekAgendaPage(box) {
   $$("[data-agenda-workout]", box).forEach(button => {
     const workout = sessions.find(item => item.id === button.dataset.agendaWorkout);
     button.onclick = () => {
-      if (!athlete) return openWorkoutDetails(workout, button);
+      if (!athlete && workout.source !== "running_planner") return openWorkoutDetails(workout, button);
       history.replaceState(null, "", agendaRoute(first, day, selected, workout.id));
       showInline(workout, button);
     };
@@ -878,7 +895,7 @@ async function weekAgendaPage(box) {
     if (athlete) showInline(selectedWorkout);
     else {
       const trigger=$$('[data-agenda-workout]',box).find(button=>button.dataset.agendaWorkout===selectedWorkout.id);
-      if(trigger)openWorkoutDetails(selectedWorkout,trigger,"Voltar à agenda");
+      if(trigger){if(selectedWorkout.source==="running_planner")showInline(selectedWorkout,trigger);else openWorkoutDetails(selectedWorkout,trigger,"Voltar à agenda");}
     }
   }
   const publish = $("#release-week", box);
