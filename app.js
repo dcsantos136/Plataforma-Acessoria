@@ -1370,6 +1370,34 @@ async function reportsPage(box){const d=await api("/api/trainer/overview");box.i
 function settingsPage(box){const athlete=user.role==="atleta";box.innerHTML=heading("Configurações da conta","Gerencie seus dados de acesso.")+'<section class="surface-card settings-list"><div class="surface-head"><h2>Meu perfil</h2></div><div class="settings-row"><b>Nome</b><span>'+esc(user.name)+'</span></div><div class="settings-row"><b>E-mail</b><span>'+esc(user.email)+'</span></div><div class="settings-row"><b>Tipo de conta</b><span>'+(athlete?"Atleta":"Treinador(a)")+'</span></div><button class="secondary-button" id="settings-logout">Sair da conta</button></section>';$("#settings-logout").onclick=logout;}
 function modal(title,desc,form){$("#modal-root").innerHTML='<div class="modal-backdrop" id="backdrop"><section class="modal" role="dialog" aria-modal="true"><div class="modal-head"><div><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p></div><button class="modal-close" id="close-modal" aria-label="Fechar">×</button></div>'+form+'</section></div>';$("#close-modal").onclick=closeModal;$("#backdrop").onclick=e=>{if(e.target.id==="backdrop")closeModal();};}
 function closeModal(){$("#modal-root").innerHTML="";}
+function effortSelector(id) {
+  const buttons = Array.from({length:10}, (_,index) =>
+    `<button type="button" value="${index+1}" aria-pressed="false">${index+1}</button>`).join("");
+  return `<fieldset class="effort-selector">
+    <legend>Esforço percebido <span>(opcional)</span></legend>
+    <input type="hidden" id="${id}">
+    <div class="effort-options">${buttons}</div>
+    <small hidden>Esforço registrado anteriormente: 0/10.</small>
+  </fieldset>`;
+}
+
+function bindEffortSelector(input) {
+  const group = input.closest(".effort-selector");
+  const buttons = $$("button",group);
+  function render() {
+    for (const button of buttons) button.setAttribute("aria-pressed",String(button.value === input.value));
+    $("small",group).hidden = input.value !== "0";
+  }
+  for (const button of buttons) {
+    button.onclick = () => {
+      input.value = input.value === button.value ? "" : button.value;
+      render();
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    };
+  }
+  render();
+}
+
 function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
   const key = "vetra:execution:" + user.id + ":" + id + (current ? ":revision:" + current.execution_revision : "");
   let draft;
@@ -1382,8 +1410,7 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
     '<input id="completed-duration" inputmode="numeric" type="number" min="1" max="1440"></div>' +
     '<div class="modal-field"><label for="completed-distance">Distância realizada (km)</label>' +
     '<input id="completed-distance" inputmode="decimal" type="number" min="0" max="1000" step="any"></div></div>' +
-    '<div class="modal-field"><label for="completed-effort">Esforço percebido (0 a 10)</label>' +
-    '<input id="completed-effort" inputmode="numeric" type="number" min="0" max="10" step="1"></div>' +
+    effortSelector("completed-effort") +
     '<div class="modal-field"><label for="completed-comment">Comentário para o treinador</label>' +
     '<textarea id="completed-comment" maxlength="1200" rows="3"></textarea></div>' +
     '<p id="completion-message" role="status"></p>' +
@@ -1404,6 +1431,7 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
     for (const [name,control] of Object.entries(fields)) if (values[name] != null) control.value = String(values[name]);
     if (draft) message.textContent = "Rascunho restaurado.";
   }
+  bindEffortSelector(fields.effort);
   function adjustResult() {
     const missed = fields.outcome.value === "missed";
     $("#completion-measures").hidden = missed;
@@ -1440,7 +1468,7 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
   };
 }
 
-function openAthleteFeedback(workoutId,title,afterSave=()=>navigate("feedback")){modal("Como foi seu treino?",title||"Conte ao treinador como você se sentiu.",'<form class="modal-form" id="athlete-feedback-form"><div class="modal-field"><label for="athlete-effort">Esforço percebido (1 a 10)</label><input id="athlete-effort" type="number" min="1" max="10" placeholder="Opcional"></div><div class="modal-field"><label for="athlete-feedback-body">Seu comentário</label><textarea id="athlete-feedback-body" required minlength="3" maxlength="1200" placeholder="Como foi o treino? Alguma observação importante?"></textarea></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Enviar feedback</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#athlete-feedback-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/feedback",{method:"POST",body:JSON.stringify({workoutId,effort:$("#athlete-effort").value,body:$("#athlete-feedback-body").value})});closeModal();toast("Feedback enviado ao seu treinador.");afterSave();}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
+function openAthleteFeedback(workoutId,title,afterSave=()=>navigate("feedback")){modal("Como foi seu treino?",title||"Conte ao treinador como você se sentiu.",'<form class="modal-form" id="athlete-feedback-form">'+effortSelector("athlete-effort")+'<div class="modal-field"><label for="athlete-feedback-body">Seu comentário</label><textarea id="athlete-feedback-body" required minlength="3" maxlength="1200" placeholder="Como foi o treino? Alguma observação importante?"></textarea></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Enviar feedback</button></div></form>');bindEffortSelector($("#athlete-effort"));$("#cancel-modal").onclick=closeModal;$("#athlete-feedback-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/feedback",{method:"POST",body:JSON.stringify({workoutId,effort:$("#athlete-effort").value,body:$("#athlete-feedback-body").value})});closeModal();toast("Feedback enviado ao seu treinador.");afterSave();}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
 function openAthlete(email=""){modal("Convidar atleta","Enviaremos um link seguro por e-mail ou você poderá compartilhá-lo diretamente.",'<form class="modal-form" id="athlete-form"><div class="modal-field"><label for="athlete-email">E-mail do atleta</label><input id="athlete-email" type="email" required maxlength="254" value="'+esc(email)+'" placeholder="atleta@exemplo.com"></div><p class="provider-note invite-email-note" style="text-align:left">O convite vence em sete dias. Os dados de saúde só serão compartilhados após o aceite do atleta.</p><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Gerar convite</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#athlete-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{const result=await api("/api/trainer/athletes",{method:"POST",body:JSON.stringify({email:$("#athlete-email").value})});closeModal();await navigate("athletes");if(result.sent){toast("Convite enviado por e-mail.");return;}modal("Link de convite pronto","O envio automático de e-mail não está disponível. Compartilhe este link com o atleta para ele entrar na sua equipe.",'<form class="modal-form" id="share-invite-form"><div class="modal-field"><label for="invite-url">Link seguro · válido por sete dias</label><input id="invite-url" type="url" readonly value="'+esc(result.inviteUrl)+'"></div><div class="modal-actions"><button type="button" class="secondary-button" id="done-invite">Concluir</button><button type="button" class="primary-button" id="copy-invite">Copiar link</button></div></form>');$("#invite-url").onclick=e=>e.currentTarget.select();$("#done-invite").onclick=closeModal;$("#copy-invite").onclick=async()=>{try{await navigator.clipboard.writeText(result.inviteUrl);toast("Link copiado. Envie para o atleta.");}catch{$("#invite-url").focus();$("#invite-url").select();toast("Selecione e copie o link para compartilhar.",true);}};}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
 function openTrainer(assessmentId){modal("Adicionar treinador","Vincule um treinador com conta já cadastrada na Vetra. Ele passará a fazer parte desta assessoria e poderá acompanhar seus próprios atletas.",'<form class="modal-form" id="trainer-form"><div class="modal-field"><label for="trainer-email">E-mail do treinador</label><input id="trainer-email" type="email" required placeholder="treinador@exemplo.com"></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Adicionar à assessoria</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#trainer-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/trainer/administration",{method:"POST",body:JSON.stringify({assessmentId,email:$("#trainer-email").value})});closeModal();toast("Treinador adicionado à assessoria.");navigate("administration");}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
 function openWorkout(eligible = athletes.filter(person => person.status === "active"), selectedDate = iso(new Date())) {
