@@ -1,5 +1,20 @@
 const notificationId = () => crypto.randomUUID();
 
+export function runningPlanPublishedNotification(env, { athleteId, trainerId, trainerName, sessionId, sessionDate, weekStart, sessionCount }) {
+  const title = "Treinos da semana disponíveis";
+  const body = (trainerName || "Seu treinador") + " publicou " + sessionCount +
+    (sessionCount === 1 ? " treino de corrida" : " treinos de corrida") +
+    " para a semana de " + String(weekStart).split("-").reverse().join("/") + ". Abra o calendário para consultar e registrar suas sessões.";
+  return env.DB.prepare(`INSERT INTO notifications
+    (id,recipient_user_id,actor_user_id,type,title,body,resource_type,resource_id,context_date,created_at)
+    VALUES (?,?,?,'workout_published',?,?,'workout',?,?,?)
+    ON CONFLICT(recipient_user_id,type,resource_id) DO UPDATE SET
+      actor_user_id=excluded.actor_user_id,title=excluded.title,body=excluded.body,
+      context_date=excluded.context_date,created_at=excluded.created_at,read_at=NULL
+    WHERE notifications.body IS NOT excluded.body OR notifications.title IS NOT excluded.title`)
+    .bind(notificationId(),athleteId,trainerId,title,body,sessionId,sessionDate,new Date().toISOString());
+}
+
 export async function notifyWorkoutPublished(env, workoutId, trainerId) {
   const workout = await env.DB.prepare(`SELECT w.id,w.athlete_id,w.workout_date,w.title,t.name AS trainer_name
     FROM workouts w JOIN users t ON t.id=w.trainer_id

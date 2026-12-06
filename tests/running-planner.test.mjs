@@ -7,6 +7,7 @@ import * as coachApi from "../functions/api/trainer/running-planner.js";
 import * as athleteApi from "../functions/api/athlete/running-week.js";
 import * as trainerWorkoutsApi from "../functions/api/trainer/workouts.js";
 import * as athleteWorkoutsApi from "../functions/api/athlete/workouts.js";
+import { onRequestGet as notificationsApi } from "../functions/api/notifications.js";
 
 test("planejamento conecta ações de salvar rascunho e continuar para revisão", () => {
   const ui=readFileSync(new URL("../assets/running-planner-ui.js",import.meta.url),"utf8");
@@ -93,8 +94,17 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   assert.equal((await post("/api/trainer/running-planner","coach",{action:"publish",athleteId:actor.athlete,draftId,reviewConfirmed:true,zonesPendingAcknowledged:true})).status,400);
   assert.equal((await post("/api/trainer/running-planner","coach",{action:"review",athleteId:actor.athlete,draftId,confirmed:true,zonesPendingAcknowledged:true})).status,200);
   const publish=await post("/api/trainer/running-planner","coach",{action:"publish",athleteId:actor.athlete,draftId});assert.equal(publish.status,201);assert.equal((await publish.json()).publication.version,1);
+  const notice=db.prepare("SELECT * FROM notifications WHERE recipient_user_id=? AND type='workout_published'").get(actor.athlete);
+  assert.equal(notice.title,"Treinos da semana disponíveis");assert.match(notice.body,/coach publicou 3 treinos de corrida/);assert.ok(notice.resource_id);
+  const inbox=await (await notificationsApi({request:req("/api/notifications?limit=8","athlete"),env})).json();
+  assert.ok(inbox.notifications.some(item=>item.id===notice.id&&item.title==="Treinos da semana disponíveis"));assert.equal(inbox.unreadCount,1);
   const athleteWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env}),weekData=await athleteWeek.json();
   assert.equal(weekData.sessions.length,3);assert.equal(weekData.publication.snapshot.loadSplit.easy,80);assert.equal(weekData.publication.snapshot.loadSplit.moderateHard,20);
+  assert.ok(weekData.sessions.some(session=>session.id===notice.resource_id&&session.workout_date===notice.context_date));
+  db.prepare("DELETE FROM notifications WHERE id=?").run(notice.id);
+  db.exec(readFileSync(new URL("../migrations/0025_running_publication_notifications.sql",import.meta.url),"utf8"));
+  const backfilledNotice=db.prepare("SELECT * FROM notifications WHERE recipient_user_id=? AND type='workout_published'").get(actor.athlete);
+  assert.equal(backfilledNotice.title,"Treinos da semana disponíveis");
   const defaultWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week","athlete"),env}),defaultWeekData=await defaultWeek.json();
   assert.equal(defaultWeekData.publication.week_start,week);assert.equal(defaultWeekData.sessions.length,3);
   assert.equal(weekData.publication.zone_status,"estimated");
