@@ -17,6 +17,46 @@ const makeZones = speed => zoneDefinitions.map(([name,label,minPercent,maxPercen
   paceSlowSecondsPerKm:Math.round(3600/(speed*minPercent/100)),
   paceFastSecondsPerKm:maxPercent?Math.round(3600/(speed*maxPercent/100)):name==="Z5"?Math.round(3600/(speed*115/100)):null
 }));
+const formatMinutes = value => Number.isInteger(value)?String(value):Number(value.toFixed(1)).toString();
+function prescribeSessions({frequency,total,loadType,availableDays,zones}){
+  const count=Number(frequency),value=Number(total),kind=loadType==="distance"?"distance":"time",days=availableDays.map(String);
+  if(!Number.isInteger(count)||count<1||count>7||days.length!==count||new Set(days).size!==count||days.some(day=>!["1","2","3","4","5","6","7"].includes(day))||!Number.isFinite(value)||value<=0||value>100000)return null;
+  let types=count===3?["quality","easy","continuous"]:count===1?["quality"]:count===2?["easy","quality"]:Array.from({length:count},(_,i)=>i===0?"quality":"easy");
+  let durations;
+  if(count===3)durations=[Math.round(value*.3),Math.round(value*.3),value-Math.round(value*.3)-Math.round(value*.3)];
+  else if(count===2)durations=[Math.round(value*.5),value-Math.round(value*.5)];
+  else if(count===1)durations=[value];
+  else{const quality=Math.round(value*.3),remaining=value-quality,base=Math.floor(remaining/(count-1));durations=[quality,...Array.from({length:count-1},(_,i)=>base+(i<remaining-base*(count-1)?1:0))];}
+  const roundLoad=kind==="time"?Math.round:number=>Number(number.toFixed(2));
+  const hardTotal=roundLoad(value*.2);
+  const qualityIndex=types.indexOf("quality"),continuousIndex=types.indexOf("continuous");
+  const qualityHard=count===3?roundLoad(hardTotal*.6):qualityIndex>=0?hardTotal:0;
+  const continuousHard=continuousIndex>=0?hardTotal-qualityHard:0;
+  const zoneByName=Object.fromEntries(zones.map(zone=>[zone.name,zone]));
+  const band=(name)=>{const zone=zoneByName[name];if(!zone)return "ritmo individual a confirmar";if(name==="Z5")return "< "+pace(zone.paceFastSecondsPerKm)+"/km";return pace(zone.paceSlowSecondsPerKm)+"–"+pace(zone.paceFastSecondsPerKm)+"/km";};
+  const easyBand=zones.length?band("Z2"):"ritmo leve e confortável a definir pelo treinador";
+  const easyCombo=zones.length?pace(zoneByName.Z1?.paceSlowSecondsPerKm||0)+"–"+pace(zoneByName.Z2?.paceFastSecondsPerKm||0)+"/km":"ritmo leve a definir pelo treinador";
+  const veryEasy=zones.length?band("Z1"):"recuperação muito leve";
+  return types.map((type,index)=>{
+    const duration=durations[index],sessionLoad=kind==="time"?duration:roundLoad(value*(count===3?[.3,.3,.4][index]:count===2?.5:count===1?1:index===0?.3:.7/(count-1))),hard=type==="quality"?qualityHard:type==="continuous"?continuousHard:0,easy=sessionLoad-hard;
+    const loadSplit={easy,moderateHard:hard,ratio:easy+hard?Math.round(easy/(easy+hard)*100)+"/"+Math.round(hard/(easy+hard)*100):"100/0",unit:kind==="time"?"min":"km"};
+    let blocks,intensityText,intensityType="text",zone=null;
+    if(type==="quality"){
+      const recovery=Math.min(easy,Number((hard*.5).toFixed(1))),warm=Math.min(easy-recovery,Math.round((count===3?value*.1:easy*.4))),cool=Number((easy-recovery-warm).toFixed(1)),workRep=Number((hard/6).toFixed(1)),recoveryRep=Number((recovery/6).toFixed(1));
+      blocks="Aquecimento: "+formatMinutes(warm)+" min em "+(zones.length?"Z1/Z2 ("+easyCombo+")":"intensidade leve confortável")+"; bloco principal: 6 × ("+formatMinutes(workRep)+" min em "+(zones.length?"Z4 ("+band("Z4")+")":"intensidade forte controlada")+" + "+formatMinutes(recoveryRep)+" min em "+(zones.length?"Z1 ("+veryEasy+")":"recuperação muito leve")+"); desaquecimento: "+formatMinutes(cool)+" min em "+(zones.length?"Z1 ("+veryEasy+")":"intensidade leve")+".";
+      intensityText=zones.length?"Tiros em Z4; aquecimento, recuperações e desaquecimento leves.":"Tiros controlados; o treinador define o ritmo com o atleta.";
+    }else if(type==="continuous"){
+      const start=Math.round(easy*.75),finish=Number((easy-start).toFixed(1));
+      blocks="Parte inicial: "+formatMinutes(start)+" min em "+(zones.length?"Z2 ("+easyBand+")":"intensidade leve confortável")+"; bloco de limiar: "+formatMinutes(hard)+" min em "+(zones.length?"Z3 ("+band("Z3")+")":"ritmo moderado a definir")+"; desaquecimento: "+formatMinutes(finish)+" min em "+(zones.length?"Z1/Z2 ("+easyCombo+")":"intensidade leve")+".";
+      intensityText=zones.length?"Trecho leve em Z2 e bloco controlado em Z3.":"Bloco moderado; treinador define o ritmo.";
+    }else{
+      blocks=formatMinutes(duration)+" min contínuos em Z2 ("+easyBand+"), em ritmo confortável para falar frases completas.";
+      intensityType=zones.length?"zone":"text";zone=zones.length?"Z2":null;intensityText="Ritmo confortável, conversa em frases completas.";
+    }
+    const title=type==="quality"?"Treino intervalado · estímulo de velocidade":type==="continuous"?"Corrida leve contínua · bloco de limiar":"Rodagem leve de base";
+    return{type,title,day:days[index],date:"",duration:kind==="time"?duration:(count===3?[30,30,40][index]:30),blocks,intensityType,zone,intensityText,notes:"Aquecimento, recuperações e desaquecimento contam como volume leve quando executados abaixo do teto da Z2.",loadSplit,suggested:true};
+  });
+}
 async function linked(env, trainer, athlete) {
   return !!await env.DB.prepare("SELECT 1 FROM trainer_athletes WHERE trainer_id=? AND athlete_id=? AND status='active'").bind(trainer,athlete).first();
 }
@@ -52,6 +92,18 @@ export async function onRequestPost({request,env}) {
     const id=crypto.randomUUID(),averagePace=Math.round(elapsed*1000/distance),thresholdSpeed=is20?Number(((distance/elapsed)*3.6*.95).toFixed(6)):null,zones=is20?makeZones(thresholdSpeed):[],zoneMethod=is20?"Estimativa Vetra · fórmula informada pelo treinador · teste 20 min · velocidade × 0,95":null;
     await env.DB.prepare("INSERT INTO running_assessments(id,trainer_id,athlete_id,test_type,test_date,distance_meters,elapsed_seconds,average_heart_rate,average_pace_seconds_per_km,threshold_speed_kmh,zone_method,zones_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,user.user_id,athleteId,type,date,distance,elapsed,hr,averagePace,thresholdSpeed,zoneMethod,JSON.stringify(zones)).run();
     return reply({assessment:{id,test_type:type,test_date:date,distance_meters:distance,elapsed_seconds:elapsed,average_heart_rate:hr,average_pace_seconds_per_km:averagePace,average_pace:pace(averagePace),threshold_speed_kmh:thresholdSpeed,zone_method:zoneMethod,zones,zone_status:is20?"estimated":"method_pending"}},201);
+  }
+  if(d.action==="suggestions"){
+    const assessment=await env.DB.prepare("SELECT id,zones_json FROM running_assessments WHERE id=? AND trainer_id=? AND athlete_id=?").bind(d.assessmentId,user.user_id,athleteId).first();
+    if(!assessment)return reply({error:"Avaliação não encontrada."},404);
+    let zones=[];try{zones=JSON.parse(assessment.zones_json||"[]");}catch{}
+    const availableDays=Array.isArray(d.availableDays)?d.availableDays.map(String):[];
+    const suggested=prescribeSessions({frequency:d.frequency,total:d.totalWeeklyLoad,loadType:d.loadType,availableDays,zones});
+    if(!suggested)return reply({error:"Informe frequência, dias disponíveis e volume válido para gerar as sessões."},400);
+    const row=await env.DB.prepare("SELECT COALESCE(weekly_availability,'[]') weekly_availability FROM athlete_profiles WHERE user_id=?").bind(athleteId).first();
+    let athleteDays=[];try{athleteDays=JSON.parse(row?.weekly_availability||"[]").map(String);}catch{}
+    if(!athleteDays.length||availableDays.some(day=>!athleteDays.includes(day)))return reply({error:"Use somente os dias de treino informados pelo atleta."},400);
+    return reply({sessions:suggested});
   }
   if(d.action==="save-zones"){
     if(!idOk(d.assessmentId)||!Array.isArray(d.zones)||d.zones.length!==zoneDefinitions.length)return reply({error:"Revise todas as zonas antes de salvar."},400);

@@ -52,11 +52,20 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   const savedZones=(await zoneSave.json()).zones;
   assert.equal(savedZones[0].minPercent,61);
   assert.equal(savedZones[0].paceSlowSecondsPerKm,Math.round(3600/(8.55*.61)));
-  const week=nextMonday(),days=["2","4","6"],sessions=[
-    {type:"easy",title:"Treino leve",day:"2",date:"",duration:30,blocks:"",intensityType:"zone",zone:"Z2",intensityText:"Base leve"},
-    {type:"quality",title:"Treino de qualidade",day:"4",date:"",duration:30,blocks:"6 x 2 min forte / 1 min leve",intensityType:"zone",zone:"Z4",intensityText:"Intervalos de qualidade"},
-    {type:"continuous",title:"Corrida leve contínua",day:"6",date:"",duration:40,blocks:"24 min leve + 8 min limiar + 8 min leve",intensityType:"zone",zone:"Z3",intensityText:"Bloco progressivo controlado"}
-  ];
+  const week=nextMonday(),days=["2","4","6"];
+  const generated=await post("/api/trainer/running-planner","coach",{action:"suggestions",athleteId:actor.athlete,assessmentId:assessment.id,frequency:3,totalWeeklyLoad:100,loadType:"time",availableDays:days});
+  assert.equal(generated.status,200);
+  const sessions=(await generated.json()).sessions;
+  assert.deepEqual(sessions.map(s=>s.duration),[30,30,40]);
+  assert.deepEqual(sessions.map(s=>s.loadSplit),[
+    {easy:18,moderateHard:12,ratio:"60/40",unit:"min"},
+    {easy:30,moderateHard:0,ratio:"100/0",unit:"min"},
+    {easy:32,moderateHard:8,ratio:"80/20",unit:"min"}
+  ]);
+  assert.match(sessions[0].blocks,/10 min em Z1\/Z2 \(11:30–8:04\/km\)/);
+  assert.match(sessions[0].blocks,/6 × \(2 min em Z4 \(6:53–6:06\/km\) \+ 1 min em Z1 \(11:30–9:14\/km\)\)/);
+  assert.match(sessions[1].blocks,/30 min contínuos em Z2 \(9:14–8:04\/km\)/);
+  assert.match(sessions[2].blocks,/24 min em Z2 \(9:14–8:04\/km\); bloco de limiar: 8 min em Z3 \(7:33–7:01\/km\); desaquecimento: 8 min em Z1\/Z2 \(11:30–8:04\/km\)/);
   for(const s of sessions){const date=new Date(week+"T00:00:00Z");date.setUTCDate(date.getUTCDate()+Number(s.day)-1);s.date=date.toISOString().slice(0,10);}
   const payload={weekStart:week,objective:"Construir base para corrida",frequency:3,availableDays:days,recentHistory:"Volume habitual de 100 min",loadType:"time",totalWeeklyLoad:100,sessions,zones:assessment.zones.map(({name,minPercent,maxPercent})=>({name,minPercent,maxPercent}))};
   const draftResponse=await post("/api/trainer/running-planner","coach",{action:"draft",athleteId:actor.athlete,assessmentId:assessment.id,payload});assert.equal(draftResponse.status,200);const draftId=(await draftResponse.json()).draftId;
