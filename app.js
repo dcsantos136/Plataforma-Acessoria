@@ -1606,29 +1606,28 @@ function bindEffortSelector(input) {
   render();
 }
 
-function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
+function openCompletion(id,afterSave=()=>navigate("workouts"),current=null,options={}) {
   const key = "vetra:execution:" + user.id + ":" + id + (current ? ":revision:" + current.execution_revision : "");
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
-  modal(current ? "Corrigir registro" : "Registrar treino",current ? "A correção abre uma nova revisão para o treinador." : "Informe o resultado. Medidas, esforço e comentário são opcionais.",
+  const outcomes=options.outcomes||[{value:"completed",label:"Concluído"},{value:"partial",label:"Parcial"},{value:"missed",label:"Não realizado"}];
+  const measures=options.measurements!==false;
+  modal(options.title||(current ? "Corrigir registro" : "Registrar treino"),options.description||(current ? "A correção abre uma nova revisão para o treinador." : "Informe o resultado. Medidas, esforço e comentário são opcionais."),
     '<form class="modal-form" id="completion-form">' +
     '<div class="modal-field"><label for="completed-outcome">Resultado</label><select id="completed-outcome">' +
-    '<option value="completed">Concluído</option><option value="partial">Parcial</option><option value="missed">Não realizado</option></select></div>' +
-    '<div id="completion-measures"><div class="modal-field"><label for="completed-duration">Duração real (minutos)</label>' +
+    outcomes.map(option=>'<option value="'+esc(option.value)+'">'+esc(option.label)+'</option>').join("")+'</select></div>' +
+    (measures?'<div id="completion-measures"><div class="modal-field"><label for="completed-duration">Duração real (minutos)</label>' +
     '<input id="completed-duration" inputmode="numeric" type="number" min="1" max="1440"></div>' +
     '<div class="modal-field"><label for="completed-distance">Distância realizada (km)</label>' +
-    '<input id="completed-distance" inputmode="decimal" type="number" min="0" max="1000" step="any"></div></div>' +
+    '<input id="completed-distance" inputmode="decimal" type="number" min="0" max="1000" step="any"></div></div>':'') +
     effortSelector("completed-effort") +
-    '<div class="modal-field"><label for="completed-comment">Comentário para o treinador</label>' +
+    '<div class="modal-field"><label for="completed-comment">'+esc(options.commentLabel||"Comentário para o treinador")+'</label>' +
     '<textarea id="completed-comment" maxlength="1200" rows="3"></textarea></div>' +
     '<p id="completion-message" role="status"></p>' +
     '<div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button>' +
     '<button class="primary-button">Salvar registro</button></div></form>');
   const form = $("#completion-form");
-  const fields = {
-    outcome: $("#completed-outcome"), durationMinutes: $("#completed-duration"), distanceKm: $("#completed-distance"),
-    effort: $("#completed-effort"), comment: $("#completed-comment"),
-  };
+  const fields = {outcome:$("#completed-outcome"),...(measures?{durationMinutes:$("#completed-duration"),distanceKm:$("#completed-distance")}:{ }),effort:$("#completed-effort"),comment:$("#completed-comment")};
   const message = $("#completion-message");
   const submissionId = draft?.submissionId || crypto.randomUUID();
   const original = current ? { outcome: current.execution_outcome || (current.status === "missed" ? "missed" : "completed"),
@@ -1641,10 +1640,7 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
   }
   bindEffortSelector(fields.effort);
   function adjustResult() {
-    const missed = fields.outcome.value === "missed";
-    $("#completion-measures").hidden = missed;
-    fields.durationMinutes.disabled = missed;
-    fields.distanceKm.disabled = missed;
+    if(measures){const missed = fields.outcome.value === "missed";$("#completion-measures").hidden = missed;fields.durationMinutes.disabled = missed;fields.distanceKm.disabled = missed;}
   }
   function saveDraft() {
     const values = Object.fromEntries(Object.entries(fields).map(([name,field]) => [name,field.value]));
@@ -1663,10 +1659,10 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null) {
     button.disabled = true;
     message.textContent = "Enviando registro…";
     try {
-      const result = await api("/api/athlete/workouts", { method:"PATCH",body:JSON.stringify({ ...payload,id,action:current ? "correct" : "complete",revision:current?.execution_revision }) });
+      const result = options.submit?await options.submit({...payload,id}):await api("/api/athlete/workouts", { method:"PATCH",body:JSON.stringify({ ...payload,id,action:current ? "correct" : "complete",revision:current?.execution_revision }) });
       try { sessionStorage.removeItem(key); } catch {}
       if (form.isConnected) closeModal();
-      toast(result.replayed ? "Registro já recebido." : current ? "Correção enviada para revisão." : "Registro do treino recebido.");
+      toast(options.successMessage||(result.replayed ? "Registro já recebido." : current ? "Correção enviada para revisão." : "Registro do treino recebido."));
       afterSave();
     } catch (error) {
       message.textContent = error.message + (error.status >= 500 || !error.status ? " O rascunho continua disponível." : "");

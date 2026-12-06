@@ -16,6 +16,17 @@ test("planejamento conecta ações de salvar rascunho e continuar para revisão"
   assert.match(ui,/\$\("#running-review",box\)\.onclick=async/);
 });
 
+test("registro da sessão de corrida reutiliza a tela de registro de treino", () => {
+  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+  const ui=readFileSync(new URL("../assets/running-planner-ui.js",import.meta.url),"utf8");
+  assert.match(ui,/openCompletion\(btn\.dataset\.session/);
+  assert.match(ui,/value:"replaced",label:"Substituída"/);
+  assert.match(ui,/value:"missed",label:"Não realizada"/);
+  assert.doesNotMatch(ui,/id="run-report"/);
+  assert.match(app,/function openCompletion\(id,afterSave=\(\)=>navigate\("workouts"\),current=null,options=\{\}\)/);
+  assert.match(app,/effortSelector\("completed-effort"\)/);
+});
+
 test("avaliação, zonas e planejamento respeitam escopo, publicação e divisão semanal", async t => {
   const db=new DatabaseSync(":memory:");t.after(()=>db.close());
   db.exec("PRAGMA foreign_keys=ON");
