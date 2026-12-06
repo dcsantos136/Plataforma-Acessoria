@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import { sha256 } from "../functions/_lib/auth.js";
+import * as coachApi from "../functions/api/trainer/running-planner.js";
+import * as athleteApi from "../functions/api/athlete/running-week.js";
+
+test("avaliação, zonas e planejamento respeitam escopo, publicação e divisão semanal", async t => {
+  const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+  db.exec("PRAGMA foreign_keys=ON");
+  const root=new URL("../",import.meta.url);
+  db.exec(readFileSync(new URL("api/migrations/0001_create_users.sql",root),"utf8"));
+  for(const name of readdirSync(new URL("migrations/",root)).filter(n=>n.endsWith(".sql")).sort())db.exec(readFileSync(new URL("migrations/"+name,root),"utf8"));
+  const actor={coach:"10000000-0000-4000-8000-000000000001",otherCoach:"10000000-0000-4000-8000-000000000002",athlete:"10000000-0000-4000-8000-000000000003",otherAthlete:"10000000-0000-4000-8000-000000000004"};
+  const addUser=db.prepare("INSERT INTO users(id,name,email,email_normalized,role,password_salt,password_hash,terms_accepted_at) VALUES (?,?,?,?,?,'','','')");
+  for(const [key,role] of [["coach","treinador(a)"],["otherCoach","treinador(a)"],["athlete","atleta"],["otherAthlete","atleta"]])addUser.run(actor[key],key,key+"@test.invalid",key+"@test.invalid",role);
+  const addSession=db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)");
+  for(const [key,id] of Object.entries(actor))addSession.run(await sha256(key),id,"2099-01-01T00:00:00Z");
+  db.prepare("INSERT INTO trainer_athletes(trainer_id,athlete_id,status) VALUES(?,?,'active')").run(actor.coach,actor.athlete);
+  db.prepare("UPDATE athlete_profiles SET weekly_availability=? WHERE user_id=?").run("[2,4,6]",actor.athlete);
+  const DB={
+    prepare(sql){return{bind(...params){const stmt=db.prepare(sql);return{raw:stmt,first:async()=>stmt.get(...params),all:async()=>({results:stmt.all(...params)}),run:()=>({meta:stmt.run(...params)})};}};},
+    async batch(items){db.exec("BEGIN");try{const out=items.map(x=>({meta:x.raw.run(...(x.rawParams||[]))}));db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}}
+  };
+  // D1 statement batches need the bound values retained by the lightweight SQLite adapter.
+  const prepare=DB.prepare.bind(DB);DB.prepare=sql=>({bind(...params){const wrapper=prepare(sql).bind(...params);wrapper.rawParams=params;return wrapper;}});
+  const env={DB},today=new Date().toISOString().slice(0,10),nextMonday=()=>{const d=new Date();d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()+((8-d.getUTCDay())%7||7));return d.toISOString().slice(0,10);};
+  const req=(path,key,method="GET",body=null)=>new Request("http://vetra.test"+path,{method,headers:{cookie:"vetra_session="+key,...(method==="GET"?{}:{origin:"http://vetra.test","content-type":"application/json"})},body:body?JSON.stringify(body):null});
+  const post=(path,key,body,api=coachApi)=>api.onRequestPost({request:req(path,key,"POST",body),env});
+
+  assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner","athlete"),env})).status,403);
+  assert.equal((await post("/api/trainer/running-planner","otherCoach",{action:"assessment",athleteId:actor.athlete})).status,403);
+  assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.athlete,"otherCoach"),env})).status,403);
+  const badTest=await post("/api/trainer/running-planner","coach",{action:"assessment",athleteId:actor.athlete,testType:"Teste de 20 minutos",testDate:today,distanceMeters:3000,elapsedSeconds:1190});
+  assert.equal(badTest.status,400);
+  const assessmentResponse=await post("/api/trainer/running-planner","coach",{action:"assessment",athleteId:actor.athlete,testType:"Teste de 20 minutos",testDate:today,distanceMeters:3000,elapsedSeconds:1200,averageHeartRate:160});
+  assert.equal(assessmentResponse.status,201);const assessment=(await assessmentResponse.json()).assessment;
+  assert.equal(assessment.average_pace_seconds_per_km,400);
+  assert.equal(assessment.threshold_speed_kmh,null);
+  assert.deepEqual(assessment.zones,[]);
+  assert.equal(assessment.zone_status,"method_pending");
+  const week=nextMonday(),days=["2","4","6"],sessions=[
+    {type:"easy",title:"Treino leve",day:"2",date:"",duration:30,blocks:"",intensityType:"zone",zone:"Z2",intensityText:"Base leve"},
+    {type:"quality",title:"Treino de qualidade",day:"4",date:"",duration:30,blocks:"6 x 2 min forte / 1 min leve",intensityType:"zone",zone:"Z4",intensityText:"Intervalos de qualidade"},
+    {type:"continuous",title:"Corrida leve contínua",day:"6",date:"",duration:40,blocks:"24 min leve + 8 min limiar + 8 min leve",intensityType:"zone",zone:"Z3",intensityText:"Bloco progressivo controlado"}
+  ];
+  for(const s of sessions){const date=new Date(week+"T00:00:00Z");date.setUTCDate(date.getUTCDate()+Number(s.day)-1);s.date=date.toISOString().slice(0,10);}
+  const payload={weekStart:week,objective:"Construir base para corrida",frequency:3,availableDays:days,recentHistory:"Volume habitual de 100 min",loadType:"time",totalWeeklyLoad:100,sessions,zones:assessment.zones.map(({name,minPercent,maxPercent})=>({name,minPercent,maxPercent}))};
+  const draftResponse=await post("/api/trainer/running-planner","coach",{action:"draft",athleteId:actor.athlete,assessmentId:assessment.id,payload});assert.equal(draftResponse.status,200);const draftId=(await draftResponse.json()).draftId;
+  assert.equal((await post("/api/trainer/running-planner","coach",{action:"publish",athleteId:actor.athlete,draftId,reviewConfirmed:true,zonesPendingAcknowledged:true})).status,400);
+  assert.equal((await post("/api/trainer/running-planner","coach",{action:"review",athleteId:actor.athlete,draftId,confirmed:true,zonesPendingAcknowledged:true})).status,200);
+  const publish=await post("/api/trainer/running-planner","coach",{action:"publish",athleteId:actor.athlete,draftId});assert.equal(publish.status,201);assert.equal((await publish.json()).publication.version,1);
+  const athleteWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env}),weekData=await athleteWeek.json();
+  assert.equal(weekData.sessions.length,3);assert.equal(weekData.publication.snapshot.loadSplit.easy,80);assert.equal(weekData.publication.snapshot.loadSplit.moderateHard,20);
+  const otherWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"otherAthlete"),env});assert.deepEqual(await otherWeek.json(),{publication:null,sessions:[]});
+  assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.athlete,"athlete"),env})).status,403);
+  const sessionId=weekData.sessions[1].id;
+  assert.equal((await post("/api/athlete/running-week","coach",{sessionId,outcome:"replaced"},athleteApi)).status,403);
+  assert.equal((await post("/api/athlete/running-week","athlete",{sessionId,outcome:"replaced",effort:6,comment:"Substituí pela esteira."},athleteApi)).status,200);
+  const updated=await (await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env})).json();
+  assert.equal(updated.sessions[1].outcome,"replaced");assert.equal(updated.sessions[1].effort,6);
+  assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.otherAthlete,"coach"),env})).status,403);
+});
