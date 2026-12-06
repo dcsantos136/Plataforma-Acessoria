@@ -562,7 +562,10 @@ async function athleteSharedProfilePage(box) {
   for (const key of ["q","status"]) if (params.get(key)) rosterParams.set(key, params.get(key));
   const back = params.get("from") === "active" ? panelLink("indicator", { metric: "active" }) : panelLink("athletes", rosterParams);
   const route = location.hash;
-  const data = await api("/api/trainer/athlete-profile?id=" + encodeURIComponent(params.get("id") || ""))
+  const athleteId = params.get("id") || "";
+  const days = params.get("days") === "30" ? "30" : "7";
+  box.innerHTML = '<p role="status">Carregando perfil do aluno…</p>';
+  const data = await api("/api/trainer/athlete-profile?id=" + encodeURIComponent(athleteId) + "&days=" + days)
     .catch(error => {
       if (error.status !== 404) throw error;
       return null;
@@ -572,27 +575,63 @@ async function athleteSharedProfilePage(box) {
     box.innerHTML = panelBack(back, "Voltar aos atletas") + heading("Perfil indisponível", "Consultas estão disponíveis para atletas com vínculo ativo.");
     return;
   }
-  const { profile, next, history, recent, eligible } = data;
-  const detail = profile.shared ? '<div class="panel-profile-note"><strong>Perfil compartilhado</strong><p>Dados que o atleta compartilhou para acompanhamento.</p></div>' +
-    panelProfileFields([
-      ["Turma", profile.training_group], ["Idade", profile.age == null ? null : profile.age + " anos"],
-      ["Vínculo ativo desde", profile.linked_at ? fmt(profile.linked_at.slice(0, 10)) + " " + profile.linked_at.slice(0, 4) : null],
-      ["Nível de treino", trainingLevels[profile.training_level]],
-      ["Engajamento · últimos 7 dias", eligible ? recent.completed + " de " + eligible + " treinos publicados concluídos" : "Sem treinos publicados no período"],
-      ["Modalidade principal", profile.primary_modality], ["Objetivo compartilhado", profile.training_goal || null],
-      ["Resumo recente · " + esc(panelRange(history)), [recent.completed + (recent.completed === 1 ? " treino" : " treinos"),
-        recent.duration.total == null ? null : panelNumber(recent.duration.total) + " min",
-        recent.distance.total == null ? null : panelNumber(recent.distance.total) + " km registrados"].filter(Boolean).join(" · ")],
-    ]) + '<section class="panel-profile-next"><h2>Próximo treino</h2>' +
-    (next ? panelWorkout(next) : '<p>Nenhum treino liberado no momento.</p>') + '</section>' :
-    '<div class="panel-profile-note limited"><strong>Visibilidade limitada</strong><p>Este atleta tem um vínculo ativo. Os dados adicionais do perfil dependem do compartilhamento do atleta.</p></div>';
-  const levelAction = profile.shared ? '<button type="button" class="secondary-button" id="edit-profile-athlete-level">Editar nível</button>' : "";
-  box.innerHTML = panelBack(back, "Voltar aos atletas") + panelHeading("Perfil do aluno", "Perfil do atleta", "Ficha de acompanhamento", levelAction) +
-    '<section class="surface-card panel-profile-hero">' + panelAvatar(profile) +
-    '<div><h2>' + esc(profile.name) + '</h2><p>' + esc([profile.training_group, "Vínculo ativo"].filter(Boolean).join(" · ")) + '</p></div></section>' + detail;
-  const editLevel = $("#edit-profile-athlete-level", box);
-  if (editLevel) editLevel.onclick = () => editAthleteLevel(profile, () => athleteSharedProfilePage(box));
-  if (next) bindPanelWorkouts(box, [next], "Voltar ao perfil");
+  const { profile, next, week, recent, lastRecord, eligible, period, weekPeriod } = data;
+  const workoutsLink = panelLink("calendar", { week: weekPeriod.start, athlete: athleteId, from: "week" });
+  const feedbackParams = { athlete: athleteId, days };
+  for (const key of ["from","q","status"]) if (params.get(key)) feedbackParams[key] = params.get(key);
+  const feedbackLink = panelLink("feedback", feedbackParams);
+  const periodLabel = days === "7" ? "Últimos 7 dias" : "Últimos 30 dias";
+  const engagement = eligible > 0 ? recent.completed + " de " + eligible + " treinos publicados concluídos" : "Ainda sem dados";
+  const goal = profile.shared && profile.training_goal?.trim() ?
+    '<p class="panel-copy">' + esc(profile.training_goal) + '</p><span class="status-pill completed">Objetivo compartilhado</span>' :
+    '<p class="athlete-profile-empty">' + (profile.shared ? "Nenhum objetivo foi compartilhado." : "O aluno não compartilhou um objetivo.") + '</p>';
+  const latestState = lastRecord?.status === "missed" ? "Não realizado" : lastRecord?.execution_outcome === "partial" ? "Parcial" : "Concluído";
+  const latest = lastRecord ? '<strong>' + esc(lastRecord.title) + '</strong><small>' + esc(fmt(lastRecord.workout_date)) + ' · ' + latestState + '</small>' :
+    '<strong>Nenhum registro no período</strong><small>Não há treinos concluídos entre ' + esc(panelRange(period)) + '.</small>';
+  const upcoming = next ? panelWorkout(next) : '<p class="athlete-profile-empty">Nenhum treino futuro publicado.</p>';
+  const daysOfWeek = Array.from({length:7}, (_, index) => {
+    const date = panelDateShift(weekPeriod.start, index);
+    const sessions = week.filter(workout => workout.workout_date === date);
+    const dayTitle = dateText(date, { weekday:"long", day:"numeric", month:"short" });
+    const content = sessions.length ? sessions.map(workout => '<div class="athlete-week-session"><span class="athlete-week-state ' +
+      (workout.status === "missed" ? "missed" : workout.status === "released" ? "pending" : workout.status === "planned" ? "planned" : workout.execution_outcome === "partial" ? "partial" : "completed") + '">' +
+      esc(workout.status === "missed" ? "Não realizado" : workout.status === "released" ? "Pendente" : workout.status === "planned" ? "Não publicado" : workout.execution_outcome === "partial" ? "Parcial" : "Concluído") +
+      '</span>' + panelWorkout(workout) + '</div>').join("") :
+      '<p class="athlete-profile-rest"><strong>Descanso</strong><span>Sem treino atribuído para este dia.</span></p>';
+    return '<article class="athlete-week-day"><h3>' + esc(dayTitle) + '</h3>' + content + '</article>';
+  }).join("");
+  box.innerHTML = panelBack(back, "Voltar aos atletas") + panelHeading("Perfil do aluno", "Perfil do atleta", "Acompanhamento do vínculo ativo.",
+    '<div class="panel-head-tools"><a class="secondary-button" href="' + esc(workoutsLink) + '">Ver treinos</a><a class="primary-button" href="' + esc(feedbackLink) + '">Enviar feedback</a></div>') +
+    '<section class="surface-card panel-profile-hero athlete-profile-identity">' + panelAvatar(profile) +
+    '<div><h2>' + esc(profile.name) + '</h2><p>' + esc(profile.shared ? (profile.training_group || "Turma não informada") : "Turma não compartilhada") +
+    '</p><span class="status-pill completed">Vínculo ativo</span></div></section>' +
+    '<section class="athlete-profile-summary" aria-label="Resumo recente"><article class="surface-card"><h2>Engajamento</h2>' +
+    '<strong>' + esc(engagement) + '</strong><small>' + esc(periodLabel + " · " + panelRange(period)) + '</small></article>' +
+    '<article class="surface-card"><h2>Último registro</h2>' + latest + '</article>' +
+    '<article class="surface-card"><h2>Próximo treino</h2>' + upcoming + '</article></section>' +
+    '<div class="athlete-profile-columns"><section class="surface-card"><p class="panel-kicker">OBJETIVO PESSOAL</p><h2>Objetivo compartilhado</h2>' + goal +
+    '</section><section class="surface-card"><div class="athlete-profile-week-head"><div><p class="panel-kicker">PRESCRIÇÕES E REGISTROS</p><h2>Resumo da semana</h2></div>' +
+    '<span class="week-title">' + esc(panelRange(weekPeriod)) + '</span></div><div class="athlete-profile-week">' + daysOfWeek + '</div></section></div>' +
+    '<p class="panel-profile-note athlete-profile-privacy">Esta ficha mostra dados básicos autorizados e treinos atribuídos pelo treinador. Não inclui dados de saúde, contato privado ou notas internas.</p>';
+  const periodSelect = document.createElement("select");
+  periodSelect.className = "filter-select athlete-profile-period";
+  periodSelect.setAttribute("aria-label", "Período do resumo recente");
+  periodSelect.innerHTML = '<option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option>';
+  periodSelect.value = days;
+  const summaryHeading = $(".athlete-profile-summary", box);
+  const periodLabelNode = document.createElement("label");
+  periodLabelNode.className = "athlete-profile-period-label";
+  periodLabelNode.append("Período do resumo recente", periodSelect);
+  summaryHeading.before(periodLabelNode);
+  periodSelect.onchange = () => {
+    const destination = panelLink("athlete-profile", { id: athleteId, days: periodSelect.value,
+      ...(params.get("from") ? { from: params.get("from") } : {}),
+      ...(params.get("q") ? { q: params.get("q") } : {}),
+      ...(params.get("status") ? { status: params.get("status") } : {}) });
+    history.replaceState(null, "", destination);
+    navigate("athlete-profile");
+  };
+  bindPanelWorkouts(box, [...week, ...(next ? [next] : [])], "Voltar ao perfil do aluno");
 }
 
 async function coachesPage(box) {
@@ -1479,8 +1518,41 @@ async function workoutsPage(box){const pair=await Promise.all([api("/api/trainer
  const week=()=>{$("#workout-tab").innerHTML='<section class="surface-card"><div class="surface-head"><span class="week-title">'+fmt(iso(start))+' — '+fmt(iso(new Date(start.getTime()+6*86400000)))+'</span><div class="week-nav"><button id="prev-week">‹</button><button id="next-week">›</button></div></div><div class="upcoming-list">'+(d.workouts.map(w=>workoutRow(w)+(w.status==="planned"?'<button class="text-action release-button" data-id="'+w.id+'">Liberar</button>':"")).join("")||'<div class="empty-state"><strong>Nenhum treino nesta semana</strong>Prescreva uma sessão para montar a rotina.</div>')+'</div></section>';$("#prev-week").onclick=()=>{start.setDate(start.getDate()-7);navigate("workouts");};$("#next-week").onclick=()=>{start.setDate(start.getDate()+7);navigate("workouts");};$$(".release-button").forEach(b=>b.onclick=()=>release(b.dataset.id));};
  const plans=()=>{$("#workout-tab").innerHTML='<div class="surface-head"><span class="week-title">Ciclos e objetivos de treinamento</span><button class="secondary-button" id="new-plan">＋ Novo ciclo</button></div><div class="athlete-grid">'+(pair[1].plans.map(p=>'<article class="athlete-card"><div class="athlete-card-top"><div class="stat-icon">▤</div><div><h3>'+esc(p.title)+'</h3><p>'+esc(p.athlete_name)+' · Início '+fmt(p.start_date)+'</p></div><span class="status-pill '+p.status+'">'+(p.status==="released"?"Liberado":"Rascunho")+'</span></div><div class="athlete-metrics"><div><b>'+p.workout_count+'</b><small>Treinos vinculados</small></div></div></article>').join("")||'<div class="surface-card empty-state"><strong>Nenhum ciclo criado</strong>Organize o período de treinamento dos atletas.</div>')+'</div>';$("#new-plan").onclick=openPlan;};
  week();$$(".tab-button").forEach(b=>b.onclick=()=>{$$(".tab-button").forEach(x=>x.classList.toggle("active",x===b));b.dataset.tab==="week"?week():plans();});$("#new-workout").onclick=()=>openWorkout();}
-async function feedbackPage(box){const d=await api("/api/trainer/feedback");$("#feedback-count").style.display=d.feedback.some(f=>!f.coach_seen_at)?"block":"none";box.innerHTML=heading("Feedbacks","Acompanhe a percepção dos atletas e devolva orientação para a próxima sessão.")+'<section class="surface-card"><div class="surface-head"><h2>Comentários recentes</h2><span class="week-title">'+d.feedback.filter(f=>!f.coach_seen_at).length+' sem leitura</span></div><div class="feedback-list">'+(d.feedback.map(f=>'<article class="feedback-row"><div class="avatar">'+initials(f.athlete_name)+'</div><div><b>'+esc(f.athlete_name)+' · '+esc(f.title)+'</b><small>'+fmt(f.workout_date)+(f.effort!=null?" · esforço "+f.effort+"/10":"")+'</small><p>'+esc(f.body)+'</p>'+(f.coach_reply?'<div class="coach-reply"><b>Sua resposta</b><p>'+esc(f.coach_reply)+'</p><small>Atualizada em '+fmt(f.coach_reply_at)+'</small></div>':"")+'</div><div class="feedback-row-actions"><button class="secondary-button reply-feedback" data-id="'+esc(f.id)+'" data-athlete="'+esc(f.athlete_name)+'" data-title="'+esc(f.title)+'" data-date="'+esc(f.workout_date)+'" data-body="'+esc(f.body)+'" data-reply="'+esc(f.coach_reply||"")+'">'+(f.coach_reply?"Editar resposta":"Responder")+'</button>'+(!f.coach_seen_at?'<button class="text-action seen-button" data-id="'+esc(f.id)+'">Marcar como lido</button>':"")+'</div></article>').join("")||'<div class="empty-state"><div class="empty-icon">◌</div><strong>Seus feedbacks aparecem aqui</strong>Os comentários dos atletas ficam reunidos nesta página.</div>')+'</div></section>';
- $$(".seen-button").forEach(b=>b.onclick=async()=>{try{await api("/api/trainer/feedback",{method:"POST",body:JSON.stringify({id:b.dataset.id})});navigate("feedback");}catch(e){toast(e.message,true);}});$$(".reply-feedback",box).forEach(b=>b.onclick=()=>openCoachReply(b.dataset));}
+
+async function feedbackPage(box) {
+  const params = viewParams();
+  const athleteId = params.get("athlete");
+  const data = await api("/api/trainer/feedback" + (athleteId ? "?athlete=" + encodeURIComponent(athleteId) : ""));
+  const feedback = data.feedback;
+  $("#feedback-count").style.display = data.feedback.some(item => !item.coach_seen_at) ? "block" : "none";
+  const profileParams = { id: athleteId, days: params.get("days") === "30" ? "30" : "7" };
+  for (const key of ["from","q","status"]) if (params.get(key)) profileParams[key] = params.get(key);
+  const back = athleteId ? panelBack(panelLink("athlete-profile", profileParams), "Voltar ao perfil do aluno") : "";
+  const cards = feedback.map(item => '<article class="feedback-row"><div class="avatar">' + initials(item.athlete_name) +
+    '</div><div><b>' + esc(item.athlete_name) + ' · ' + esc(item.title) + '</b><small>' + fmt(item.workout_date) +
+    (item.effort != null ? " · esforço " + item.effort + "/10" : "") + '</small><p>' + esc(item.body) + '</p>' +
+    (item.coach_reply ? '<div class="coach-reply"><b>Sua resposta</b><p>' + esc(item.coach_reply) + '</p><small>Atualizada em ' + fmt(item.coach_reply_at) + '</small></div>' : "") +
+    '</div><div class="feedback-row-actions"><button class="secondary-button reply-feedback" data-id="' + esc(item.id) +
+    '" data-athlete="' + esc(item.athlete_name) + '" data-title="' + esc(item.title) + '" data-date="' + esc(item.workout_date) +
+    '" data-body="' + esc(item.body) + '" data-reply="' + esc(item.coach_reply || "") + '">' +
+    (item.coach_reply ? "Editar resposta" : "Responder") + '</button>' + (!item.coach_seen_at ?
+      '<button class="text-action seen-button" data-id="' + esc(item.id) + '">Marcar como lido</button>' : "") +
+    '</div></article>').join("");
+  box.innerHTML = back + heading(athleteId ? "Feedback do aluno" : "Feedbacks",
+    athleteId ? "Acompanhe os relatos deste aluno e responda no treino correspondente." :
+      "Acompanhe a percepção dos atletas e devolva orientação para a próxima sessão.") +
+    '<section class="surface-card"><div class="surface-head"><h2>' + (athleteId ? "Relatos deste aluno" : "Comentários recentes") +
+    '</h2><span class="week-title">' + feedback.filter(item => !item.coach_seen_at).length + ' sem leitura</span></div><div class="feedback-list">' +
+    (cards || '<div class="empty-state"><div class="empty-icon">◌</div><strong>' +
+      (athleteId ? "Este aluno ainda não enviou feedback" : "Seus feedbacks aparecem aqui") +
+      '</strong><p>' + (athleteId ? "Quando o aluno enviar um relato em um treino atribuído, ele aparecerá aqui para resposta." :
+        "Os comentários dos atletas ficam reunidos nesta página.") + '</p></div>') + '</div></section>';
+  $$(".seen-button", box).forEach(button => button.onclick = async () => {
+    try { await api("/api/trainer/feedback", { method:"POST", body:JSON.stringify({ id:button.dataset.id }) }); navigate("feedback"); }
+    catch (error) { toast(error.message, true); }
+  });
+  $$(".reply-feedback", box).forEach(button => button.onclick = () => openCoachReply(button.dataset));
+}
 async function reportsPage(box){const d=await api("/api/trainer/overview");box.innerHTML=heading("Relatórios","Indicadores para acompanhar o ritmo da sua assessoria.")+'<div class="stats-grid">'+stat("Atletas ativos",d.stats.athletes,"♧","Dados da equipe")+stat("Treinos na semana",d.stats.upcoming,"▤","Planejados e liberados")+stat("Treinos concluídos",d.stats.completed,"✓","Últimos 7 dias")+stat("Distância registrada",Number(d.stats.km).toLocaleString("pt-BR")+" km","↗","Últimos 7 dias")+'</div><section class="surface-card"><div class="surface-head"><h2>Visão da equipe</h2><span class="week-title">Indicadores atuais</span></div><div class="settings-row"><b>Atletas vinculados</b><span>'+d.stats.athletes+'</span></div><div class="settings-row"><b>Treinos concluídos</b><span>'+d.stats.completed+'</span></div><div class="settings-row"><b>Distância registrada</b><span>'+Number(d.stats.km).toLocaleString("pt-BR")+' km</span></div></section>';}
 function settingsPage(box){const athlete=user.role==="atleta";box.innerHTML=heading("Configurações da conta","Gerencie seus dados de acesso.")+'<section class="surface-card settings-list"><div class="surface-head"><h2>Meu perfil</h2></div><div class="settings-row"><b>Nome</b><span>'+esc(user.name)+'</span></div><div class="settings-row"><b>E-mail</b><span>'+esc(user.email)+'</span></div><div class="settings-row"><b>Tipo de conta</b><span>'+(athlete?"Atleta":"Treinador(a)")+'</span></div><button class="secondary-button" id="settings-logout">Sair da conta</button></section>';$("#settings-logout").onclick=logout;}
 function modal(title,desc,form){$("#modal-root").innerHTML='<div class="modal-backdrop" id="backdrop"><section class="modal" role="dialog" aria-modal="true"><div class="modal-head"><div><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p></div><button class="modal-close" id="close-modal" aria-label="Fechar">×</button></div>'+form+'</section></div>';$("#close-modal").onclick=closeModal;$("#backdrop").onclick=e=>{if(e.target.id==="backdrop")closeModal();};}

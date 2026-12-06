@@ -113,16 +113,37 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
 
   const shared = await (await call(athleteProfile, "coachA", "id=ana")).json();
   assert.equal(shared.profile.training_goal, "10 km");
-  assert(Number.isInteger(shared.profile.age));
   assert.equal(shared.profile.training_group, "Manhã");
+  assert.deepEqual(Object.keys(shared.profile).sort(), ["has_photo","id","link_status","name","shared","training_goal","training_group"].sort());
+  assert.equal(shared.period.days, 7);
+  assert.equal(shared.weekPeriod.start, week.start);
+  assert(shared.week.every(row => row.athlete_id === "ana" && ["planned","released","completed","missed"].includes(row.status)));
+  assert(shared.week.some(row => row.id === "draft"));
+  assert(!shared.week.some(row => ["other","inactive"].includes(row.id)));
+  assert.equal(shared.lastRecord.id, "today");
+  for (const privateField of ["birth_date","weight_kg","health_notes","email","age","training_level","primary_modality"]) {
+    assert(!(privateField in shared.profile));
+  }
   assert.equal(shared.next.id, "next");
-  for (const privateField of ["birth_date", "weight_kg", "health_notes", "email"]) assert(!(privateField in shared.profile));
+  const month = await (await call(athleteProfile, "coachA", "id=ana&days=30")).json();
+  assert.equal(month.period.days, 30);
+  assert.equal(month.period.end, today);
+  assert.equal((await call(athleteProfile, "coachA", "id=ana&days=14")).status, 400);
   const limited = await (await call(athleteProfile, "coachA", "id=bruno")).json();
   assert.equal(limited.profile.shared, 0);
   assert.equal(limited.profile.training_goal, null);
-  assert.equal(limited.profile.age, null);
-  assert.equal(limited.profile.linked_at, null);
-  assert(!("recent" in limited));
+  assert.equal(limited.profile.training_group, null);
+  assert(limited.recent && Array.isArray(limited.week));
+  addUser.run("dora","Dora","dora@example.test","dora@example.test","atleta");
+  addSession.run(await sha256("dora"),"dora","2099-01-01T00:00:00Z");
+  db.prepare("INSERT INTO trainer_athletes(trainer_id,athlete_id,status) VALUES ('coachA','dora','active')").run();
+  const noActivity = await (await call(athleteProfile,"coachA","id=dora")).json();
+  assert.equal(noActivity.profile.training_goal,null);
+  assert.equal(noActivity.eligible,0);
+  assert.equal(noActivity.recent.completed,0);
+  assert.equal(noActivity.lastRecord,null);
+  assert.equal(noActivity.next,null);
+  assert.deepEqual(noActivity.week,[]);
   assert.equal((await call(athleteProfile, "coachA", "id=clara")).status, 404);
   assert.equal((await call(athleteProfile, "ana", "id=bruno")).status, 403);
   const linked = await (await call(coaches, "ana")).json();
@@ -183,7 +204,6 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
 
   assert.equal((await call(setLevel, "coachA", "", {id:"ana",trainingLevel:"intermediate"})).status,200);
   assert.equal((await call(setLevel, "coachA", "", {id:"bruno",trainingLevel:"advanced"})).status,404);
-  assert.equal((await (await call(athleteProfile, "coachA", "id=ana")).json()).profile.training_level,"intermediate");
   assert.equal((await call(setCoach, "ana", "", {id:"coachB"})).status,200);
   assert.equal((await call(setCoach, "ana", "", {id:"coachC"})).status,404);
   let choices = (await (await call(coaches, "ana")).json()).coaches;
@@ -216,6 +236,10 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert.equal(fullReport.recorded_duration,null);
   assert.equal((await (await call(athleteFeedback,"ana")).json()).feedback.find(x=>x.workout_id===reportId).effort,0);
   assert.equal((await (await call(trainerFeedback,"coachA")).json()).feedback.find(x=>x.id===fullReport.feedback_id).effort,0);
+  const athleteFeedbackForCoach = await (await call(trainerFeedback,"coachA","athlete=ana")).json();
+  assert(athleteFeedbackForCoach.feedback.length > 0);
+  assert(athleteFeedbackForCoach.feedback.every(row => row.athlete_id === "ana"));
+  assert.deepEqual((await (await call(trainerFeedback,"coachB","athlete=ana")).json()).feedback, []);
 
   const firstReply = await call(sendReply,"coachA","",{ id:fullReport.feedback_id, action:"reply", body:"Primeira orientação." });
   assert.equal(firstReply.status,200);
