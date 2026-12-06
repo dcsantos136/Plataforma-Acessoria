@@ -113,7 +113,7 @@ button:disabled { opacity: .58; }
 .filter-bar { align-items: end; gap: 12px; }
 .filter-bar label, .panel-filter { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
 .search-input, .filter-select, .modal-field input, .modal-field select, .modal-field textarea,
-.input input, .demo-form select, .demo-form textarea {
+.demo-form select, .demo-form textarea {
   min-height: 44px; border: 1px solid #9BAEC6; border-radius: 9px; background: #FFFFFF; color: var(--ink); font-size: 14px;
 }
 .search-input, .filter-select { padding: 0 12px; }
