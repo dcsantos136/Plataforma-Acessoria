@@ -1,8 +1,8 @@
-const CACHE_NAME = "vetra-app-v28";
+const CACHE_NAME = "vetra-app-v29";
 const APP_SHELL = [
   "/app.html",
   "/app.js?v=running-planner-1",
-  "/assets/running-planner-ui.js?v=running-flow-4",
+  "/assets/running-planner-ui.js?v=running-flow-5",
   "/styles.css?v=vetra-assistant-1",
   "/assets/vetra-assistant.js?v=3",
   "/assets/vetra-assistant-widget.css?v=2",

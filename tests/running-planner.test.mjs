@@ -82,6 +82,8 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   const publish=await post("/api/trainer/running-planner","coach",{action:"publish",athleteId:actor.athlete,draftId});assert.equal(publish.status,201);assert.equal((await publish.json()).publication.version,1);
   const athleteWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env}),weekData=await athleteWeek.json();
   assert.equal(weekData.sessions.length,3);assert.equal(weekData.publication.snapshot.loadSplit.easy,80);assert.equal(weekData.publication.snapshot.loadSplit.moderateHard,20);
+  const defaultWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week","athlete"),env}),defaultWeekData=await defaultWeek.json();
+  assert.equal(defaultWeekData.publication.week_start,week);assert.equal(defaultWeekData.sessions.length,3);
   assert.equal(weekData.publication.zone_status,"estimated");
   assert.equal(weekData.publication.snapshot.assessment.thresholdSpeedKmh,8.55);
   const otherWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"otherAthlete"),env});assert.deepEqual(await otherWeek.json(),{publication:null,sessions:[]});
