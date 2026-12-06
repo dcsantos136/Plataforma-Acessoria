@@ -216,7 +216,7 @@ function promptInviteAcceptance(){modal("Aceitar convite de treinador",pendingIn
 const panelMetrics = {
   active: { label: "Atletas ativos", icon: "♧", period: "Hoje" },
   week: { label: "Treinos nesta semana", icon: "▤", period: "Agenda" },
-  routine: { label: "Treinos na rotina", icon: "▤", period: "Agenda" },
+  routine: { label: "Treinos na rotina", icon: "▤", period: "Próximos 7 dias" },
   completed: { label: "Concluídos em 7 dias", icon: "✓", period: "7 dias" },
   duration: { label: "Tempo de treino", icon: "◷", period: "7 dias", unit: "min" },
   distance: { label: "Distância", icon: "↗", period: "7 dias", unit: "km" },
@@ -399,7 +399,7 @@ function panelCards(data) {
   const { week, history } = data.periods;
   const { completed, duration, distance } = data.execution;
   const first = panelIsAthlete()
-    ? panelStat("routine", data.week.length, panelRange(week))
+    ? panelStat("routine", data.routine.length, panelRange(data.periods.routine))
     : panelStat("active", data.athletes.length, "Na sua assessoria") + panelStat("week", data.week.length, panelRange(week));
   return '<section class="panel-indicators" aria-labelledby="panel-summary"><h2 id="panel-summary">' +
     (panelIsAthlete() ? "Seu resumo" : "Resumo da carteira") + '</h2><div class="stats-grid">' + first +
@@ -464,7 +464,7 @@ function bindPanelWorkouts(box, workouts, label) {
 
 function panelIndicatorRoute(key, weekly, date, athlete) {
   const params = new URLSearchParams({ metric: key });
-  if (date) params.set(weekly ? "week" : "end", date);
+  if (date) params.set(key === "routine" ? "routineDate" : weekly ? "week" : "end", date);
   if (athlete) params.set("athlete", athlete);
   return panelLink("indicator", params);
 }
@@ -476,6 +476,7 @@ function panelCalendarContext() {
   return {
     week: selected && Number.isFinite(selected.getTime()) && selected.getDay() === 1 && iso(selected) === raw ? selected : null,
     source: params.get("from"),
+    day: params.get("day") || "",
     athlete: params.get("athlete") || "",
   };
 }
@@ -483,7 +484,7 @@ function panelCalendarContext() {
 function panelCalendarBack(context, weekStart) {
   const source = panelIsAthlete() ? "routine" : "week";
   if (context.source !== source) return "";
-  return panelBack(esc(panelIndicatorRoute(source, true, iso(weekStart), context.athlete)), "Voltar ao indicador");
+  return panelBack(esc(panelIndicatorRoute(source, true, source === "routine" && context.day ? context.day : iso(weekStart), context.athlete)), "Voltar ao indicador");
 }
 
 async function indicatorPage(box) {
@@ -494,7 +495,7 @@ async function indicatorPage(box) {
     return;
   }
   const metric = panelMetric(key), weekly = key === "week" || key === "routine";
-  const dateKey = weekly ? "week" : "end";
+  const dateKey = key === "routine" ? "routineDate" : weekly ? "week" : "end";
   const requestedDate = params.get(dateKey);
   const filters = new URLSearchParams();
   if (requestedDate) filters.set(dateKey, requestedDate);
@@ -511,10 +512,10 @@ async function indicatorPage(box) {
     return;
   }
 
-  const period = weekly ? data.periods.week : data.periods.history;
+  const period = key === "routine" ? data.periods.routine : weekly ? data.periods.week : data.periods.history;
   const date = weekly ? period.start : period.end;
   const selected = data.athletes.some(person => person.id === params.get("athlete")) ? params.get("athlete") : "";
-  const workouts = weekly ? data.week : key === "completed" ? data.history.filter(workout => workout.execution_outcome !== "partial") : data.history;
+  const workouts = key === "routine" ? data.routine : weekly ? data.week : key === "completed" ? data.history.filter(workout => workout.execution_outcome !== "partial") : data.history;
   const measure = key === "duration" ? "duration_minutes" : key === "distance" ? "distance_km" : null;
   const measureSummary = measure ? data.execution[key] : null;
   const total = measureSummary ? measureSummary.total : workouts.length;
@@ -528,17 +529,18 @@ async function indicatorPage(box) {
   const nextDate = advance ? next : (!weekly && date < endLimit ? endLimit : "");
   const nextLink = nextDate ? '<a href="' + esc(panelIndicatorRoute(key, weekly, nextDate, selected)) +
     '" aria-label="Próximo período">›</a>' : '<span aria-disabled="true">›</span>';
-  const agendaParams = { week: period.start, from: key };
+  const agendaParams = { week: key === "routine" ? iso(monday(localDate(period.start))) : period.start, from: key };
+  if (key === "routine") agendaParams.day = period.start;
   if (selected) agendaParams.athlete = selected;
-  const agenda = weekly ? '<section class="surface-card panel-context"><div><h2>Veja a semana no calendário</h2>' +
-    '<p>Consulte dia a dia os treinos deste indicador.</p></div><a class="panel-lime-button" href="' +
+  const agenda = weekly ? '<section class="surface-card panel-context"><div><h2>'+(key==="routine"?"Consulte o período na agenda":"Veja a semana no calendário")+'</h2>' +
+    '<p>'+(key==="routine"?"O período de sete dias começa hoje e pode atravessar duas semanas do calendário.":"Consulte dia a dia os treinos deste indicador.")+'</p></div><a class="panel-lime-button" href="' +
     esc(panelLink("calendar", agendaParams)) + '">Abrir agenda da semana</a></section>' : "";
   const caption = measureSummary ? measureSummary.measured + " com medida · " + (workouts.length - measureSummary.measured) + " sem medida" : "Treinos no período";
   const summary = '<section class="panel-total" aria-label="Resumo do indicador"><div><span>' + metric.label +
     '</span><strong>' + panelValue(total, metric.unit) + '</strong><small>' + caption + '</small></div></section>';
   const results = workouts.length ? '<div class="panel-workouts">' + workouts.map(workout =>
     panelWorkout(workout, measure ? (Number.isFinite(workout[measure]) ? panelValue(workout[measure], metric.unit) : "Não informado") : null)
-  ).join("") + '</div>' : panelEmpty(weekly ? "Nenhum treino na semana" : "Nenhum treino concluído no período",
+  ).join("") + '</div>' : panelEmpty(key==="routine"?"Nenhum treino nos próximos 7 dias":weekly ? "Nenhum treino na semana" : "Nenhum treino concluído no período",
     selected ? "Altere o filtro ou selecione outro período." : "Selecione outro período para consultar seus treinos.");
   const notes = key === "distance" ? '<p class="panel-notice">Só entram no total os treinos com distância registrada. “Não informado” indica medida ausente.</p>' : "";
   box.innerHTML = back + panelHeading("Detalhes do indicador", metric.label, weekly ? "Abra uma prescrição ou consulte a agenda por dia." :

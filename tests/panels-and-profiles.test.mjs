@@ -21,11 +21,21 @@ test("períodos do painel seguem as datas locais da assessoria", () => {
   assert.equal(today, "2026-11-30");
   assert.deepEqual(panelPeriods(new URLSearchParams(), today), {
     week: { start: "2026-11-30", end: "2026-12-06", current: "2026-11-30" },
+    routine: { start: today, end: shiftPanelDate(today, 6), current: today },
     history: { start: "2026-11-23", end: "2026-11-29", current: "2026-11-29" },
   });
+  assert.deepEqual(panelPeriods(new URLSearchParams("routineDate=2026-12-02"), today).routine,
+    { start: "2026-12-02", end: "2026-12-08", current: today });
   assert.equal(panelPeriods(new URLSearchParams("week=2026-11-29"), today), null);
+  assert.equal(panelPeriods(new URLSearchParams("routineDate=2026-02-30"), today), null);
   assert.equal(panelPeriods(new URLSearchParams("end=2026-02-30"), today), null);
   assert.equal(panelPeriods(new URLSearchParams("end=" + today), today), null);
+});
+
+test("card Treinos na rotina usa hoje e os seis dias seguintes", () => {
+  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+  assert.match(app,/panelStat\("routine", data\.routine\.length, panelRange\(data\.periods\.routine\)\)/);
+  assert.match(app,/key === "routine" \? data\.routine : weekly \? data\.week/);
 });
 
 test("protocolos de painel, conclusão e perfis usam registros de execução e vínculos ativos", async t => {
@@ -69,6 +79,8 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
     ["draft", "coachA", "ana", week.start, "planned"], ["next", "coachA", "ana", today, "released"],
     ["today", "coachA", "ana", today, "completed"], ["too-old", "coachA", "ana", shiftPanelDate(today, -8), "completed"],
   ]) addWorkout.run(id, coach, athlete, day, id, status);
+  addWorkout.run("routine-last", "coachA", "ana", shiftPanelDate(today,6), "Último dia da rotina", "released");
+  addWorkout.run("routine-next", "coachA", "ana", shiftPanelDate(today,7), "Fora da rotina", "released");
   db.exec(`INSERT INTO device_activities(id,user_id,provider,provider_activity_id,title,started_at,
     duration_seconds,distance_meters,linked_workout_id) VALUES
     ('a','ana','strava','1','Corrida','2026-01-01',1890,4301,'strava'),
@@ -101,6 +113,10 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert(all.week.some(row => row.id === "draft"));
   assert.equal(all.history.find(row => row.id === emptyId).distance_km, null);
   assert.equal(all.history.find(row => row.id === manualId).distance_km, 0);
+  const athletePanel=await (await call(panel,"ana")).json();
+  assert.deepEqual(athletePanel.periods.routine,{start:today,end:shiftPanelDate(today,6),current:today});
+  assert.deepEqual(athletePanel.routine.map(row=>row.id),["next","today","routine-last"]);
+  assert(!athletePanel.routine.some(row=>["manualId","routine-next"].includes(row.id)));
   assert.deepEqual(all.execution, { completed: 4, duration: { total: 56.5, measured: 2 }, distance: { total: 4.301, measured: 2 } });
   const filtered = await (await call(panel, "coachA", "athlete=bruno")).json();
   assert.deepEqual(filtered.history.map(row => row.id), ["old"]);

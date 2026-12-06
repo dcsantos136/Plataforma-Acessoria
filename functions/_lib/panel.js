@@ -22,11 +22,14 @@ export function panelPeriods(params, today = panelToday()) {
   const yesterday = shiftPanelDate(today, -1);
   const weekStart = params.get("week") ?? thisMonday;
   const historyEnd = params.get("end") ?? yesterday;
+  const routineStart = params.get("routineDate") ?? today;
   if (!validDate(weekStart) || midnight(weekStart).getUTCDay() !== 1 ||
+      !validDate(routineStart) || routineStart < "1900-01-01" || routineStart > "2100-12-21" ||
       !validDate(historyEnd) || historyEnd > yesterday ||
       weekStart < "1900-01-01" || weekStart > "2100-12-27" || historyEnd < "1900-01-07") return null;
   return {
     week: { start: weekStart, end: shiftPanelDate(weekStart, 6), current: thisMonday },
+    routine: { start: routineStart, end: shiftPanelDate(routineStart, 6), current: today },
     history: { start: shiftPanelDate(historyEnd, -6), end: historyEnd, current: yesterday },
   };
 }
