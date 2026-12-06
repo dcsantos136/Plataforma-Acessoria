@@ -1,5 +1,5 @@
 import { reply, requireUser } from "../_lib/auth.js";
-import { panelPeriods, panelWorkouts, summarizeExecutions } from "../_lib/panel.js";
+import { panelPeriods, panelRunningWorkouts, panelWorkouts, summarizeExecutions } from "../_lib/panel.js";
 
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env);
@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   if (athleteId?.length > 80) return reply({ error: "Selecione um aluno válido." }, 400);
   const periods = panelPeriods(params);
   if (!periods) return reply({ error: "Selecione um período válido." }, 400);
-  const [week, history, roster, routine] = await Promise.all([
+  const [week, history, roster, routine, runningRoutine] = await Promise.all([
     panelWorkouts(env.DB, user, periods.week, { athleteId }).all(),
     panelWorkouts(env.DB, user, periods.history, { history: true, athleteId }).all(),
     trainer ? env.DB.prepare(`SELECT u.id,u.name,
@@ -21,7 +21,9 @@ export async function onRequestGet({ request, env }) {
       LEFT JOIN athlete_profiles ap ON ap.user_id=u.id
       WHERE ta.trainer_id=? AND ta.status='active' ORDER BY u.name COLLATE NOCASE,u.id`).bind(user.user_id).all() : null,
     !trainer ? panelWorkouts(env.DB,user,periods.routine).all() : null,
+    !trainer ? panelRunningWorkouts(env.DB,user,periods.routine).all() : null,
   ]);
-  return reply({ periods, week: week.results, routine: routine?.results || [], history: history.results, athletes: roster?.results || [],
+  const routineRows=[...(routine?.results||[]),...(runningRoutine?.results||[])].sort((a,b)=>a.workout_date.localeCompare(b.workout_date)||String(a.title||"").localeCompare(String(b.title||"")));
+  return reply({ periods, week: week.results, routine: routineRows, history: history.results, athletes: roster?.results || [],
     execution: summarizeExecutions(history.results) });
 }

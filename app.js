@@ -447,7 +447,7 @@ function panelProfileFields(fields) {
 
 function panelWorkout(workout, value) {
   const date = fmt(workout.workout_date);
-  return '<button type="button" class="calendar-workout panel-workout" data-panel-workout="' + esc(workout.id) +
+  return '<button type="button" class="calendar-workout panel-workout" data-panel-workout="' + esc(workout.id) + '" data-workout-source="' + esc(workout.source || "") +
     '" aria-haspopup="dialog"><span><b>' + esc(workout.title) + '</b><small>' +
     esc([date, panelIsAthlete() ? workout.trainer_name : workout.athlete_name, workout.modality].filter(Boolean).join(" · ")) +
     '</small></span><span class="panel-workout-value">' + (value ??
@@ -458,7 +458,15 @@ function panelWorkout(workout, value) {
 function bindPanelWorkouts(box, workouts, label) {
   const byId = new Map(workouts.map(workout => [workout.id, workout]));
   $$("[data-panel-workout]", box).forEach(button => {
-    button.onclick = () => openWorkoutDetails(byId.get(button.dataset.panelWorkout), button, label);
+    button.onclick = () => {
+      const workout = byId.get(button.dataset.panelWorkout);
+      if (workout?.source === "running_planner") {
+        const params = new URLSearchParams({ week: iso(monday(localDate(workout.workout_date))), day: workout.workout_date, from: "routine", workout: workout.id });
+        location.hash = panelLink("calendar", params);
+        return;
+      }
+      openWorkoutDetails(workout, button, label);
+    };
   });
 }
 

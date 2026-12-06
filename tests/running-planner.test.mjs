@@ -8,6 +8,7 @@ import * as athleteApi from "../functions/api/athlete/running-week.js";
 import * as trainerWorkoutsApi from "../functions/api/trainer/workouts.js";
 import * as athleteWorkoutsApi from "../functions/api/athlete/workouts.js";
 import { onRequestGet as notificationsApi } from "../functions/api/notifications.js";
+import * as panelApi from "../functions/api/panel.js";
 
 test("planejamento conecta ações de salvar rascunho e continuar para revisão", () => {
   const ui=readFileSync(new URL("../assets/running-planner-ui.js",import.meta.url),"utf8");
@@ -100,6 +101,9 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   assert.ok(inbox.notifications.some(item=>item.id===notice.id&&item.title==="Treinos da semana disponíveis"));assert.equal(inbox.unreadCount,1);
   const athleteWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env}),weekData=await athleteWeek.json();
   assert.equal(weekData.sessions.length,3);assert.equal(weekData.publication.snapshot.loadSplit.easy,80);assert.equal(weekData.publication.snapshot.loadSplit.moderateHard,20);
+  const athletePanel=await (await panelApi.onRequestGet({request:req("/api/panel?routineDate="+week,"athlete"),env})).json();
+  assert.deepEqual(athletePanel.routine.filter(w=>w.source==="running_planner").map(w=>w.id).sort(),weekData.sessions.map(s=>s.id).sort());
+  assert.equal(athletePanel.routine.length,3);
   assert.ok(weekData.sessions.some(session=>session.id===notice.resource_id&&session.workout_date===notice.context_date));
   db.prepare("DELETE FROM notifications WHERE id=?").run(notice.id);
   db.exec(readFileSync(new URL("../migrations/0025_running_publication_notifications.sql",import.meta.url),"utf8"));
