@@ -6,6 +6,14 @@ import { sha256 } from "../functions/_lib/auth.js";
 import * as coachApi from "../functions/api/trainer/running-planner.js";
 import * as athleteApi from "../functions/api/athlete/running-week.js";
 
+test("planejamento conecta ações de salvar rascunho e continuar para revisão", () => {
+  const ui=readFileSync(new URL("../assets/running-planner-ui.js",import.meta.url),"utf8");
+  assert.match(ui,/\$\$\("\[data-day\]",box\)\.forEach/);
+  assert.doesNotMatch(ui,/(?<!\$)\$\("\[data-day\]",box\)\.forEach/);
+  assert.match(ui,/\$\("#running-save-draft",box\)\.onclick=async/);
+  assert.match(ui,/\$\("#running-review",box\)\.onclick=async/);
+});
+
 test("avaliação, zonas e planejamento respeitam escopo, publicação e divisão semanal", async t => {
   const db=new DatabaseSync(":memory:");t.after(()=>db.close());
   db.exec("PRAGMA foreign_keys=ON");
