@@ -132,7 +132,20 @@
       list.append(button);
     }
   }
-  function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); focusInput(); }
+  // O teclado pode reduzir só a área visível, mantendo 100dvh inalterado.
+  const viewport = window.visualViewport;
+  function fitChat() {
+    if (!viewport || widget.dataset.open !== "true") return;
+    const bottom = Math.max(0, document.documentElement.clientHeight - viewport.height - viewport.offsetTop);
+    widget.style.setProperty("--chat-bottom", bottom + "px");
+    widget.style.setProperty("--chat-height", viewport.height + "px");
+    widget.toggleAttribute("data-compact", viewport.height < 540);
+    widget.toggleAttribute("data-short", viewport.height < 360);
+  }
+  viewport?.addEventListener("resize", fitChat);
+  viewport?.addEventListener("scroll", fitChat);
+  window.addEventListener("resize", fitChat);
+  function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); fitChat(); focusInput(); }
   function close() { widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
   function newConversation() { if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   async function ask(question, retry = false) {

@@ -66,7 +66,8 @@ export async function onRequestPost({ request, env }) {
   });
   if (!env.GEMINI_API_KEY) return reply({ error: "O assistente ainda não está configurado neste ambiente." }, 503);
 
-  const model = String(env.GEMINI_MODEL || "gemini-3.8-flash").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 80);
+  const model = String(env.GEMINI_MODEL || "gemini-3.8-flash").trim().replace(/^models\//, "");
+  if (!/^[a-zA-Z0-9._-]{1,80}$/.test(model)) return reply({ error: "Modelo do assistente inválido. Avise o suporte da Vetra." }, 503);
   const sourceText = sources.map(source => `[${source.id}] ${source.title}\n${source.text}`).join("\n\n");
   const contents = [{ role: "user", parts: [{ text: message }] }];
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -76,21 +77,28 @@ export async function onRequestPost({ request, env }) {
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY.trim() },
       signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: `${SYSTEM_RULES}\n\nFONTES VETRA RECUPERADAS:\n${sourceText}` }] },
         contents,
-        generationConfig: { maxOutputTokens: 2048, temperature: 0.2 }
+        generationConfig: {
+          maxOutputTokens: 2048,
+          ...(model === "gemini-3.8-flash" ? { thinkingConfig: { thinkingLevel: "LOW" } } : {})
+        }
       })
     });
     if (response.status === 429) return reply({ error: "O limite temporário do assistente foi atingido. Tente novamente mais tarde." }, 429);
-    const result = await response.json().catch(() => ({}));
+    const result = await response.json();
     if (!response.ok) {
-      return reply({ error: "Não consegui gerar uma resposta agora. Tente novamente." }, 502);
+      if ([401, 403].includes(response.status) || result.error?.details?.some(detail => detail.reason === "API_KEY_INVALID"))
+        return reply({ error: "O Gemini recusou o acesso da Vetra. Avise o suporte." }, 503);
+      if (response.status === 404) return reply({ error: "O modelo de IA configurado não está disponível. Avise o suporte." }, 503);
+      if (response.status === 400) return reply({ error: "O Gemini não aceitou a solicitação. Avise o suporte da Vetra." }, 502);
+      return reply({ error: "O Gemini está temporariamente indisponível. Tente novamente em alguns minutos." }, 503);
     }
     if (result.candidates?.[0]?.finishReason === "MAX_TOKENS") return reply({ error: "A resposta ficou incompleta. Tente uma pergunta mais curta." }, 502);
-    const answer = String(result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "").trim();
+    const answer = String(result.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text || "").join("") || "").trim();
     if (!answer) return reply({ error: "Não consegui formular uma resposta agora. Tente novamente." }, 502);
     return reply({ answer, sources: sources.map(({ id, title }) => ({ id, title })), answeredFromKnowledge: true });
   } catch {

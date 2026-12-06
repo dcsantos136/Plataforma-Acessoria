@@ -51,3 +51,14 @@
  .vetra-chat-input{height:44px}
 }
 @media(max-height:420px){.vetra-chat-section{display:none}}
+.vetra-chat-widget[data-open="true"]{
+ --chat-gap:max(.5rem,env(safe-area-inset-bottom));
+ bottom:calc(var(--chat-bottom,0px) + var(--chat-gap));
+ min-height:0;
+ max-height:calc(var(--chat-height,100dvh) - var(--chat-gap) - max(.5rem,env(safe-area-inset-top)));
+}
+.vetra-chat-widget[data-compact] :is(.vetra-chat-intro,.vetra-chat-section){display:none}
+.vetra-chat-widget[data-compact] .vetra-chat-composer{padding:.35rem .6rem}
+.vetra-chat-widget[data-compact] .vetra-chat-input{height:44px;min-height:0}
+.vetra-chat-widget[data-short] .vetra-chat-disclaimer{display:none}
+.vetra-chat-widget[data-short] .vetra-chat-header{padding-block:0}
