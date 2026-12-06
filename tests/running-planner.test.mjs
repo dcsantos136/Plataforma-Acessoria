@@ -37,9 +37,18 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   const assessmentResponse=await post("/api/trainer/running-planner","coach",{action:"assessment",athleteId:actor.athlete,testType:"Teste de 20 minutos",testDate:today,distanceMeters:3000,elapsedSeconds:1200,averageHeartRate:160});
   assert.equal(assessmentResponse.status,201);const assessment=(await assessmentResponse.json()).assessment;
   assert.equal(assessment.average_pace_seconds_per_km,400);
-  assert.equal(assessment.threshold_speed_kmh,null);
-  assert.deepEqual(assessment.zones,[]);
-  assert.equal(assessment.zone_status,"method_pending");
+  assert.equal(assessment.threshold_speed_kmh,8.55);
+  assert.equal(assessment.zones[0].paceSlowSecondsPerKm,702);
+  assert.equal(assessment.zones[0].paceFastSecondsPerKm,554);
+  assert.equal(assessment.zones.at(-1).paceFastSecondsPerKm,366);
+  assert.equal(assessment.zone_status,"estimated");
+  const adjustedZones=assessment.zones.map(z=>({...z}));
+  adjustedZones[0].minPercent=61;
+  const zoneSave=await post("/api/trainer/running-planner","coach",{action:"save-zones",athleteId:actor.athlete,assessmentId:assessment.id,zones:adjustedZones});
+  assert.equal(zoneSave.status,200);
+  const savedZones=(await zoneSave.json()).zones;
+  assert.equal(savedZones[0].minPercent,61);
+  assert.equal(savedZones[0].paceSlowSecondsPerKm,Math.round(3600/(8.55*.61)));
   const week=nextMonday(),days=["2","4","6"],sessions=[
     {type:"easy",title:"Treino leve",day:"2",date:"",duration:30,blocks:"",intensityType:"zone",zone:"Z2",intensityText:"Base leve"},
     {type:"quality",title:"Treino de qualidade",day:"4",date:"",duration:30,blocks:"6 x 2 min forte / 1 min leve",intensityType:"zone",zone:"Z4",intensityText:"Intervalos de qualidade"},
@@ -53,6 +62,8 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   const publish=await post("/api/trainer/running-planner","coach",{action:"publish",athleteId:actor.athlete,draftId});assert.equal(publish.status,201);assert.equal((await publish.json()).publication.version,1);
   const athleteWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env}),weekData=await athleteWeek.json();
   assert.equal(weekData.sessions.length,3);assert.equal(weekData.publication.snapshot.loadSplit.easy,80);assert.equal(weekData.publication.snapshot.loadSplit.moderateHard,20);
+  assert.equal(weekData.publication.zone_status,"estimated");
+  assert.equal(weekData.publication.snapshot.assessment.thresholdSpeedKmh,8.55);
   const otherWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"otherAthlete"),env});assert.deepEqual(await otherWeek.json(),{publication:null,sessions:[]});
   assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.athlete,"athlete"),env})).status,403);
   const sessionId=weekData.sessions[1].id;

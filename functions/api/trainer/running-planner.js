@@ -3,6 +3,20 @@ import { reply, parseJson, requireUser, sameOrigin } from "../../_lib/auth.js";
 const idOk = value => /^[0-9a-f-]{36}$/i.test(String(value || ""));
 const dateOk = value => { if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||"")))return false;const d=new Date(value+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value; };
 const pace = seconds => { const n=Math.round(seconds); return Math.floor(n/60)+":"+String(n%60).padStart(2,"0"); };
+const zoneDefinitions = [
+  ["Z1","Leve",60,76,"Baixa intensidade"],
+  ["Z2","Base",76,87,"Baixa intensidade — base"],
+  ["ZX","Zona cinzenta",87,93,"Transição — evitar"],
+  ["Z3","Limiar",93,100,"Moderada / limiar"],
+  ["ZY","Transição",100,102,"Transição"],
+  ["Z4","Alta intensidade",102,115,"Alta intensidade"],
+  ["Z5","Máxima",115,null,"Máxima / VO₂ máx."]
+];
+const makeZones = speed => zoneDefinitions.map(([name,label,minPercent,maxPercent,intensity])=>({
+  name,label,intensity,minPercent,maxPercent,
+  paceSlowSecondsPerKm:Math.round(3600/(speed*minPercent/100)),
+  paceFastSecondsPerKm:maxPercent?Math.round(3600/(speed*maxPercent/100)):name==="Z5"?Math.round(3600/(speed*115/100)):null
+}));
 async function linked(env, trainer, athlete) {
   return !!await env.DB.prepare("SELECT 1 FROM trainer_athletes WHERE trainer_id=? AND athlete_id=? AND status='active'").bind(trainer,athlete).first();
 }
@@ -35,9 +49,19 @@ export async function onRequestPost({request,env}) {
     const type=String(d.testType||"").trim().slice(0,80),date=String(d.testDate||""),distance=Number(d.distanceMeters),elapsed=Number(d.elapsedSeconds),hr=d.averageHeartRate===""||d.averageHeartRate==null?null:Number(d.averageHeartRate),is20=/20\s*(min|minutos|')/i.test(type);
     if(type.length<2||!dateOk(date)||date>new Date().toISOString().slice(0,10)||!Number.isInteger(distance)||distance<50||distance>1000000||!Number.isInteger(elapsed)||elapsed<1||elapsed>86400||(hr!==null&&(!Number.isInteger(hr)||hr<30||hr>250)))return reply({error:"Confira tipo, data, distância em metros, tempo em segundos e frequência cardíaca opcional."},400);
     if(is20&&elapsed!==1200)return reply({error:"Para aplicar o protocolo de 20 minutos, informe exatamente 20:00."},400);
-    const id=crypto.randomUUID(),averagePace=Math.round(elapsed*1000/distance);
-    await env.DB.prepare("INSERT INTO running_assessments(id,trainer_id,athlete_id,test_type,test_date,distance_meters,elapsed_seconds,average_heart_rate,average_pace_seconds_per_km,threshold_speed_kmh,zone_method,zones_json) VALUES(?,?,?,?,?,?,?,?,?,NULL,NULL,'[]')").bind(id,user.user_id,athleteId,type,date,distance,elapsed,hr,averagePace).run();
-    return reply({assessment:{id,test_type:type,test_date:date,distance_meters:distance,elapsed_seconds:elapsed,average_heart_rate:hr,average_pace_seconds_per_km:averagePace,average_pace:pace(averagePace),threshold_speed_kmh:null,zone_method:null,zones:[],zone_status:"method_pending"}},201);
+    const id=crypto.randomUUID(),averagePace=Math.round(elapsed*1000/distance),thresholdSpeed=is20?Number(((distance/elapsed)*3.6*.95).toFixed(2)):null,zones=is20?makeZones(thresholdSpeed):[],zoneMethod=is20?"Estimativa Vetra · teste de 20 min · velocidade × 0,95 · faixas percentuais fornecidas pela equipe":null;
+    await env.DB.prepare("INSERT INTO running_assessments(id,trainer_id,athlete_id,test_type,test_date,distance_meters,elapsed_seconds,average_heart_rate,average_pace_seconds_per_km,threshold_speed_kmh,zone_method,zones_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,user.user_id,athleteId,type,date,distance,elapsed,hr,averagePace,thresholdSpeed,zoneMethod,JSON.stringify(zones)).run();
+    return reply({assessment:{id,test_type:type,test_date:date,distance_meters:distance,elapsed_seconds:elapsed,average_heart_rate:hr,average_pace_seconds_per_km:averagePace,average_pace:pace(averagePace),threshold_speed_kmh:thresholdSpeed,zone_method:zoneMethod,zones,zone_status:is20?"estimated":"method_pending"}},201);
+  }
+  if(d.action==="save-zones"){
+    if(!idOk(d.assessmentId)||!Array.isArray(d.zones)||d.zones.length!==zoneDefinitions.length)return reply({error:"Revise todas as zonas antes de salvar."},400);
+    const assessment=await env.DB.prepare("SELECT id,threshold_speed_kmh FROM running_assessments WHERE id=? AND trainer_id=? AND athlete_id=?").bind(d.assessmentId,user.user_id,athleteId).first();
+    if(!assessment||!Number(assessment.threshold_speed_kmh))return reply({error:"A avaliação não permite estimar zonas de ritmo."},400);
+    const zones=d.zones.map((zone,index)=>{const def=zoneDefinitions[index],min=Number(zone.minPercent),max=zone.maxPercent==null||zone.maxPercent===""?null:Number(zone.maxPercent);if(zone.name!==def[0]||!Number.isFinite(min)||min<40||min>200||(max!==null&&(!Number.isFinite(max)||max<=min||max>250)))return null;const upper=max|| (def[0]==="Z5"?115:null);return{name:def[0],label:def[1],intensity:def[4],minPercent:min,maxPercent:max,paceSlowSecondsPerKm:Math.round(3600/(assessment.threshold_speed_kmh*min/100)),paceFastSecondsPerKm:upper?Math.round(3600/(assessment.threshold_speed_kmh*upper/100)):null};});
+    if(zones.some(zone=>!zone))return reply({error:"Use percentuais entre 40% e 250%, com limite superior maior que o inferior."},400);
+    const zoneMethod="Estimativa Vetra · teste de 20 min · velocidade × 0,95 · faixas percentuais revisadas pelo treinador";
+    await env.DB.prepare("UPDATE running_assessments SET zone_method=?,zones_json=? WHERE id=? AND trainer_id=? AND athlete_id=?").bind(zoneMethod,JSON.stringify(zones),assessment.id,user.user_id,athleteId).run();
+    return reply({saved:true,zones,zone_method:zoneMethod,zone_status:"estimated"});
   }
   if(d.action==="draft"){
     let payload; try{payload=JSON.stringify(d.payload);}catch{return reply({error:"Rascunho inválido."},400);}
@@ -68,17 +92,17 @@ export async function onRequestPost({request,env}) {
     const availabilityRow=await env.DB.prepare("SELECT COALESCE(weekly_availability,'[]') weekly_availability FROM athlete_profiles WHERE user_id=?").bind(athleteId).first();
     let athleteDays=[];try{athleteDays=JSON.parse(availabilityRow?.weekly_availability||"[]").map(String);}catch{}
     if(!athleteDays.length||days.some(day=>!athleteDays.includes(String(day))))return reply({error:"Planeje somente os dias que o atleta informou como disponíveis. Peça que atualize a disponibilidade se necessário."},400);
-    const zones=[],zoneStatus="method_pending";
+    const zones=JSON.parse(assessment.zones_json||"[]"),zoneStatus=zones.length?"estimated":"method_pending";
     const byDay=new Set();
     for(const s of sessions){const day=String(s.day||"");const type=String(s.type||"");const duration=Number(s.duration);const date=new Date(week+"T00:00:00Z");date.setUTCDate(date.getUTCDate()+Number(day)-1);const expected=date.toISOString().slice(0,10);if(!validDays.has(day)||!days.includes(day)||byDay.has(day)||s.date!==expected||!Number.isInteger(duration)||duration<1||duration>1440||!(["easy","quality","continuous"].includes(type)))return reply({error:"Revise o dia, duração e tipo de cada sessão."},400);byDay.add(day);const intensityType=s.intensityType==="pace"?"pace":"text";if(intensityType==="pace"){if(!Number.isInteger(Number(s.paceFast))||!Number.isInteger(Number(s.paceSlow))||Number(s.paceFast)<1||Number(s.paceSlow)<=Number(s.paceFast))return reply({error:"Informe uma faixa de ritmo manual válida."},400);}else if(String(s.intensityText||"").trim().length<3||String(s.intensityText).length>600)return reply({error:"Cada sessão precisa de instrução manual de intensidade."},400);if(String(s.title||"").trim().length<2||String(s.title).length>100||String(s.blocks||"").length>3000||String(s.notes||"").length>1200)return reply({error:"Confira título, blocos e observações."},400);}
     const prior=await env.DB.prepare("SELECT COALESCE(MAX(version),0) version FROM running_publications WHERE trainer_id=? AND athlete_id=?").bind(user.user_id,athleteId).first(),version=Number(prior?.version||0)+1,pubId=crypto.randomUUID(),now=new Date().toISOString();
     const easy=loadType==="time"?Math.round(total*.8):Number((total*.8).toFixed(2)),hard=loadType==="time"?Math.round(total*.2):Number((total*.2).toFixed(2));
-    const snapshot={assessment:{id:assessment.id,testType:assessment.test_type,testDate:assessment.test_date,distanceMeters:assessment.distance_meters,elapsedSeconds:assessment.elapsed_seconds,averageHeartRate:assessment.average_heart_rate,averagePaceSecondsPerKm:assessment.average_pace_seconds_per_km},objective:String(p.objective).trim(),frequency:Number(p.frequency),availableDays:days,recentHistory:String(p.recentHistory||"").slice(0,1200),loadType,totalWeeklyLoad:total,loadSplit:{easy,moderateHard:hard,ratio:"80/20"},sessions,zoneStatus,zoneMethod:null,zones,version};
-    const statements=[env.DB.prepare("INSERT INTO running_publications(id,trainer_id,athlete_id,draft_id,assessment_id,version,week_start,objective,weekly_frequency,available_days_json,recent_running_history,snapshot_json,zone_status,zone_method,zones_json,review_confirmed_by,review_confirmed_at,published_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(pubId,user.user_id,athleteId,draft.id,assessment.id,version,week,String(p.objective).trim(),Number(p.frequency),JSON.stringify(days),String(p.recentHistory||"").slice(0,1200),JSON.stringify(snapshot),zoneStatus,null,JSON.stringify(zones),user.user_id,now,now)];
+    const snapshot={assessment:{id:assessment.id,testType:assessment.test_type,testDate:assessment.test_date,distanceMeters:assessment.distance_meters,elapsedSeconds:assessment.elapsed_seconds,averageHeartRate:assessment.average_heart_rate,averagePaceSecondsPerKm:assessment.average_pace_seconds_per_km,thresholdSpeedKmh:assessment.threshold_speed_kmh},objective:String(p.objective).trim(),frequency:Number(p.frequency),availableDays:days,recentHistory:String(p.recentHistory||"").slice(0,1200),loadType,totalWeeklyLoad:total,loadSplit:{easy,moderateHard:hard,ratio:"80/20"},sessions,zoneStatus,zoneMethod:assessment.zone_method,zones,version};
+    const statements=[env.DB.prepare("INSERT INTO running_publications(id,trainer_id,athlete_id,draft_id,assessment_id,version,week_start,objective,weekly_frequency,available_days_json,recent_running_history,snapshot_json,zone_status,zone_method,zones_json,review_confirmed_by,review_confirmed_at,published_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(pubId,user.user_id,athleteId,draft.id,assessment.id,version,week,String(p.objective).trim(),Number(p.frequency),JSON.stringify(days),String(p.recentHistory||"").slice(0,1200),JSON.stringify(snapshot),zoneStatus,assessment.zone_method,JSON.stringify(zones),user.user_id,now,now)];
     sessions.forEach((s,i)=>{const date=s.date,intensityType=s.intensityType==="pace"?"pace":"text";statements.push(env.DB.prepare("INSERT INTO running_publication_sessions(id,publication_id,trainer_id,athlete_id,workout_date,position,session_type,title,duration_minutes,blocks_text,intensity_type,intensity_text,pace_fast_seconds_per_km,pace_slow_seconds_per_km,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),pubId,user.user_id,athleteId,date,i,s.type,String(s.title).trim(),Number(s.duration),String(s.blocks||""),intensityType,intensityType==="text"?String(s.intensityText).trim():"",intensityType==="pace"?Number(s.paceFast):null,intensityType==="pace"?Number(s.paceSlow):null,String(s.notes||"")));});
     statements.push(env.DB.prepare("UPDATE running_week_drafts SET status='published',published_at=?,updated_at=? WHERE id=? AND trainer_id=? AND athlete_id=? AND status='draft'").bind(now,now,draft.id,user.user_id,athleteId));
     try{await env.DB.batch(statements);}catch{return reply({error:"Não foi possível publicar. Confira se os dias não coincidem com outro planejamento."},409);}
-    return reply({published:true,publication:{id:pubId,version,weekStart:week,publishedAt:now,zoneStatus:"method_pending"}},201);
+    return reply({published:true,publication:{id:pubId,version,weekStart:week,publishedAt:now,zoneStatus}},201);
   }
   return reply({error:"Ação inválida."},400);
 }
