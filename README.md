@@ -10,6 +10,8 @@ As migrações migrations/0002_auth_and_trainer.sql e migrations/0003_role_profi
 
 Fotos de perfil são armazenadas em S3 privado e entregues pela API autenticada. Consulte [configuração do bucket, permissões mínimas e secrets do Pages](docs/aws-s3-profile-photos.md) antes de habilitar esse fluxo. A ativação requer `migrations/0023_profile_photo_s3.sql` no D1 de produção e a configuração do ambiente Pages.
 
+O chat do Assistente Vetra usa a Gemini API pelo servidor e só envia trechos da base cadastrada junto da pergunta. Para configurar `GEMINI_API_KEY`, modelo, limites e escopo, consulte [docs/ASSISTENTE-GEMINI.md](docs/ASSISTENTE-GEMINI.md). A chave é um secret do Cloudflare Pages e não deve ser colocada neste repositório.
+
 ## Recursos do treinador
 
 - Visão geral com atletas, próximos treinos, sessões concluídas e distância registrada.
