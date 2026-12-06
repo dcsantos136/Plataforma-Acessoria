@@ -804,7 +804,9 @@ body[data-role="trainer"] .next-action .primary-button:hover{background:#1e3d33}
 .evolution-chart li { display:grid; grid-template-rows:1fr 90px auto; gap:6px; align-items:end; }
 .evolution-chart li div { display:flex; align-items:end; height:100%; background:#edf4f2; border-radius:6px; }
 .evolution-chart span { width:100%; background:#237968; border-radius:6px; }
+.evolution-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}.evolution-actions .primary-button{min-height:46px}.evolution-export-error{flex-basis:100%;margin:6px 0 0;color:#a42e3a;font-size:14px}.evolution-export-error .text-button{border:0;background:none;color:#185b9c;text-decoration:underline;font-weight:700;min-height:40px}.evolution-actions button:focus-visible,.evolution-export-error button:focus-visible{outline:3px solid #2674e8;outline-offset:3px}
 @media(max-width:760px) {
+  .evolution-actions{width:100%;align-items:stretch;flex-direction:column}.evolution-actions .primary-button{width:100%}
   .evolution-score, .evolution .surface-card { padding:14px; gap:10px; }
   .evolution .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .evolution h2, .evolution-empty { font-size:1rem; }

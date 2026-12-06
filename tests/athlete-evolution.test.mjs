@@ -65,6 +65,10 @@ test("evolução do atleta em duas janelas encerradas", async t => {
       duration_seconds,distance_meters,linked_workout_id)
       VALUES ('d','athlete','strava','1','Corrida','2026-11-09',1200,2700,'11-09');`);
   const report = await read();
+  assert.equal(report.athleteName, "athlete");
+  assert.equal(report.records.length, 9);
+  assert.ok(report.records.some(record => record.title === "Corrida" && record.outcome === "partial"));
+  assert.ok(report.records.some(record => record.outcome === null));
   assert.equal(report.current.score, 78);
   assert.deepEqual(report.weeks.map(week => [week.completed, week.total]), [[2,2],[1,2],[2,2],[2,3]]);
   assert.deepEqual(report.minutes, { count:2, value:50 });

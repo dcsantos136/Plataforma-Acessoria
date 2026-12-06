@@ -1026,7 +1026,7 @@ async function athleteReportsPage(box) {
     <div aria-hidden="true"><span style="height:${week.score ?? 0}%"></span></div>
     <time datetime="${week.from}">${date(week.from).slice(0,5)}</time>
   </li>`).join("");
-  box.innerHTML = heading("Minha evolução", "Últimos 28 dias · " + range(current)) + `
+  box.innerHTML = heading("Minha evolução", "Últimos 28 dias · " + range(current), '<button class="primary-button screen-only" id="export-evolution-pdf" type="button">Exportar relatório em PDF</button>') + `
     <div class="evolution">
       <section class="evolution-score" aria-labelledby="consistency">
         ${score}
@@ -1057,6 +1057,40 @@ async function athleteReportsPage(box) {
       </section>
       <p>A consistência descreve os registros de treino. Não avalia condicionamento físico, prontidão ou saúde.</p>
     </div>`;
+  $("#export-evolution-pdf", box).addEventListener("click", event => {
+    const button = event.currentTarget;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      showExportError("O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.", button);
+      return;
+    }
+    button.disabled = true;
+    printWindow.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Preparando relatório</title><body><p role="status" style="font:16px Arial;padding:24px">Preparando seu relatório…</p></body></html>');
+    import("/assets/evolution-report.js").then(({ writeEvolutionReport }) => {
+      writeEvolutionReport(printWindow, { data, athleteName: user?.name || data.athleteName || "Atleta" });
+    }).catch(() => {
+      printWindow.close();
+      showExportError("Não foi possível gerar o relatório. Tente novamente.", button);
+    }).finally(() => { button.disabled = false; });
+  });
+}
+
+function showExportError(message, button) {
+  button.disabled = false;
+  let status = button.closest(".page-head")?.querySelector(".evolution-export-error");
+  if (!status) {
+    status = document.createElement("p");
+    status.className = "evolution-export-error";
+    status.setAttribute("role", "alert");
+    button.closest(".page-head")?.append(status);
+  }
+  status.replaceChildren(document.createTextNode(message + " "));
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "text-button";
+  retry.textContent = "Tentar novamente";
+  retry.addEventListener("click", () => button.click());
+  status.append(retry);
 }
 function genderOptions(value){return [['prefiro_nao_informar','Prefiro não informar'],['feminino','Feminino'],['masculino','Masculino'],['nao_binario','Não binário']].map(([id,label])=>'<option value="'+id+'" '+(value===id?'selected':'')+'>'+label+'</option>').join('');}
 function profileOverviewCard(data){const fallback=avatarAsset(data.gender),photo=data.hasPhoto?'/api/profile/photo?userId='+encodeURIComponent(data.userId):fallback;return '<section class="surface-card overview-profile-card"><div class="overview-cover" aria-hidden="true"></div><div class="overview-main"><div class="overview-avatar-row"><div class="overview-photo-wrap"><img class="overview-photo" src="'+esc(photo)+'" alt="Foto de '+esc(data.name)+'" onerror="this.onerror=null;this.src=\''+fallback+'\'"><button type="button" class="overview-photo-edit" id="change-profile-photo" aria-label="Alterar foto do perfil">＋</button><input id="profile-photo-input" class="profile-photo-input" type="file" accept="image/*" capture="user" aria-label="Escolher foto do perfil"></div></div><div class="overview-header"><div class="overview-identity"><span class="eyebrow">'+esc(data.eyebrow)+'</span><h2>'+esc(data.name)+'</h2><p>'+esc(data.role)+'</p></div><span class="overview-verified" title="Perfil ativo" aria-label="Perfil ativo">●</span></div><p class="overview-meta-line"><span>'+esc(data.email)+'</span><span>Na Vetra desde <strong>'+esc(data.joined)+'</strong></span></p><div class="overview-divider"></div><p class="overview-section-label">'+esc(data.focusLabel)+'</p><div class="overview-level-row"><span class="overview-level-pill"><i></i>'+esc(data.focus||'Ainda não informado')+'</span><span class="overview-level-caption">'+esc(data.focusMeta||'')+'</span></div><div class="overview-divider"></div><div class="overview-engagement"><div class="overview-ring"><span>'+esc(data.highlight.value)+'</span></div><div class="overview-engagement-copy"><strong>'+esc(data.highlight.label)+'</strong><span>'+esc(data.highlight.detail)+'</span></div></div><div class="overview-photo-actions">'+(data.hasPhoto?'<button type="button" class="text-action" id="remove-profile-photo">Remover foto</button>':'<span class="profile-photo-note">Use uma foto quadrada; ela será ajustada automaticamente.</span>')+'</div></div></section>';}

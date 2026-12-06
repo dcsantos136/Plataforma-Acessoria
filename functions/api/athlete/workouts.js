@@ -48,7 +48,7 @@ export async function onRequestGet({ request, env }) {
       return reply({ error: "Data inválida." }, 400);
     }
     const day = offset => new Date(end.getTime() + offset * 86400000).toISOString().slice(0, 10);
-    const { results } = await env.DB.prepare(`SELECT w.workout_date,
+    const { results } = await env.DB.prepare(`SELECT w.id,w.workout_date,w.title,w.modality,
       COALESCE(w.execution_outcome, NULLIF(w.status,'released')) AS outcome,
       COALESCE(w.recorded_duration_minutes, d.duration_seconds / 60.0) AS minutes,
       COALESCE(w.recorded_distance_km, d.distance_meters / 1000.0) AS km,
@@ -66,7 +66,10 @@ export async function onRequestGet({ request, env }) {
         AND lower(trim(w.modality)) NOT IN ('descanso','descanso programado','rest')
         AND lower(trim(w.title)) NOT IN ('descanso','descanso programado','rest')`)
       .bind(user.user_id, day(-56), start).all();
-    return reply(evolution(results, day));
+    const summary = evolution(results, day);
+    const records = results.filter(row => row.workout_date >= summary.current.from && row.workout_date <= summary.current.to)
+      .sort((a, b) => a.workout_date.localeCompare(b.workout_date) || a.title.localeCompare(b.title));
+    return reply({ ...summary, athleteName: user.name, records });
   }
   if (view === "matchable") {
     const activityDate = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : "";
