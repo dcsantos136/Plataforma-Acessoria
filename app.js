@@ -203,7 +203,7 @@ async function navigate(destination, { replace = false } = {}) {
  $("#page-crumb").textContent=labels[which] || ({indicator:"Indicadores",coaches:"Meu treinador","athlete-profile":"Perfil do atleta",records:"Registros"})[which];$$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===which));setSidebarOpen(false);const box=$("#page-content");box.innerHTML='<div class="skeleton"></div><div class="skeleton"></div>';
   try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else settingsPage(box);}
  catch(err){if(route!==location.hash)return;box.innerHTML=heading("Não foi possível carregar a página",esc(err.message),'<button class="secondary-button" id="retry">Tentar novamente</button>');$("#retry").onclick=()=>navigate(which);}
-  if (route === location.hash && ["indicator","coaches","athlete-profile","calendar","records","notifications","profile","settings"].includes(which)) {
+  if (route === location.hash && ["reports","indicator","coaches","athlete-profile","calendar","records","notifications","profile","settings"].includes(which)) {
     const title = $("h1", box);
     if (title && !box.contains(document.activeElement)) {
       title.tabIndex = -1;
@@ -995,7 +995,69 @@ function openWorkoutDetails(workout, trigger, returnLabel = "Voltar à agenda") 
 
 async function athleteFeedbackPage(box){const d=await api("/api/athlete/feedback"),pending=d.feedback.filter(f=>!f.feedback_id),sent=d.feedback.filter(f=>f.feedback_id);box.innerHTML=heading("Feedbacks","Registre como você se sentiu e ajude seu treinador a acompanhar sua evolução.")+'<section class="surface-card"><div class="surface-head"><h2>Treinos para avaliar</h2><span class="week-title">'+pending.length+' pendentes</span></div><div class="feedback-list">'+(pending.map(w=>'<article class="feedback-row athlete-feedback-row"><div class="stat-icon">◌</div><div><b>'+esc(w.title)+'</b><small>'+fmt(w.workout_date)+' · '+esc(w.modality)+'</small></div><button class="secondary-button send-feedback" data-id="'+esc(w.workout_id)+'" data-title="'+esc(w.title)+'">Enviar feedback</button></article>').join("")||'<div class="empty-state"><strong>Você está em dia</strong>Quando concluir um treino, poderá deixar seu feedback aqui.</div>')+'</div></section><section class="surface-card athlete-sent-feedback"><div class="surface-head"><h2>Feedbacks enviados</h2><span class="week-title">'+sent.length+' registros</span></div><div class="feedback-list">'+(sent.map(f=>'<article class="feedback-row"><div class="avatar">✓</div><div><b>'+esc(f.title)+'</b><small>'+fmt(f.workout_date)+(f.effort!=null?' · esforço '+f.effort+'/10':"")+'</small><p>'+esc(f.body)+'</p></div></article>').join("")||'<div class="empty-state">Seus comentários enviados aparecerão aqui.</div>')+'</div></section>';
  $$(".send-feedback",box).forEach(b=>b.onclick=()=>openAthleteFeedback(b.dataset.id,b.dataset.title));sent.forEach((f,i)=>{if(!f.coach_reply)return;const content=$$(".athlete-sent-feedback .feedback-row",box)[i]?.children[1];if(!content)return;const card=document.createElement("div"),title=document.createElement("b"),body=document.createElement("p"),date=document.createElement("small");card.className="coach-reply";title.textContent="Resposta do treinador";body.textContent=f.coach_reply;date.textContent="Atualizada em "+fmt(f.coach_reply_at);card.append(title,body,date);content.append(card);});}
-async function athleteReportsPage(box){const [d,h]=await Promise.all([api("/api/athlete/overview"),api("/api/athlete/workouts?view=history")]);box.innerHTML=heading("Minha evolução","Acompanhe sua consistência e os treinos concluídos.")+'<div class="stats-grid">'+stat("Treinos concluídos",d.stats.completed,"✓","Últimos 7 dias")+stat("Tempo em atividade",d.stats.minutes+" <small>min</small>","◷","Últimos 7 dias")+stat("Distância percorrida",Number(d.stats.km).toLocaleString("pt-BR")+" <small>km</small>","↗","Últimos 7 dias")+stat("Próximos treinos",d.stats.upcoming,"▤","Na sua rotina")+'</div><section class="surface-card athlete-progress-card"><div class="surface-head"><h2>Treinos recentes</h2><span class="week-title">'+h.workouts.length+' no histórico</span></div><div class="upcoming-list">'+(h.workouts.slice(0,8).map(w=>athleteWorkoutCard(w,false)).join("")||'<div class="empty-state"><strong>A evolução começa com consistência</strong>Seus treinos concluídos serão reunidos aqui.</div>')+'</div></section>';}
+async function athleteReportsPage(box) {
+  const loading = document.createElement("p");
+  loading.setAttribute("role", "status");
+  loading.textContent = "Carregando sua evolução…";
+  box.replaceChildren(loading);
+  const data = await api("/api/athlete/workouts?view=evolution&start=" + iso(new Date()));
+  if (!box.contains(loading)) return;
+  const { current, weeks, change } = data;
+  const date = value => new Date(value + "T12:00:00").toLocaleDateString("pt-BR");
+  const range = period => date(period.from) + " a " + date(period.to);
+  const ratio = period => period.completed + " de " + period.total;
+  const composition = [
+    current.partial === 1 ? "1 parcial" : current.partial + " parciais",
+    current.missed === 1 ? "1 não realizado" : current.missed + " não realizados",
+    current.unknown + " sem registro"
+  ].join(" · ");
+  function metric(label, measure, unit, digits) {
+    const { count, value } = measure;
+    const number = value === null ? "Sem dado" : value.toLocaleString("pt-BR", {
+      minimumFractionDigits: unit === "/10" ? 1 : 0, maximumFractionDigits: digits
+    }) + unit;
+    return stat(label, number, "", count === 1 ? "1 registro" : count + " registros");
+  }
+  const score = current.score === null ? '<strong class="evolution-empty">Ainda sem dados</strong>' :
+    `<div class="evolution-ring" style="--progress:${current.score}%"><strong>${current.score}<small>/100</small></strong></div>`;
+  const comparison = change === null ? "" : `<p>${change > 0 ? "+" : ""}${change} ${Math.abs(change) === 1 ? "ponto" : "pontos"} em relação aos 28 dias anteriores</p>`;
+  const chart = weeks.map(week => `<li>
+    <b>${week.score === null ? "Sem dados" : ratio(week)}</b>
+    <div aria-hidden="true"><span style="height:${week.score ?? 0}%"></span></div>
+    <time datetime="${week.from}">${date(week.from).slice(0,5)}</time>
+  </li>`).join("");
+  box.innerHTML = heading("Minha evolução", "Últimos 28 dias · " + range(current)) + `
+    <div class="evolution">
+      <section class="evolution-score" aria-labelledby="consistency">
+        ${score}
+        <div><h2 id="consistency">Consistência de treinos</h2>
+          <p>${current.total ? ratio(current) + " com conclusão registrada" : "Nenhum treino previsto no período."}</p>
+          ${comparison}
+        </div>
+        <p>${composition}</p>
+        <details><summary>Como calculamos</summary>
+          <p>Dividimos os treinos concluídos pelos publicados com data já passada e multiplicamos por 100. Arredondamos para o inteiro mais próximo. Excluímos descansos identificados, cancelamentos e treinos substituídos.</p>
+          <p>Parciais, não realizados e sem registro entram apenas no total previsto. A falta de registro não comprova que o treino deixou de acontecer. Sem nenhum resultado informado, não mostramos a pontuação.</p>
+        </details>
+      </section>
+      <div class="stats-grid">
+        ${stat("Treinos concluídos", current.score === null ? "Sem dado" : current.completed, "", current.total === 1 ? "1 previsto" : current.total + " previstos")}
+        ${metric("Tempo em atividade", data.minutes, " min", 1)}
+        ${metric("Distância registrada", data.km, " km", 3)}
+        ${metric("Esforço percebido médio", data.effort, "/10", 1)}
+      </div>
+      <p>Tempo, distância e esforço usam apenas medidas informadas em treinos concluídos ou parciais.</p>
+      <section class="surface-card" aria-labelledby="weekly-title">
+        <h2 id="weekly-title">Treinos concluídos por semana</h2>
+        <p>Cada barra mostra quantos treinos foram concluídos do total previsto. A data indica o início da semana.</p>
+        <ol class="evolution-chart">${chart}</ol>
+        <details><summary>Ver resumo em texto</summary><ul>${weeks.map(week =>
+          `<li>${range(week)} — ${!week.total ? "nenhum treino previsto" : week.score === null ? week.unknown + " sem registro" : ratio(week) + " com conclusão registrada, " + week.unknown + " sem registro"}.</li>`
+        ).join("")}</ul></details>
+      </section>
+      <p>A consistência descreve os registros de treino. Não avalia condicionamento físico, prontidão ou saúde.</p>
+    </div>`;
+}
 function genderOptions(value){return [['prefiro_nao_informar','Prefiro não informar'],['feminino','Feminino'],['masculino','Masculino'],['nao_binario','Não binário']].map(([id,label])=>'<option value="'+id+'" '+(value===id?'selected':'')+'>'+label+'</option>').join('');}
 function profileOverviewCard(data){const fallback=avatarAsset(data.gender),photo=data.hasPhoto?'/api/profile/photo?userId='+encodeURIComponent(data.userId):fallback;return '<section class="surface-card overview-profile-card"><div class="overview-cover" aria-hidden="true"></div><div class="overview-main"><div class="overview-avatar-row"><div class="overview-photo-wrap"><img class="overview-photo" src="'+esc(photo)+'" alt="Foto de '+esc(data.name)+'" onerror="this.onerror=null;this.src=\''+fallback+'\'"><button type="button" class="overview-photo-edit" id="change-profile-photo" aria-label="Alterar foto do perfil">＋</button><input id="profile-photo-input" class="profile-photo-input" type="file" accept="image/*" capture="user" aria-label="Escolher foto do perfil"></div></div><div class="overview-header"><div class="overview-identity"><span class="eyebrow">'+esc(data.eyebrow)+'</span><h2>'+esc(data.name)+'</h2><p>'+esc(data.role)+'</p></div><span class="overview-verified" title="Perfil ativo" aria-label="Perfil ativo">●</span></div><p class="overview-meta-line"><span>'+esc(data.email)+'</span><span>Na Vetra desde <strong>'+esc(data.joined)+'</strong></span></p><div class="overview-divider"></div><p class="overview-section-label">'+esc(data.focusLabel)+'</p><div class="overview-level-row"><span class="overview-level-pill"><i></i>'+esc(data.focus||'Ainda não informado')+'</span><span class="overview-level-caption">'+esc(data.focusMeta||'')+'</span></div><div class="overview-divider"></div><div class="overview-engagement"><div class="overview-ring"><span>'+esc(data.highlight.value)+'</span></div><div class="overview-engagement-copy"><strong>'+esc(data.highlight.label)+'</strong><span>'+esc(data.highlight.detail)+'</span></div></div><div class="overview-photo-actions">'+(data.hasPhoto?'<button type="button" class="text-action" id="remove-profile-photo">Remover foto</button>':'<span class="profile-photo-note">Use uma foto quadrada; ela será ajustada automaticamente.</span>')+'</div></div></section>';}
 function profileEditor(title,description,open,content){return '<details class="surface-card profile-editor-card" '+(open?'open':'')+'><summary class="profile-editor-summary"><span><b>'+title+'</b><small>'+description+'</small></span><i aria-hidden="true">⌄</i></summary><div class="profile-editor-body">'+content+'</div></details>';}

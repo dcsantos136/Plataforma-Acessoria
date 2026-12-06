@@ -1,6 +1,35 @@
 import { reply, requireUser, sameOrigin, parseJson, sha256 } from "../../_lib/auth.js";
 import { notifyWorkoutActivity } from "../../_lib/notifications.js";
 
+function evolution(rows, day) {
+  function period(offset, length) {
+    const from = day(offset), to = day(offset + length - 1);
+    const sessions = rows.filter(row => row.workout_date >= from && row.workout_date <= to);
+    const count = outcome => sessions.filter(row => row.outcome === outcome).length;
+    const completed = count("completed"), partial = count("partial"), missed = count("missed");
+    const total = sessions.length, unknown = total - completed - partial - missed;
+    const score = total > unknown ? Math.round(100 * completed / total) : null;
+    return { from, to, total, completed, partial, missed, unknown, score };
+  }
+
+  const current = period(-28, 28);
+  const previous = period(-56, 28);
+  const weeks = [-28, -21, -14, -7].map(offset => period(offset, 7));
+  const comparable = current.score !== null && previous.score !== null &&
+    !current.unknown && !previous.unknown && weeks.every((week, index) =>
+      week.total > 0 && period(-56 + index * 7, 7).total > 0);
+  const active = rows.filter(row => row.workout_date >= current.from &&
+    (row.outcome === "completed" || row.outcome === "partial"));
+  function measure(key) {
+    const values = active.map(row => row[key]).filter(Number.isFinite);
+    const count = values.length;
+    const sum = values.reduce((total, value) => total + value, 0);
+    return { count, value: count ? (key === "effort" ? sum / count : sum) : null };
+  }
+  return { current, weeks, change: comparable ? current.score - previous.score : null,
+    minutes: measure("minutes"), km: measure("km"), effort: measure("effort") };
+}
+
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "atleta");
   if (error) return error;
@@ -13,6 +42,32 @@ export async function onRequestGet({ request, env }) {
     : today;
 
   let rows;
+  if (view === "evolution") {
+    const end = new Date(start + "T00:00:00Z");
+    if (!Number.isFinite(end.getTime()) || end.toISOString().slice(0, 10) !== start) {
+      return reply({ error: "Data inválida." }, 400);
+    }
+    const day = offset => new Date(end.getTime() + offset * 86400000).toISOString().slice(0, 10);
+    const { results } = await env.DB.prepare(`SELECT w.workout_date,
+      COALESCE(w.execution_outcome, NULLIF(w.status,'released')) AS outcome,
+      COALESCE(w.recorded_duration_minutes, d.duration_seconds / 60.0) AS minutes,
+      COALESCE(w.recorded_distance_km, d.distance_meters / 1000.0) AS km,
+      COALESCE(f.execution_effort, f.effort) AS effort
+      FROM workouts w
+      LEFT JOIN device_activities d ON d.id=(SELECT item.id FROM device_activities item
+        WHERE item.linked_workout_id=w.id AND item.user_id=w.athlete_id
+        ORDER BY item.imported_at DESC,item.id DESC LIMIT 1)
+      LEFT JOIN workout_feedback f ON f.id=(SELECT record.id FROM workout_feedback record
+        WHERE record.workout_id=w.id AND record.athlete_id=w.athlete_id
+        ORDER BY COALESCE(record.revision,0) DESC,record.created_at DESC,record.id DESC LIMIT 1)
+      WHERE w.athlete_id=? AND w.workout_date>=? AND w.workout_date<?
+        AND w.status IN ('released','completed','missed')
+        AND w.cancelled_at IS NULL AND w.replacement_id IS NULL
+        AND lower(trim(w.modality)) NOT IN ('descanso','descanso programado','rest')
+        AND lower(trim(w.title)) NOT IN ('descanso','descanso programado','rest')`)
+      .bind(user.user_id, day(-56), start).all();
+    return reply(evolution(results, day));
+  }
   if (view === "matchable") {
     const activityDate = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : "";
     if (!activityDate) return reply({ error: "Informe o dia da atividade." }, 400);
