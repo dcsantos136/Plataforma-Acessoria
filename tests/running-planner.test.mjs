@@ -42,6 +42,9 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   assert.equal(assessment.zones[0].paceFastSecondsPerKm,554);
   assert.equal(assessment.zones.at(-1).paceFastSecondsPerKm,366);
   assert.equal(assessment.zone_status,"estimated");
+  const precisionAssessment=await (await post("/api/trainer/running-planner","coach",{action:"assessment",athleteId:actor.athlete,testType:"Teste de 20 minutos",testDate:today,distanceMeters:3100,elapsedSeconds:1200})).json();
+  assert.equal(precisionAssessment.assessment.threshold_speed_kmh,8.835);
+  assert.equal(precisionAssessment.assessment.zones[0].paceSlowSecondsPerKm,Math.round(3600/(8.835*.6)));
   const adjustedZones=assessment.zones.map(z=>({...z}));
   adjustedZones[0].minPercent=61;
   const zoneSave=await post("/api/trainer/running-planner","coach",{action:"save-zones",athleteId:actor.athlete,assessmentId:assessment.id,zones:adjustedZones});
