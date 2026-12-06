@@ -1,4 +1,4 @@
-const CACHE_NAME = "vetra-app-v18";
+const CACHE_NAME = "vetra-app-v19";
 const APP_SHELL = [
   "/app.html",
   "/app.js?v=athlete-profile-1",
@@ -19,8 +19,12 @@ const APP_SHELL = [
   "/manifest.webmanifest",
   "/assets/vetra-logo.svg",
   "/assets/vetra-logo-branco.svg",
-  "/assets/vetra-pwa-192.png",
-  "/assets/vetra-pwa-512.png",
+  "/assets/vetra-pwa.svg",
+  "/assets/icon-180.png",
+  "/assets/icon-192.png",
+  "/assets/icon-512.png",
+  "/assets/icon-192-maskable.png",
+  "/assets/icon-512-maskable.png",
   "/assets/avatar-neutral.svg",
   "/assets/avatar-feminine.svg",
   "/assets/avatar-masculine.svg",

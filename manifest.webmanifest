@@ -8,11 +8,13 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f4f7fb",
-  "theme_color": "#152c25",
+  "background_color": "#102A43",
+  "theme_color": "#102A43",
   "icons": [
-    { "src": "/assets/vetra-pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/assets/vetra-pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/assets/vetra-pwa.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
