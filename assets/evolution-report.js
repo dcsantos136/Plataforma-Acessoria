@@ -15,7 +15,7 @@ export function buildEvolutionReportHtml({ data, athleteName }) {
   const { current, weeks, minutes, km, effort } = data;
   const records = data.records || [];
   const noData = value => value === null || value === undefined || !Number.isFinite(value);
-  const shown = (value, digits, suffix) => noData(value) ? "Sem dado" : `${number(value, digits)}${suffix}`;
+  const shown = (value, digits, suffix) => noData(value) ? `0${suffix}` : `${number(value, digits)}${suffix}`;
   const dateRange = `${dateLabel(current.from)} a ${dateLabel(current.to)}`;
   const summary = current.score === null
     ? "Ainda sem dados suficientes para calcular a proporção de conclusões registradas."
@@ -23,12 +23,12 @@ export function buildEvolutionReportHtml({ data, athleteName }) {
   const rows = records.length ? records.map(record => `<tr>
     <td>${dateLabel(record.workout_date)}</td><td>${escapeHtml(record.title)}</td><td>${statusLabel(record.outcome)}</td>
     <td>${shown(record.minutes, 1, " min")}</td><td>${shown(record.km, 3, " km")}</td>
-    <td>${noData(record.effort) ? "Sem dado" : `${number(record.effort, 1)}/10`}</td>
+    <td>${noData(record.effort) ? "0/10" : `${number(record.effort, 1)}/10`}</td>
   </tr>`).join("") : '<tr><td colspan="6">Nenhum treino previsto no período.</td></tr>';
   const weekSummary = weeks.map(week => {
     const label = `${dateLabel(week.from)} a ${dateLabel(week.to)}`;
     if (!week.total) return `${label}: nenhuma sessão prevista`;
-    if (week.score === null) return `${label}: ainda sem dados suficientes (${week.unknown} sem registro)`;
+    if (week.score === null) return `${label}: 0 de ${week.total} conclusões registradas; ${week.unknown} sem registro.`;
     return `${label}: ${week.completed} de ${week.total} concluídos`;
   });
   const trend = weeks.every(week => week.score === null)
@@ -37,12 +37,12 @@ export function buildEvolutionReportHtml({ data, athleteName }) {
   const completedSummary = current.score === null
     ? summary
     : `${current.completed} de ${current.total} sessões concluídas (${current.score}%). Também há ${current.partial} parcial(is), ${current.missed} não realizado(s) e ${current.unknown} sem registro.`;
-  const measureSummary = `Tempo em ${minutes.count} registro(s), distância em ${km.count} e esforço em ${effort.count}. Valores ausentes continuam como Sem dado.`;
+  const measureSummary = `Tempo em ${minutes.count} registro(s), distância em ${km.count} e esforço em ${effort.count}. Medidas sem valor aparecem como 0; a contagem mostra quando não há amostra.`;
   const effortSummary = effort.value === null
-    ? "Ainda sem dados de esforço percebido no período."
+    ? "0/10 exibido por falta de amostras; não representa uma média calculada."
     : `Média de ${number(effort.value, 1)}/10 em ${effort.count} registro(s) de esforço autorrelatado.`;
-  const score = current.score === null ? "Ainda sem dados" : `${current.score}<small>/100</small>`;
-  const completedValue = current.score === null ? "Ainda sem dados" : `${current.completed} de ${current.total}`;
+  const score = `${current.score ?? 0}<small>/100</small>`;
+  const completedValue = `${current.completed} de ${current.total}`;
 
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Relatório de evolução · ${escapeHtml(athleteName)}</title><style>
@@ -53,11 +53,11 @@ export function buildEvolutionReportHtml({ data, athleteName }) {
   <header class="top"><div class="brand"><span class="mark">V</span>vetra</div><small>RELATÓRIO DE EVOLUÇÃO · DADOS DA CONTA</small></header>
   <p class="eyebrow">MINHA EVOLUÇÃO</p><h1 class="title">Relatório de treinos</h1><p class="subtitle">${escapeHtml(athleteName)} · Período de ${dateRange}</p>
   <section class="score"><div class="ring">${score}</div><div><p class="kicker">INDICADOR PRINCIPAL</p><h2>Consistência de treinos</h2><p>${summary}</p><p class="formula">Fórmula: sessões concluídas ÷ sessões publicadas e vencidas × 100, arredondadas ao inteiro mais próximo. ${current.total} sessão(ões) no cálculo. Parciais, não realizados e sem registro entram no denominador, não no numerador.</p></div></section>
-  <section class="stats"><div class="stat"><small>Treinos concluídos</small><b>${completedValue}</b><span>${current.total} sessões consideradas · ${current.partial} parcial(is) · ${current.missed} não realizado(s) · ${current.unknown} sem registro</span></div><div class="stat"><small>Tempo registrado</small><b>${shown(minutes.value,1," min")}</b><span>${minutes.count} registro(s)</span></div><div class="stat"><small>Distância registrada</small><b>${shown(km.value,3," km")}</b><span>${km.count} registro(s)</span></div><div class="stat"><small>Esforço percebido médio</small><b>${effort.value === null ? "Sem dado" : `${number(effort.value,1)}/10`}</b><span>${effort.count} registro(s)</span></div></section>
+  <section class="stats"><div class="stat"><small>Treinos concluídos</small><b>${completedValue}</b><span>${current.total} sessões consideradas · ${current.partial} parcial(is) · ${current.missed} não realizado(s) · ${current.unknown} sem registro</span></div><div class="stat"><small>Tempo registrado</small><b>${shown(minutes.value,1," min")}</b><span>${minutes.count} registro(s)</span></div><div class="stat"><small>Distância registrada</small><b>${shown(km.value,3," km")}</b><span>${km.count} registro(s)</span></div><div class="stat"><small>Esforço percebido médio</small><b>${effort.value === null ? "0/10" : `${number(effort.value,1)}/10`}</b><span>${effort.count} registro(s)</span></div></section>
   <section class="section"><h2>Insights do período</h2><p>Descrições verificáveis, baseadas nas sessões desta janela.</p><div class="insights"><div class="insight"><b>Conclusões registradas</b>${completedSummary}</div><div class="insight"><b>Tendência semanal</b>${trend}</div><div class="insight"><b>Medidas disponíveis</b>${measureSummary}</div><div class="insight"><b>Esforço percebido</b>${effortSummary}</div></div></section>
-  <section class="section"><h2>Registros por treino</h2><p>Medidas ausentes são apresentadas como Sem dado.</p><table class="table"><thead><tr><th>Data</th><th>Treino</th><th>Situação</th><th>Tempo</th><th>Distância</th><th>Esforço</th></tr></thead><tbody>${rows}</tbody></table></section>
+  <section class="section"><h2>Registros por treino</h2><p>Medidas sem valor aparecem como zero; a contagem de registros indica quando não há amostra.</p><table class="table"><thead><tr><th>Data</th><th>Treino</th><th>Situação</th><th>Tempo</th><th>Distância</th><th>Esforço</th></tr></thead><tbody>${rows}</tbody></table></section>
   <section class="section"><h2>Consistência por semana</h2><ol class="weekly">${weekSummary.map(week => `<li>${week}</li>`).join("")}</ol><p>O texto semanal é a alternativa legível ao gráfico da tela.</p></section>
-  <p class="note"><b>Como interpretar:</b> “Sem registro” não confirma que o treino não aconteceu. O indicador resume registros no app e não é diagnóstico, avaliação de saúde ou previsão de desempenho. Descansos, cancelamentos e sessões substituídas não entram na base.</p><footer class="footer">Gerado pela Vetra · período de ${dateRange}</footer>
+  <p class="note"><b>Como interpretar:</b> O zero exibido quando falta uma medida é visual e não representa uma média calculada. “Sem registro” não confirma que o treino não aconteceu. O indicador resume registros no app e não é diagnóstico, avaliação de saúde ou previsão de desempenho. Descansos, cancelamentos e sessões substituídas não entram na base.</p><footer class="footer">Gerado pela Vetra · período de ${dateRange}</footer>
   </main></body></html>`;
 }
 

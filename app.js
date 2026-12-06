@@ -581,14 +581,16 @@ async function athleteSharedProfilePage(box) {
   for (const key of ["from","q","status"]) if (params.get(key)) feedbackParams[key] = params.get(key);
   const feedbackLink = panelLink("feedback", feedbackParams);
   const periodLabel = days === "7" ? "Últimos 7 dias" : "Últimos 30 dias";
-  const engagement = eligible > 0 ? recent.completed + " de " + eligible + " treinos publicados concluídos" : "Ainda sem dados";
+  const engagement = eligible > 0 ?
+    '<strong>' + recent.completed + " de " + eligible + " treinos publicados concluídos</strong>" :
+    '<span class="athlete-profile-placeholder">Os registros aparecerão aqui quando houver treinos publicados.</span>';
   const goal = profile.shared && profile.training_goal?.trim() ?
     '<p class="panel-copy">' + esc(profile.training_goal) + '</p><span class="status-pill completed">Objetivo compartilhado</span>' :
-    '<p class="athlete-profile-empty">' + (profile.shared ? "Nenhum objetivo foi compartilhado." : "O aluno não compartilhou um objetivo.") + '</p>';
+    '<p class="athlete-profile-empty athlete-profile-placeholder">' + (profile.shared ? "Objetivo ainda não compartilhado." : "O aluno ainda não compartilhou um objetivo.") + '</p>';
   const latestState = lastRecord?.status === "missed" ? "Não realizado" : lastRecord?.execution_outcome === "partial" ? "Parcial" : "Concluído";
   const latest = lastRecord ? '<strong>' + esc(lastRecord.title) + '</strong><small>' + esc(fmt(lastRecord.workout_date)) + ' · ' + latestState + '</small>' :
-    '<strong>Nenhum registro no período</strong><small>Não há treinos concluídos entre ' + esc(panelRange(period)) + '.</small>';
-  const upcoming = next ? panelWorkout(next) : '<p class="athlete-profile-empty">Nenhum treino futuro publicado.</p>';
+    '<strong class="athlete-profile-placeholder">Sem registro recente</strong><small class="athlete-profile-placeholder">Os treinos concluídos aparecerão aqui.</small>';
+  const upcoming = next ? panelWorkout(next) : '<p class="athlete-profile-empty athlete-profile-placeholder">Nenhum treino futuro publicado.</p>';
   const daysOfWeek = Array.from({length:7}, (_, index) => {
     const date = panelDateShift(weekPeriod.start, index);
     const sessions = week.filter(workout => workout.workout_date === date);
@@ -606,7 +608,7 @@ async function athleteSharedProfilePage(box) {
     '<div><h2>' + esc(profile.name) + '</h2><p>' + esc(profile.shared ? (profile.training_group || "Turma não informada") : "Turma não compartilhada") +
     '</p><span class="status-pill completed">Vínculo ativo</span></div></section>' +
     '<section class="athlete-profile-summary" aria-label="Resumo recente"><article class="surface-card"><h2>Engajamento</h2>' +
-    '<strong>' + esc(engagement) + '</strong><small>' + esc(periodLabel + " · " + panelRange(period)) + '</small></article>' +
+    engagement + '<small>' + esc(periodLabel + " · " + panelRange(period)) + '</small></article>' +
     '<article class="surface-card"><h2>Último registro</h2>' + latest + '</article>' +
     '<article class="surface-card"><h2>Próximo treino</h2>' + upcoming + '</article></section>' +
     '<div class="athlete-profile-columns"><section class="surface-card"><p class="panel-kicker">OBJETIVO PESSOAL</p><h2>Objetivo compartilhado</h2>' + goal +
@@ -1055,16 +1057,18 @@ async function athleteReportsPage(box) {
   ].join(" · ");
   function metric(label, measure, unit, digits) {
     const { count, value } = measure;
-    const number = value === null ? "Sem dado" : value.toLocaleString("pt-BR", {
-      minimumFractionDigits: unit === "/10" ? 1 : 0, maximumFractionDigits: digits
+    const shownValue = value ?? 0;
+    const number = shownValue.toLocaleString("pt-BR", {
+      minimumFractionDigits: shownValue === 0 ? 0 : unit === "/10" ? 1 : 0,
+      maximumFractionDigits: digits
     }) + unit;
     return stat(label, number, "", count === 1 ? "1 registro" : count + " registros");
   }
-  const score = current.score === null ? '<strong class="evolution-empty">Ainda sem dados</strong>' :
-    `<div class="evolution-ring" style="--progress:${current.score}%"><strong>${current.score}<small>/100</small></strong></div>`;
+  const scoreValue = current.score ?? 0;
+  const score = `<div class="evolution-ring" style="--progress:${scoreValue}%"><strong>${scoreValue}<small>/100</small></strong></div>`;
   const comparison = change === null ? "" : `<p>${change > 0 ? "+" : ""}${change} ${Math.abs(change) === 1 ? "ponto" : "pontos"} em relação aos 28 dias anteriores</p>`;
   const chart = weeks.map(week => `<li>
-    <b>${week.score === null ? "Sem dados" : ratio(week)}</b>
+    <b>${week.score === null ? "0" : ratio(week)}</b>
     <div aria-hidden="true"><span style="height:${week.score ?? 0}%"></span></div>
     <time datetime="${week.from}">${date(week.from).slice(0,5)}</time>
   </li>`).join("");
@@ -1079,11 +1083,11 @@ async function athleteReportsPage(box) {
         <p>${composition}</p>
         <details><summary>Como calculamos</summary>
           <p>Dividimos os treinos concluídos pelos publicados com data já passada e multiplicamos por 100. Arredondamos para o inteiro mais próximo. Excluímos descansos identificados, cancelamentos e treinos substituídos.</p>
-          <p>Parciais, não realizados e sem registro entram apenas no total previsto. A falta de registro não comprova que o treino deixou de acontecer. Sem nenhum resultado informado, não mostramos a pontuação.</p>
+          <p>Parciais, não realizados e sem registro entram apenas no total previsto. A falta de registro não comprova que o treino deixou de acontecer. Quando não há resultado informado, exibimos 0 como valor visual; isso não é uma pontuação calculada nem indica ausência de esforço.</p>
         </details>
       </section>
       <div class="stats-grid">
-        ${stat("Treinos concluídos", current.score === null ? "Sem dado" : current.completed, "", current.total === 1 ? "1 previsto" : current.total + " previstos")}
+        ${stat("Treinos concluídos", current.completed, "", current.total === 1 ? "1 previsto" : current.total + " previstos")}
         ${metric("Tempo em atividade", data.minutes, " min", 1)}
         ${metric("Distância registrada", data.km, " km", 3)}
         ${metric("Esforço percebido médio", data.effort, "/10", 1)}
@@ -1108,7 +1112,7 @@ async function athleteReportsPage(box) {
     }
     button.disabled = true;
     printWindow.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Preparando relatório</title><body><p role="status" style="font:16px Arial;padding:24px">Preparando seu relatório…</p></body></html>');
-    import("/assets/evolution-report.js").then(({ writeEvolutionReport }) => {
+    import("/assets/evolution-report.js?v=zero-display-1").then(({ writeEvolutionReport }) => {
       writeEvolutionReport(printWindow, { data, athleteName: user?.name || data.athleteName || "Atleta" });
     }).catch(() => {
       printWindow.close();

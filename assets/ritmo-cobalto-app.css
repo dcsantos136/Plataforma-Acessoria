@@ -182,12 +182,15 @@ button:disabled { opacity: .58; }
 .athlete-profile-summary strong, .athlete-profile-summary small { display: block; }
 .athlete-profile-summary strong { color: var(--navy); font: 700 18px/1.35 var(--title-font); }
 .athlete-profile-summary small { margin-top: 5px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.athlete-profile-summary .athlete-profile-placeholder { display: block; margin-top: 5px; color: var(--muted); font: 500 13px/1.5 var(--body-font); }
+.athlete-profile-summary small.athlete-profile-placeholder { color: var(--muted); font-size: 12px; }
 .athlete-profile-summary .panel-workout { width: 100%; margin: 0; }
 .athlete-profile-period-label { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 2px 0 9px; color: var(--muted); font-size: 14px; }
 .athlete-profile-period { min-width: 170px; }
 .athlete-profile-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); gap: 14px; }
 .athlete-profile-columns > .surface-card { min-width: 0; margin: 0; }
 .athlete-profile-empty { margin: 12px 0 0; color: var(--muted); line-height: 1.5; }
+.athlete-profile-columns .athlete-profile-placeholder { color: var(--muted); font-size: 13px; font-weight: 400; }
 .athlete-profile-week-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .athlete-profile-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .athlete-week-day { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 11px; background: #F8FAFE; }
@@ -201,7 +204,7 @@ button:disabled { opacity: .58; }
 .athlete-week-session .panel-workout > span:first-child { min-width: 0; }
 .athlete-week-session .panel-workout b, .athlete-week-session .panel-workout small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .athlete-profile-rest { display: grid; gap: 4px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.athlete-profile-rest strong { color: var(--muted); font-size: 13px; }
+.athlete-profile-rest strong { color: var(--muted); font-size: 12px; font-weight: 600; }
 .athlete-profile-privacy { margin-top: 14px; }
 .profile-editor-summary { min-height: 62px; }
 .profile-editor-body { border-color: var(--line); }

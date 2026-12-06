@@ -27,7 +27,7 @@ test("relatório apresenta os mesmos valores e situações enviados pela API da 
   assert.equal((html.match(/<tr>/g) || []).length, 5);
 });
 
-test("relatório marca medidas ausentes e estado sem amostra sem converter em zero", () => {
+test("relatório mostra zeros para medidas ausentes e identifica a falta de amostra", () => {
   const empty = {
     ...base,
     current:{from:"2026-11-09",to:"2026-12-06",total:0,completed:0,partial:0,missed:0,unknown:0,score:null},
@@ -36,7 +36,10 @@ test("relatório marca medidas ausentes e estado sem amostra sem converter em ze
   };
   const html = buildEvolutionReportHtml({ data:empty, athleteName:"Sem amostra" });
   assert.ok(html.includes("Ainda sem dados"));
-  assert.ok(html.includes("Sem dado"));
+  assert.ok(html.includes("0 min"));
+  assert.ok(html.includes("0 km"));
+  assert.ok(html.includes("0/10"));
+  assert.ok(html.includes("0<small>/100</small>"));
+  assert.ok(html.includes("O zero exibido quando falta uma medida é visual"));
   assert.ok(html.includes("Nenhum treino previsto no período."));
-  assert.ok(!html.includes("0<small>/100</small>"));
 });
