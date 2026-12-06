@@ -8,6 +8,8 @@ A identidade fica em uma tabela central users, que inclui e-mail, senha derivada
 
 As migrações migrations/0002_auth_and_trainer.sql e migrations/0003_role_profiles.sql criam sessões, vínculos, ciclos, treinos, feedbacks e perfis. A tabela base users vem da migração api/migrations/0001_create_users.sql.
 
+Fotos de perfil são armazenadas em S3 privado e entregues pela API autenticada. Consulte [configuração do bucket, permissões mínimas e secrets do Pages](docs/aws-s3-profile-photos.md) antes de habilitar esse fluxo. A ativação requer `migrations/0023_profile_photo_s3.sql` no D1 de produção e a configuração do ambiente Pages.
+
 ## Recursos do treinador
 
 - Visão geral com atletas, próximos treinos, sessões concluídas e distância registrada.

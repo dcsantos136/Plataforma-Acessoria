@@ -6,7 +6,9 @@
     "APP_BASE_URL": "https://vetrafit.com.br",
     "APP_ALTERNATE_ORIGIN": "https://plataforma-acessoria.pages.dev",
     "EMAIL_FROM": "Vetra <convites@vetrafit.com.br>",
-    "STRAVA_OAUTH_ORIGIN": "https://plataforma-acessoria.pages.dev"
+    "STRAVA_OAUTH_ORIGIN": "https://plataforma-acessoria.pages.dev",
+    "S3_BUCKET": "vetra-profile-images-637804394980",
+    "AWS_REGION": "us-east-2"
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "vetra-users", "database_id": "40ce28ae-e41c-498e-a916-940d9975375b" }

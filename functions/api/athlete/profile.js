@@ -4,7 +4,7 @@ export async function onRequestGet({request,env}) {
   const {user,error}=await requireUser(request,env,"atleta"); if(error) return error;
   const row=await env.DB.prepare("SELECT birth_date,weight_kg,height_cm,health_notes,health_data_consent_at,profile_completed_at,training_goal,goal_target_date,training_group,primary_modality,created_at FROM athlete_profiles WHERE user_id=?").bind(user.user_id).first();
   const coaches=await env.DB.prepare("SELECT u.id,u.name,u.gender,cp.organization,cp.specialty,cp.bio,ta.created_at AS linked_at FROM trainer_athletes ta JOIN users u ON u.id=ta.trainer_id LEFT JOIN coach_profiles cp ON cp.user_id=u.id WHERE ta.athlete_id=? AND ta.status='active' ORDER BY ta.created_at DESC").bind(user.user_id).all();
-  const hasPhoto=Boolean(await env.DB.prepare("SELECT 1 AS has_photo FROM users WHERE id=? AND profile_photo IS NOT NULL").bind(user.user_id).first());
+  const hasPhoto=Boolean(await env.DB.prepare("SELECT 1 AS has_photo FROM users WHERE id=? AND (profile_photo IS NOT NULL OR profile_photo_key IS NOT NULL)").bind(user.user_id).first());
   return reply({profile:row || {birth_date:null,weight_kg:null,height_cm:null,health_notes:"",health_data_consent_at:null,profile_completed_at:null,training_goal:"",goal_target_date:null,training_group:null,primary_modality:null,created_at:null},complete:Boolean(row?.profile_completed_at),gender:user.gender||"prefiro_nao_informar",hasPhoto,coaches:coaches.results||[]});
 }
 

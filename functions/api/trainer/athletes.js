@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "treinador(a)"); if (error) return error;
   if (new URL(request.url).searchParams.get("view") === "roster") {
     const [roster, invitations] = await Promise.all([
-      env.DB.prepare(`SELECT u.id,u.name,ta.status,u.profile_photo IS NOT NULL AS has_photo,
+      env.DB.prepare(`SELECT u.id,u.name,ta.status,(u.profile_photo IS NOT NULL OR u.profile_photo_key IS NOT NULL) AS has_photo,
         ap.health_data_consent_at IS NOT NULL AS profile_shared,
         CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,
         CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ta.training_level END AS training_level

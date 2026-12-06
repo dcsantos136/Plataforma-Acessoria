@@ -8,7 +8,7 @@ export async function onRequestGet({ request, env }) {
     env.DB.prepare("SELECT cp.organization,cp.specialty,cp.bio,cp.created_at,u.gender FROM coach_profiles cp JOIN users u ON u.id=cp.user_id WHERE cp.user_id=?").bind(user.user_id).first(),
     env.DB.prepare("SELECT COUNT(*) AS active_athletes FROM trainer_athletes WHERE trainer_id=? AND status='active'").bind(user.user_id).first(),
   ]);
-  const hasPhoto = Boolean(await env.DB.prepare("SELECT 1 AS has_photo FROM users WHERE id=? AND profile_photo IS NOT NULL").bind(user.user_id).first());
+  const hasPhoto = Boolean(await env.DB.prepare("SELECT 1 AS has_photo FROM users WHERE id=? AND (profile_photo IS NOT NULL OR profile_photo_key IS NOT NULL)").bind(user.user_id).first());
   return reply({ profile: profile || {}, hasPhoto, stats: { activeAthletes: Number(stats?.active_athletes || 0) } });
 }
 

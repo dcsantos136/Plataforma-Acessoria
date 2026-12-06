@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
     panelWorkouts(env.DB, user, periods.history, { history: true, athleteId }).all(),
     trainer ? env.DB.prepare(`SELECT u.id,u.name,
       CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,
-      u.profile_photo IS NOT NULL AS has_photo,ap.health_data_consent_at IS NOT NULL AS profile_shared
+      (u.profile_photo IS NOT NULL OR u.profile_photo_key IS NOT NULL) AS has_photo,ap.health_data_consent_at IS NOT NULL AS profile_shared
       FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id
       LEFT JOIN athlete_profiles ap ON ap.user_id=u.id
       WHERE ta.trainer_id=? AND ta.status='active' ORDER BY u.name COLLATE NOCASE,u.id`).bind(user.user_id).all() : null,

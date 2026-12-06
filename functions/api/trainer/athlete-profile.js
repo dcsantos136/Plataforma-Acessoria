@@ -7,7 +7,7 @@ export async function onRequestGet({ request, env }) {
   const athleteId = new URL(request.url).searchParams.get("id");
   if (!athleteId || athleteId.length > 80) return reply({ error: "Perfil não encontrado." }, 404);
   const today = panelToday();
-  const profile = await env.DB.prepare(`SELECT u.id,u.name,u.profile_photo IS NOT NULL AS has_photo,
+  const profile = await env.DB.prepare(`SELECT u.id,u.name,(u.profile_photo IS NOT NULL OR u.profile_photo_key IS NOT NULL) AS has_photo,
     ap.health_data_consent_at IS NOT NULL AS shared,
     CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ta.training_level END AS training_level,
     CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,

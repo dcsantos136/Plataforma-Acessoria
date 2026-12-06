@@ -3,7 +3,7 @@ import { parseJson, reply, requireUser, sameOrigin } from "../../_lib/auth.js";
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "atleta");
   if (error) return error;
-  const { results } = await env.DB.prepare(`SELECT u.id,u.name,u.profile_photo IS NOT NULL AS has_photo,
+    const { results } = await env.DB.prepare(`SELECT u.id,u.name,(u.profile_photo IS NOT NULL OR u.profile_photo_key IS NOT NULL) AS has_photo,
     COALESCE(a.name,NULLIF(TRIM(cp.organization),'')) AS organization,cp.specialty,cp.bio,ta.is_primary,ta.training_level
     FROM trainer_athletes ta JOIN users u ON u.id=ta.trainer_id
     LEFT JOIN coach_profiles cp ON cp.user_id=u.id
