@@ -233,8 +233,41 @@ function notificationDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("pt-BR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
 }
+const availabilityNotice = "weekly-availability";
+function setAvailabilityRead(account, read) {
+  const key = "vetra:availability-read:" + account.id;
+  try {
+    if (read) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
+  } catch {}
+}
+
+async function notificationList(limit, filter = "all") {
+  const account = user;
+  const [data, availability] = await Promise.all([
+    api("/api/notifications?limit=" + limit + "&offset=0&filter=" + filter),
+    account.role === "atleta" ? api("/api/athlete/availability").catch(() => null) : null
+  ]);
+  if (account !== user || !Array.isArray(availability?.days)) return data;
+  if (availability.days.length) {
+    setAvailabilityRead(account, false);
+    return data;
+  }
+  let read = false;
+  try { read = localStorage.getItem("vetra:availability-read:" + account.id) === "1"; } catch {}
+  if (!read) data.unreadCount = (data.unreadCount || 0) + 1;
+  if (!read || filter === "all") {
+    data.notifications = [{
+      id: availabilityNotice, title: "Defina sua disponibilidade semanal",
+      body: "Você ainda não informou os dias em que pode treinar. Selecione os dias na Agenda.",
+      resource_id: "", read_at: read
+    }, ...(data.notifications || [])];
+  }
+  return data;
+}
+
 function notificationItemsMarkup(items) {
-  return items.map(item => '<button type="button" class="notification-item '+(item.read_at?'is-read':'is-unread')+'" data-notification-id="'+esc(item.id)+'" data-notification-date="'+esc(item.context_date||'')+'" data-notification-workout="'+esc(item.resource_id)+'" aria-label="'+esc(item.title+'. '+item.body+(item.read_at?'. Lida':'. Não lida'))+'"><span class="notification-status" aria-hidden="true"></span><span class="notification-item-copy"><b>'+esc(item.title)+'</b><span>'+esc(item.body)+'</span><small>'+esc(item.actor_name||'Vetra')+' · '+esc(notificationDate(item.created_at))+'</small></span></button>').join("");
+  return items.map(item => '<button type="button" class="notification-item '+(item.read_at?'is-read':'is-unread')+'" data-notification-id="'+esc(item.id)+'" data-notification-date="'+esc(item.context_date||'')+'" data-notification-workout="'+esc(item.resource_id)+'" aria-label="'+esc(item.title+'. '+item.body+(item.read_at?'. Lida':'. Não lida'))+'"><span class="notification-status" aria-hidden="true"></span><span class="notification-item-copy"><b>'+esc(item.title)+'</b><span>'+esc(item.body)+'</span><small>'+esc(item.actor_name||'Vetra')+(item.created_at?' · '+esc(notificationDate(item.created_at)):' · Agenda')+'</small></span></button>').join("");
 }
 function notificationEmptyMarkup(filter) {
   return '<div class="notification-empty"><span aria-hidden="true">♧</span><b>'+(filter==="unread"?"Tudo em dia":"Nenhuma notificação ainda")+'</b><small>'+(filter==="unread"?"Não há avisos pendentes de leitura.":"Novos treinos e retornos aparecerão aqui.")+'</small></div>';
@@ -246,7 +279,7 @@ function renderNotificationPopover(items) {
 async function refreshNotificationBell() {
   if(!user)return;
   try{
-    const data=await api("/api/notifications?limit=8");
+    const data=await notificationList(8);
     notificationCount=data.unreadCount||0;
     const badge=$("#notification-badge"),button=$("#notifications-button");
     badge.textContent=notificationCount>99?"99+":String(notificationCount);badge.hidden=notificationCount===0;
@@ -256,6 +289,14 @@ async function refreshNotificationBell() {
 }
 async function openNotification(item) {
   $("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");
+  if (item.dataset.notificationId === availabilityNotice && panelIsAthlete()) {
+    setAvailabilityRead(user, true);
+    refreshNotificationBell();
+    const params = page === "calendar" ? viewParams() : new URLSearchParams();
+    params.set("availability","edit");
+    await navigate("calendar?" + params);
+    return;
+  }
   try{
     await api("/api/notifications",{method:"POST",body:JSON.stringify({action:"read",id:item.dataset.notificationId})});
     const date=item.dataset.notificationDate,workout=item.dataset.notificationWorkout;
@@ -267,7 +308,7 @@ async function openNotification(item) {
 }
 async function notificationsPage(box) {
   const filter=viewParams().get("filter")==="unread"?"unread":"all";
-  const data=await api("/api/notifications?limit=50&offset=0&filter="+filter);
+  const data=await notificationList(50, filter);
   notificationCount=data.unreadCount||0;
   const badge=$("#notification-badge"),button=$("#notifications-button");badge.textContent=notificationCount>99?"99+":String(notificationCount);badge.hidden=notificationCount===0;button.setAttribute("aria-label",notificationCount?"Notificações, "+notificationCount+" não lidas":"Notificações");
   const filters='<div class="notification-page-actions"><div class="tabs notification-filters" role="group" aria-label="Filtrar notificações"><button type="button" class="tab-button '+(filter==="all"?"active":"")+'" data-notification-filter="all" aria-pressed="'+String(filter==="all")+'">Todas</button><button type="button" class="tab-button '+(filter==="unread"?"active":"")+'" data-notification-filter="unread" aria-pressed="'+String(filter==="unread")+'">Não lidas'+(notificationCount?' ('+notificationCount+')':'')+'</button></div><button type="button" class="secondary-button notification-read-all" '+(notificationCount?"":"disabled")+'>Marcar todas como lidas</button></div>';
@@ -720,7 +761,7 @@ async function weekAgendaPage(box) {
   const back = panelCalendarBack({ ...context, athlete: selected }, localDate(first));
   box.innerHTML = back + panelHeading(athlete ? "Minha agenda" : "Agenda da turma", "Agenda da semana",
     athlete ? "Escolha um dia para consultar a sua programação." : "Veja as prescrições por dia e filtre por aluno.",
-    athlete ? "" : '<div class="panel-head-tools">' + (drafts.length ? '<button class="secondary-button" id="release-week">Publicar semana</button>' : '') +
+    athlete ? '<button type="button" class="secondary-button" id="agenda-availability">Selecionar dias de treino</button>' : '<div class="panel-head-tools">' + (drafts.length ? '<button class="secondary-button" id="release-week">Publicar semana</button>' : '') +
     '<button class="primary-button" id="new-workout">＋ Prescrever treino</button></div>') + taskNavigation("calendar","task-navigation-inline") +
     '<section class="surface-card agenda-week"><header class="agenda-week-head"><div><h2>' +
     esc(panelRange({ start: first, end: days[6] })) + '</h2><p>' +
@@ -731,7 +772,24 @@ async function weekAgendaPage(box) {
     '<div class="agenda-current"><header><h2>' + esc(dateText(day,{weekday:"long"})) + '</h2><p>' +
     esc(dateText(day,{day:"numeric",month:"long"}) + (athlete ? "" : " · " + sessions.length + (sessions.length === 1 ? " prescrição" : " prescrições"))) +
     '</p></header><div class="agenda-workouts">' + rows +
-    (athlete ? '<div id="agenda-inline-detail"></div>' : '') + '</div></div></section>';
+    (athlete ? '<div id="agenda-inline-detail"></div>' : '') + '</div></div></section>' +
+    (athlete ? availabilityCard : "");
+
+  if (athlete) {
+    const params = viewParams();
+    const editDays = params.get("availability") === "edit";
+    if (editDays) {
+      params.delete("availability");
+      history.replaceState(history.state, "", panelLink("calendar", params));
+    }
+    loadAvailability(box, false, editDays);
+    $("#agenda-availability",box).onclick = () => {
+      const card = $(".availability-editor-card",box);
+      $("[data-edit]",card)?.click();
+      card.scrollIntoView({block:"center"});
+      $("input, [data-retry]",card)?.focus();
+    };
+  }
 
   const showInline = async (workout, button) => {
     const target = $("#agenda-inline-detail", box);
@@ -934,7 +992,7 @@ function bindProfilePhoto(box,data){const input=$('#profile-photo-input',box),bu
 const availabilityCard = '<section class="surface-card availability-editor-card" aria-label="Disponibilidade semanal"></section>';
 const trainingDays = ["Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo"];
 
-async function loadAvailability(box, firstAccess = false) {
+async function loadAvailability(box, firstAccess = false, openEditor = false) {
   const card = $(".availability-editor-card", box);
   const later = '<button type="button" class="secondary-button" data-later>Definir depois</button>';
   card.innerHTML = '<p role="status">Carregando disponibilidade semanal…</p>';
@@ -943,7 +1001,7 @@ async function loadAvailability(box, firstAccess = false) {
     ({days} = await api("/api/athlete/availability"));
   } catch {
     card.innerHTML = '<p role="alert">Não foi possível carregar a disponibilidade.</p><div class="availability-actions"><button class="secondary-button" data-retry>Tentar novamente</button>' + (firstAccess ? later : '') + '</div>';
-    $("[data-retry]",card).onclick = () => loadAvailability(box, firstAccess);
+    $("[data-retry]",card).onclick = () => loadAvailability(box, firstAccess, openEditor);
     if (firstAccess) $("[data-later]",card).onclick = () => navigate("dashboard");
     return;
   }
@@ -1003,16 +1061,18 @@ async function loadAvailability(box, firstAccess = false) {
       try {
         ({days} = await api("/api/athlete/availability",{method:"PATCH",body:JSON.stringify({days:chosen})}));
         if (card.isConnected) summary(true);
+        refreshNotificationBell();
       } catch {
         for (const control of form.elements) control.disabled = false;
         status.textContent = "Não foi possível salvar. Sua seleção foi mantida. Tente novamente.";
         submit.focus();
       }
     };
+    if (openEditor) card.scrollIntoView({block:"start"});
     $("h2",card).focus();
   }
 
-  if (firstAccess && !days.length) edit();
+  if (openEditor || (firstAccess && !days.length)) edit();
   else summary(false);
 }
 async function athleteProfilePage(box){
@@ -1563,7 +1623,14 @@ document.addEventListener("click",async e=>{
  const item=e.target.closest(".notification-item");
  if(item){await openNotification(item);return;}
  const markAll=e.target.closest(".notification-read-all");
- if(markAll&&!markAll.disabled){try{await api("/api/notifications",{method:"POST",body:JSON.stringify({action:"read-all"})});await refreshNotificationBell();if(page==="notifications")await navigate(location.hash.slice(1));}catch(error){toast(error.message,true);}return;}
+ if(markAll&&!markAll.disabled){try{
+   const account = user;
+   const hasReminder = $(".notification-item[data-notification-id='weekly-availability']");
+   await api("/api/notifications",{method:"POST",body:JSON.stringify({action:"read-all"})});
+   if (hasReminder && account.role === "atleta") setAvailabilityRead(account,true);
+   await refreshNotificationBell();
+   if(page==="notifications")await navigate(location.hash.slice(1));
+ }catch(error){toast(error.message,true);}return;}
  if(e.target.closest(".notification-see-all")){$("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");location.hash="notifications";return;}
  const filter=e.target.closest("[data-notification-filter]");
  if(filter){location.hash=panelLink("notifications",{filter:filter.dataset.notificationFilter});return;}
