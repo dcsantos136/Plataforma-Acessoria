@@ -34,7 +34,7 @@
   widget.setAttribute("aria-label", "Assistente Vetra");
   widget.innerHTML = `
     <header class="vetra-chat-header"><div class="vetra-chat-avatar" aria-hidden="true">✳</div>
-      <div class="vetra-chat-title"><strong>Assistente Vetra</strong><small>Ajuda sobre a plataforma e sua rotina</small></div>
+      <div class="vetra-chat-title"><strong>Assistente Vetra</strong><small>Corrida e contexto de treino autorizado</small></div>
       <div class="vetra-chat-controls">
         <button class="vetra-chat-icon" type="button" data-action="history" aria-label="Ver conversas desta sessão" title="Conversas desta sessão">${svg("history")}</button>
         <button class="vetra-chat-icon" type="button" data-action="new" aria-label="Nova conversa" title="Nova conversa">${svg("plus")}</button>
@@ -42,7 +42,19 @@
         <button class="vetra-chat-icon" type="button" data-action="close" aria-label="Fechar assistente" title="Fechar">${svg("close")}</button>
       </div>
     </header>
-    <div class="vetra-chat-intro"><strong>Olá! Posso ajudar com informações da Vetra.</strong><p>Posso explicar como usar o app. Não consulto dados da sua conta.</p></div>
+    <div class="vetra-chat-intro"><strong>Olá! Posso ajudar com corrida e acompanhamento na Vetra.</strong><p>Com autorização, posso considerar registros recentes de treinos e comentários para destacar padrões. Não faço diagnóstico nem altero a prescrição.</p></div>
+    <div class="vetra-chat-context" data-context-panel hidden>
+      <div data-athlete-context hidden>
+        <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-consent><span>Permitir que o assistente use meus dados de treino</span></label>
+        <p data-context-athlete-note>Quando ativado, seu nome e até 16 registros combinados (máximo de 8 por tipo), com sessões, esforço e comentários dos últimos 90 dias, podem ser enviados à Cloudflare Workers AI (Qwen) para responder perguntas sobre seu histórico. Observações do perfil de saúde não são incluídas. Você pode revogar a autorização aqui.</p>
+      </div>
+      <div data-trainer-context hidden>
+        <label for="vetra-chat-athlete">Atleta autorizado para esta análise</label>
+        <select id="vetra-chat-athlete" data-context-athlete><option value="">Resposta geral, sem dados de atleta</option></select>
+        <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-include disabled><span>Incluir histórico e comentários autorizados nesta pergunta</span></label>
+        <p data-context-coach-note>Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Os dados são enviados à Cloudflare Workers AI (Qwen) apenas quando você marcar a opção para a pergunta.</p>
+      </div>
+    </div>
     <div class="vetra-chat-section" data-suggestions><p class="vetra-chat-section-label">Sugestões para começar</p>
       <div class="vetra-chat-cards">
         <button class="vetra-chat-card" type="button" data-prompt="Como funciona o acompanhamento na Vetra?">${svg("trend")}<span><strong>Acompanhamento</strong><small>Conheça o ciclo da Vetra.</small></span></button>
@@ -54,7 +66,7 @@
     <div class="vetra-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
     <p class="vetra-chat-status" role="status" aria-live="polite"></p>
     <div class="vetra-chat-composer"><form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="2" maxlength="1200" placeholder="Pergunte sobre treinos ou recursos..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
-      <p class="vetra-chat-disclaimer">A pergunta pode ser enviada ao Gemini. Evite dados pessoais ou de saúde. Histórico apenas nesta página.</p></div>
+      <p class="vetra-chat-disclaimer">A Cloudflare Workers AI processa a pergunta e as fontes usadas. Dados pessoais de treino só entram conforme as autorizações acima. Não use a resposta como diagnóstico nem como alteração automática do treino.</p></div>
     <div class="vetra-chat-history" hidden><strong>Conversas desta sessão</strong><div data-history-list></div></div>`;
   document.body.append(launcher, widget);
   const input = widget.querySelector(".vetra-chat-input");
@@ -66,6 +78,86 @@
   const coachView = document.querySelector("#coach-view");
   const historyButton = widget.querySelector('[data-action="history"]');
   const focusInput = () => input.focus({ preventScroll: true });
+  const contextPanel = widget.querySelector("[data-context-panel]");
+  const athleteContextPanel = widget.querySelector("[data-athlete-context]");
+  const trainerContextPanel = widget.querySelector("[data-trainer-context]");
+  const contextConsent = widget.querySelector("[data-context-consent]");
+  const contextAthlete = widget.querySelector("[data-context-athlete]");
+  const contextInclude = widget.querySelector("[data-context-include]");
+  const contextAthleteNote = widget.querySelector("[data-context-athlete-note]");
+  const contextCoachNote = widget.querySelector("[data-context-coach-note]");
+  let contextSettings = null;
+  let contextSettingsLoading = false;
+  async function loadContextSettings(force = false) {
+    if (contextSettingsLoading || (contextSettings && !force)) return;
+    contextSettingsLoading = true;
+    try {
+      const response = await fetch("/api/assistant/context", { credentials: "same-origin", cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Não foi possível carregar as permissões de contexto.");
+      contextSettings = data;
+      athleteContextPanel.hidden = data.role !== "atleta";
+      trainerContextPanel.hidden = data.role !== "treinador(a)";
+      contextPanel.hidden = !["atleta", "treinador(a)"].includes(data.role);
+      if (data.role === "atleta") {
+        contextConsent.checked = Boolean(data.contextConsent);
+        contextConsent.disabled = !data.contextEnabled;
+        if (!data.contextEnabled) contextAthleteNote.textContent = "O uso de contexto pessoal está desabilitado neste ambiente. O assistente ainda pode responder perguntas gerais sem consultar seus registros.";
+      }
+      if (data.role === "treinador(a)") {
+        contextAthlete.replaceChildren();
+        const general = document.createElement("option");
+        general.value = "";
+        general.textContent = "Resposta geral, sem contexto privado";
+        contextAthlete.append(general);
+        for (const athlete of data.athletes || []) {
+          const option = document.createElement("option");
+          option.value = athlete.id;
+          option.textContent = athlete.name;
+          contextAthlete.append(option);
+        }
+        contextCoachNote.textContent = (data.athletes || []).length
+          ? "Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Até 16 registros combinados (máximo de 8 por tipo), dos últimos 90 dias, serão enviados à Cloudflare Workers AI (Qwen) apenas quando você marcar a opção para a pergunta."
+          : data.contextEnabled
+            ? "Nenhum atleta vinculado autorizou o uso de contexto no assistente. Você ainda pode fazer perguntas gerais sem dados pessoais."
+            : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";
+        contextAthlete.disabled = !data.contextEnabled;
+        contextInclude.checked = false;
+        contextInclude.disabled = true;
+      }
+    } catch (error) {
+      contextSettings = null;
+      contextPanel.hidden = true;
+      status.textContent = error.message || "Não foi possível carregar as permissões de contexto.";
+    } finally {
+      contextSettingsLoading = false;
+    }
+  }
+  contextConsent.addEventListener("change", async () => {
+    const requested = contextConsent.checked;
+    contextConsent.disabled = true;
+    try {
+      const response = await fetch("/api/assistant/context", {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ allowContext: requested })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Não foi possível salvar sua autorização.");
+      if (contextSettings) contextSettings.contextConsent = Boolean(data.contextConsent);
+      status.textContent = data.contextConsent
+        ? "Autorização salva. Seu contexto só será usado em perguntas sobre seu histórico."
+        : "Autorização revogada. Seus dados não serão incluídos nas respostas do assistente.";
+    } catch (error) {
+      contextConsent.checked = !requested;
+      status.textContent = error.message || "Não foi possível salvar sua autorização.";
+    } finally {
+      contextConsent.disabled = false;
+    }
+  });
+  contextAthlete.addEventListener("change", () => {
+    contextInclude.checked = false;
+    contextInclude.disabled = !contextAthlete.value;
+  });
   function showHistory(visible) {
     historyPanel.hidden = !visible;
     historyButton.setAttribute("aria-expanded", String(visible));
@@ -89,7 +181,8 @@
   }
   function syncVisibility() {
     launcher.hidden = !coachView || coachView.hidden;
-    if (launcher.hidden) { close(); resetSession(); }
+    if (launcher.hidden) { close(); resetSession(); contextSettings = null; contextPanel.hidden = true; }
+    else if (!contextSettings) loadContextSettings();
   }
   if (coachView) new MutationObserver(syncVisibility).observe(coachView, { attributes: true, attributeFilter: ["hidden"] });
   syncVisibility();
@@ -145,7 +238,7 @@
   viewport?.addEventListener("resize", fitChat);
   viewport?.addEventListener("scroll", fitChat);
   window.addEventListener("resize", fitChat);
-  function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); fitChat(); focusInput(); }
+  function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); loadContextSettings(true); fitChat(); focusInput(); }
   function close() { widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
   function newConversation() { if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   async function ask(question, retry = false) {
@@ -160,7 +253,12 @@
     const pending = document.createElement("p"); pending.className = "vetra-chat-pending"; pending.textContent = "Preparando resposta…"; messages.append(pending); messages.scrollTop = messages.scrollHeight;
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
-      const response = await fetch("/api/assistant/chat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text }), signal: controller.signal });
+      const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
+        ? contextConsent.checked
+        : contextSettings?.contextEnabled && contextSettings?.role === "treinador(a)" && contextInclude.checked && Boolean(contextAthlete.value);
+      const requestBody = { message: text, includeContext };
+      if (contextSettings?.role === "treinador(a)" && includeContext) requestBody.athleteId = contextAthlete.value;
+      const response = await fetch("/api/assistant/chat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(requestBody), signal: controller.signal });
       const result = await response.json().catch(() => ({}));
       if (activeRequest !== controller) return;
       if (response.status === 401 || response.status === 403) resetSession();
