@@ -621,7 +621,7 @@ async function athleteSharedProfilePage(box) {
     return '<article class="athlete-week-day"><h3>' + esc(dayTitle) + '</h3>' + content + '</article>';
   }).join("");
   box.innerHTML = panelBack(back, "Voltar aos atletas") + panelHeading("Perfil do aluno", "Perfil do atleta", "Acompanhamento do vínculo ativo.",
-    '<div class="panel-head-tools"><a class="secondary-button" href="' + esc(workoutsLink) + '">Ver treinos</a><a class="primary-button" href="' + esc(feedbackLink) + '">Enviar feedback</a><a class="primary-button" href="#calculator?athlete=' + encodeURIComponent(athleteId) + '">Avaliação de corrida</a></div>') +
+    '<div class="panel-head-tools"><a class="secondary-button" href="' + esc(workoutsLink) + '">Ver treinos</a><a class="primary-button" href="' + esc(panelLink("conversations", {startAthlete:athleteId})) + '">Enviar mensagem</a><a class="primary-button" href="' + esc(feedbackLink) + '">Enviar feedback</a><a class="primary-button" href="#calculator?athlete=' + encodeURIComponent(athleteId) + '">Avaliação de corrida</a></div>') +
     '<section class="surface-card panel-profile-hero athlete-profile-identity">' + panelAvatar(profile) +
     '<div><h2>' + esc(profile.name) + '</h2><p>' + esc(profile.shared ? (profile.training_group || "Turma não informada") : "Turma não compartilhada") +
     '</p><p>Treinador responsável: ' + esc(profile.trainer_name||"Não definido") +
@@ -661,7 +661,8 @@ async function coachesPage(box) {
   const coach = id ? coaches.find(profile => profile.id === id) : null;
   if (id) {
     box.innerHTML = panelBack("#coaches", "Voltar aos treinadores") + (coach ?
-      panelHeading("Meu treinador", "Perfil do treinador", "Ficha profissional") + '<section class="surface-card panel-profile-hero">' + panelAvatar(coach) +
+      panelHeading("Meu treinador", "Perfil do treinador", "Ficha profissional",
+      '<a class="primary-button" href="' + esc(panelLink("conversations", {startTrainer:coach.id})) + '">Enviar mensagem</a>') + '<section class="surface-card panel-profile-hero">' + panelAvatar(coach) +
       '<div><h2>' + esc(coach.name) + '</h2><p>' + (coach.is_primary ? "Treinador responsável" : "Vínculo ativo") + '</p></div></section>' +
       panelProfileFields([["Assessoria", coach.organization || null], ["Especialidade", coach.specialty || null], ["Apresentação", coach.bio || null], ["Vínculo atual", coach.is_primary ? "Responsável pelo acompanhamento" : "Treinador vinculado"], ["Meu nível com este treinador", trainingLevels[coach.training_level]]]) :
       heading("Perfil indisponível", "Consultas estão disponíveis para treinadores com vínculo ativo."));
@@ -731,8 +732,8 @@ function updateConversationBadge(total){const badge=$("#conversations-count",$("
 async function conversationsPage(box){
   const route=location.hash,params=viewParams();box.innerHTML='<p class="roster-loading" role="status">Carregando conversas…</p>';
   let data=await api("/api/conversations");if(location.hash!==route)return;
-  const startWorkout=params.get("startWorkout"),startSession=params.get("startSession"),startAthlete=params.get("startAthlete");
-  if(startWorkout||startSession||startAthlete){const payload=startWorkout?{contextType:"workout",workoutId:startWorkout}:startSession?{contextType:"running_session",sessionId:startSession}:{contextType:"general",athleteId:startAthlete};const result=await api("/api/conversations",{method:"POST",body:JSON.stringify(payload)});if(location.hash!==route)return;history.replaceState(history.state,"",panelLink("conversations",{id:result.conversation.id}));return conversationsPage(box);}
+  const startWorkout=params.get("startWorkout"),startSession=params.get("startSession"),startAthlete=params.get("startAthlete"),startTrainer=params.get("startTrainer");
+  if(startWorkout||startSession||startAthlete||startTrainer){const payload=startWorkout?{contextType:"workout",workoutId:startWorkout}:startSession?{contextType:"running_session",sessionId:startSession}:startTrainer?{contextType:"general",trainerId:startTrainer}:{contextType:"general",athleteId:startAthlete};const result=await api("/api/conversations",{method:"POST",body:JSON.stringify(payload)});if(location.hash!==route)return;history.replaceState(history.state,"",panelLink("conversations",{id:result.conversation.id}));return conversationsPage(box);}
   let activeId=params.get("id");if(!data.conversations.some(item=>item.id===activeId))activeId=data.conversations[0]?.id||"";
   box.innerHTML=heading("Conversas",user.role==="atleta"?"Fale com seu treinador sobre um treino ou inicie uma conversa geral.":"Acompanhe as mensagens dos atletas vinculados à sua equipe.")+
     '<div class="conversation-toolbar"><span class="conversation-unread-summary" role="status"></span><button type="button" class="primary-button" id="new-conversation" '+(data.contacts.length?"":"disabled")+'>＋ Nova conversa geral</button></div>'+
