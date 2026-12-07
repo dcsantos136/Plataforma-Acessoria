@@ -9,14 +9,23 @@ export async function onRequestGet({ request, env }) {
   const limit = Number.isInteger(requestedLimit) ? Math.max(1,Math.min(requestedLimit,100)) : 8;
   const requestedOffset=Number(url.searchParams.get("offset"));
   const offset=Number.isInteger(requestedOffset)?Math.max(0,Math.min(requestedOffset,1000000)):0;
+  const now=new Date().toISOString();
   const [rows,count] = await Promise.all([
     env.DB.prepare(`SELECT n.id,n.type,n.title,n.body,n.resource_type,n.resource_id,n.context_date,n.created_at,n.read_at,
-      a.name AS actor_name
+      a.name AS actor_name,a.role AS actor_role
       FROM notifications n LEFT JOIN users a ON a.id=n.actor_user_id
       WHERE n.recipient_user_id=? AND (?=0 OR n.read_at IS NULL)
-      ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?`).bind(user.user_id,unreadOnly?1:0,limit+1,offset).all(),
-    env.DB.prepare("SELECT COUNT(*) AS count FROM notifications WHERE recipient_user_id=? AND read_at IS NULL")
-      .bind(user.user_id).first(),
+        AND (n.type<>'conversation_message' OR EXISTS (
+          SELECT 1 FROM conversations c JOIN trainer_athletes ta
+            ON ta.trainer_id=c.trainer_id AND ta.athlete_id=c.athlete_id AND ta.status='active'
+          WHERE c.id=n.resource_id AND c.retention_expires_at>? AND (c.athlete_id=? OR c.trainer_id=?)))
+      ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?`).bind(user.user_id,unreadOnly?1:0,now,user.user_id,user.user_id,limit+1,offset).all(),
+    env.DB.prepare(`SELECT COUNT(*) AS count FROM notifications n WHERE n.recipient_user_id=? AND n.read_at IS NULL
+        AND (n.type<>'conversation_message' OR EXISTS (
+          SELECT 1 FROM conversations c JOIN trainer_athletes ta
+            ON ta.trainer_id=c.trainer_id AND ta.athlete_id=c.athlete_id AND ta.status='active'
+          WHERE c.id=n.resource_id AND c.retention_expires_at>? AND (c.athlete_id=? OR c.trainer_id=?)))`)
+      .bind(user.user_id,now,user.user_id,user.user_id).first(),
   ]);
   const notifications=rows.results||[];
   const hasMore=notifications.length>limit;
