@@ -1475,7 +1475,7 @@ async function teamPage(box) {
   const allRows = [...athletes,...inviteRows];
   const options = (items,value,label) => '<option value="">'+label+'</option>' + items.map(item =>
     '<option value="'+esc(value(item))+'">'+esc(item.name)+'</option>').join("");
-  let selectedView = ["table","cards","groups"].includes(saved.get("view")) ? saved.get("view") : "table";
+  const selectedView = "cards";
   const coachPicker = data.assessments?.length > 1 ? '<label for="roster-assessment">Assessoria<select class="filter-select" id="roster-assessment">'+
     data.assessments.map(item=>'<option value="'+esc(item.id)+'" '+(item.id===data.assessment.id?"selected":"")+'>'+esc(item.name)+'</option>').join("")+'</select></label>' : '';
   box.innerHTML = '<div class="roster-page">' + panelBack("#dashboard", "Voltar ao painel") +
@@ -1489,9 +1489,7 @@ async function teamPage(box) {
       '<label for="athlete-coach">Treinador responsável<select class="filter-select" id="athlete-coach">'+options(coaches,item=>item.id,"Todos os treinadores")+'</select></label>'+
       '<label for="athlete-status">Situação<select class="filter-select" id="athlete-status"><option value="">Todas</option><option value="active">Vínculo ativo</option><option value="pending">Vínculo pendente</option><option value="invitation_pending">Convite aguardando aceite</option><option value="inactive">Vínculo inativo</option></select></label></div>'+
     '<nav class="roster-view-tabs" aria-label="Visualização da carteira">'+
-      '<button type="button" data-roster-view="table" aria-pressed="'+(selectedView==="table")+'">1 · Lista compacta</button>'+
-      '<button type="button" data-roster-view="cards" aria-pressed="'+(selectedView==="cards")+'">2 · Cards de perfil</button>'+
-      '<button type="button" data-roster-view="groups" aria-pressed="'+(selectedView==="groups")+'">3 · Turmas e vínculos</button></nav>'+
+      '<button type="button" data-roster-view="cards" aria-pressed="true">2 · Cards de perfil</button></nav>'+
     '<section class="roster-mode" id="athlete-grid" aria-live="polite"></section></div>';
   const search = $("#athlete-search", box), group = $("#athlete-group", box), coach = $("#athlete-coach", box), status = $("#athlete-status", box), grid = $("#athlete-grid", box), summary = $("#roster-summary", box);
   search.value = saved.get("q") || ""; group.value=saved.get("group")||""; coach.value=saved.get("coach")||""; status.value=saved.get("status")||"";
@@ -1522,16 +1520,11 @@ async function teamPage(box) {
     summary.innerHTML='<span><strong>'+athletes.filter(item=>item.status==="active").length+'</strong> atletas ativos</span><span><strong>'+new Set(athletes.filter(item=>item.training_group).map(item=>item.training_group)).size+'</strong> turmas compartilhadas</span><span><strong>'+invitations.length+'</strong> convites pendentes</span><span>'+rows.length+' resultados</span>';
     const noResults=panelEmpty(q||group.value||coach.value||status.value?"Nenhum resultado encontrado":"Nenhum atleta nesta carteira",
       q||group.value||coach.value||status.value?"Ajuste a busca ou os filtros para ampliar a consulta.":"Convide um atleta ou confira a assessoria selecionada.");
-    const compact=()=>'<h2 class="roster-section-title">Lista de atletas</h2><div class="roster-table-wrap"><table class="roster-table"><thead><tr><th>Atleta</th><th>Turma</th><th>Treinador responsável</th><th>Situação</th><th>Ação</th></tr></thead><tbody>'+rows.map(person=>'<tr><td data-label="Atleta"><div class="roster-table-athlete">'+panelAvatar(person)+'<span><strong>'+esc(person.name)+'</strong><small>'+esc(person.email||"E-mail não disponível")+'</small></span></div></td><td data-label="Turma">'+esc(person.training_group||"Não compartilhada")+'</td><td data-label="Treinador responsável">'+esc(person.trainer_name||"Não definido")+'</td><td data-label="Situação">'+statusPill(person)+'</td><td data-label="Ação">'+profileAction(person,"Ver perfil")+'</td></tr>').join("")+'</tbody></table></div>';
-    const cards=()=>'<h2 class="roster-section-title">Perfis recentes</h2><div class="roster-card-grid">'+rows.map(person=>'<article class="surface-card roster-athlete-card"><div class="roster-athlete-identity">'+panelAvatar(person)+'<div><h3>'+esc(person.name)+'</h3><p>'+esc(person.training_group||"Turma não compartilhada")+' · '+esc(person.trainer_name||"Treinador não definido")+'</p></div></div><div class="roster-card-footer">'+statusPill(person)+profileAction(person,"Perfil")+'</div></article>').join("")+'</div>';
-    const groups=new Map();for(const person of rows){const key=person.is_invitation?"Convites pendentes":person.training_group||"Turma não compartilhada";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(person);}
-    const byGroup=()=>'<h2 class="roster-section-title">Turmas e alunos vinculados</h2><div class="roster-group-grid">'+[...groups].sort(([a],[b])=>a.localeCompare(b,"pt-BR")).map(([name,people])=>'<section class="surface-card roster-group-card"><div class="surface-head"><h2>'+ (name==="Convites pendentes"?esc(name):'Turma '+esc(name))+'</h2><span class="week-title">'+people.length+' vínculos</span></div><ul>'+people.map(person=>'<li><div><strong>'+esc(person.name)+'</strong><small>'+esc(person.trainer_name||"Treinador não definido")+' · '+personStatus(person)+'</small></div>'+profileAction(person,"Abrir")+'</li>').join("")+'</ul></section>').join("")+'</div>';
-    grid.innerHTML=rows.length?(selectedView==="cards"?cards():selectedView==="groups"?byGroup():compact()):noResults;
-    $$('[data-roster-view]',box).forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.rosterView===selectedView)));
+    const cards=()=>'<h2 class="roster-section-title">Cards de perfil</h2><div class="roster-card-grid">'+rows.map(person=>'<article class="surface-card roster-athlete-card"><div class="roster-athlete-identity">'+panelAvatar(person)+'<div><h3>'+esc(person.name)+'</h3><p>'+esc(person.training_group||"Turma não compartilhada")+' · '+esc(person.trainer_name||"Treinador não definido")+'</p></div></div><div class="roster-card-footer">'+statusPill(person)+profileAction(person,"Perfil")+'</div></article>').join("")+'</div>';
+    grid.innerHTML=rows.length?cards():noResults;
     $$('.roster-invite-actions button',box).forEach(button=>button.onclick=()=>{const invite=invitations.find(item=>item.id===button.parentElement.dataset.invite);if(invite)openAthlete(invite,button.dataset.action);});
   }
   search.oninput = draw;group.onchange=draw;coach.onchange=draw;status.onchange=draw;
-  $$('[data-roster-view]',box).forEach(button=>button.onclick=()=>{selectedView=button.dataset.rosterView;draw();});
   $("#add-athlete", box).onclick = () => openAthlete();
   draw();
 }
