@@ -8,7 +8,8 @@
     "EMAIL_FROM": "Vetra <convites@vetrafit.com.br>",
     "STRAVA_OAUTH_ORIGIN": "https://plataforma-acessoria.pages.dev",
     "S3_BUCKET": "vetra-profile-images-637804394980",
-    "AWS_REGION": "us-east-2"
+    "AWS_REGION": "us-east-2",
+    "ASSISTANT_PERSONAL_CONTEXT_ENABLED": "true"
   },
   "ai": { "binding": "AI" },
   "d1_databases": [

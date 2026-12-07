@@ -102,14 +102,53 @@ export async function loadAuthorizedAssistantContext(env, user, athleteId) {
     comment: cleanComment(row.comment)
   }));
 
+  const plannedWorkoutScope = user.role === "atleta"
+    ? "w.athlete_id=? AND w.status='released' AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')"
+    : "w.athlete_id=? AND w.trainer_id=? AND w.status IN ('planned','released') AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')";
+  const plannedWorkoutBindings = user.role === "atleta" ? [athlete.id] : [athlete.id, trainerId];
+  const upcomingWorkouts = await env.DB.prepare(`SELECT w.workout_date,w.title,w.prescription,w.duration_minutes,w.distance_km,w.status
+    FROM workouts w WHERE ${plannedWorkoutScope} AND w.cancelled_at IS NULL
+      AND date(w.workout_date)>=date('now') AND date(w.workout_date)<=date('now','+14 days')
+      AND (lower(w.modality) LIKE '%corrid%' OR lower(w.modality)='running')
+    ORDER BY w.workout_date,w.created_at LIMIT 8`).bind(...plannedWorkoutBindings).all();
+
+  const upcomingRunning = await env.DB.prepare(`SELECT s.workout_date,s.title,s.session_type,s.duration_minutes,
+      s.blocks_text,s.intensity_text,s.pace_fast_seconds_per_km,s.pace_slow_seconds_per_km,s.notes
+    FROM running_publication_sessions s
+    JOIN running_publications p ON p.id=s.publication_id AND p.published_at IS NOT NULL
+    WHERE ${runningScope} AND date(s.workout_date)>=date('now') AND date(s.workout_date)<=date('now','+14 days')
+      AND p.version=(SELECT MAX(latest.version) FROM running_publications latest
+        WHERE latest.athlete_id=p.athlete_id AND latest.trainer_id=p.trainer_id AND latest.week_start=p.week_start AND latest.published_at IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM running_session_reports r WHERE r.session_id=s.id)
+    ORDER BY s.workout_date,s.position LIMIT 8`).bind(...runningBindings).all();
+
+  const agenda = [
+    ...(upcomingWorkouts.results || []).map(row => ({
+      date: row.workout_date, session: String(row.title || "Corrida").slice(0, 100),
+      status: row.status === "planned" ? "rascunho do treinador" : "publicado",
+      prescription: String(row.prescription || "").slice(0, 500),
+      durationMinutes: row.duration_minutes == null ? null : Number(row.duration_minutes),
+      distanceKm: row.distance_km == null ? null : Number(row.distance_km)
+    })),
+    ...(upcomingRunning.results || []).map(row => ({
+      date: row.workout_date, session: String(row.title || row.session_type || "Corrida").slice(0, 100),
+      status: "publicado", sessionType: row.session_type, durationMinutes: Number(row.duration_minutes),
+      blocks: String(row.blocks_text || "").slice(0, 500), intensity: String(row.intensity_text || "").slice(0, 300),
+      paceSecondsPerKm: row.pace_fast_seconds_per_km == null ? null : [Number(row.pace_fast_seconds_per_km), Number(row.pace_slow_seconds_per_km)],
+      notes: String(row.notes || "").slice(0, 300)
+    }))
+  ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
+
   return {
     status: "ok",
     data: {
       athleteName: athlete.name,
       trainerName: user.role === "treinador(a)" ? user.name : trainerName,
       periodDays: 90,
+      agendaDays: 14,
       workouts,
-      runningReports: plannedRunning
+      runningReports: plannedRunning,
+      agenda
     }
   };
 }
@@ -118,11 +157,13 @@ export function formatAssistantContext(context) {
   const parts = [
     `Nome do atleta: ${context.athleteName}`,
     context.trainerName ? `Treinador autenticado: ${context.trainerName}` : "",
-    `Janela consultada: últimos ${context.periodDays} dias. Os registros abaixo são relatos e dados do app, não uma avaliação clínica.`,
+    `Histórico: últimos ${context.periodDays} dias. Agenda: hoje e próximos ${context.agendaDays} dias. Registros concluídos/relatados são fatos registrados; itens da agenda são sessões previstas, não prova de execução. Os dados abaixo não são avaliação clínica.`,
     "Execuções registradas:",
     JSON.stringify(context.workouts),
     "Sessões publicadas de corrida com relato:",
-    JSON.stringify(context.runningReports)
+    JSON.stringify(context.runningReports),
+    "Agenda futura (somente sessões dentro do acesso autorizado; rascunhos são visíveis apenas ao treinador):",
+    JSON.stringify(context.agenda)
   ].filter(Boolean);
   return parts.join("\n").slice(0, 9000);
 }
