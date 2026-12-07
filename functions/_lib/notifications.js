@@ -65,7 +65,7 @@ export async function notifyWorkoutFeedbackReply(env, feedbackId, trainerId, bod
     ON CONFLICT(recipient_user_id,type,resource_id) DO UPDATE SET
       actor_user_id=excluded.actor_user_id,title=excluded.title,body=excluded.body,
       context_date=excluded.context_date,created_at=excluded.created_at,read_at=NULL`)
-    .bind(notificationId(),context.athlete_id,trainerId,"Seu treinador respondeu",
+    .bind(notificationId(),context.athlete_id,trainerId,context.trainer_name+" respondeu",
       context.trainer_name+" respondeu ao seu relato de “"+context.title+"”.",
       context.workout_id,context.workout_date,now).run();
 }

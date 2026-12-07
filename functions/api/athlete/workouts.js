@@ -77,7 +77,8 @@ export async function onRequestGet({ request, env }) {
     const availability = url.searchParams.get("source") === "file"
       ? "w.status='released'"
       : "w.status IN ('released','completed') AND NOT EXISTS (SELECT 1 FROM workout_file_imports i WHERE i.workout_id=w.id)";
-    rows = await env.DB.prepare(`SELECT w.id,w.workout_date,w.title,w.modality,w.status FROM workouts w
+    rows = await env.DB.prepare(`SELECT w.id,w.workout_date,w.title,w.modality,w.status,t.name AS trainer_name FROM workouts w
+      JOIN users t ON t.id=w.trainer_id
       WHERE w.athlete_id=? AND ${availability} AND w.cancelled_at IS NULL AND w.workout_date=?
       ORDER BY w.created_at DESC LIMIT 30`).bind(user.user_id, activityDate).all();
   } else if (view === "history") {
@@ -104,7 +105,10 @@ export async function onRequestGet({ request, env }) {
     rows.results=[...(rows.results||[]),...(runningRows.results||[])].sort((a,b)=>a.workout_date.localeCompare(b.workout_date)||String(a.title||"").localeCompare(String(b.title||"")));
   }
 
-  return reply({ workouts: rows.results || [], view, start });
+  const coaches=await env.DB.prepare(`SELECT u.name FROM trainer_athletes ta JOIN users u ON u.id=ta.trainer_id
+    WHERE ta.athlete_id=? AND ta.status='active' ORDER BY ta.is_primary DESC,u.name COLLATE NOCASE,u.id`).bind(user.user_id).all();
+  const trainerNames=(coaches.results||[]).map(coach=>coach.name);
+  return reply({ workouts: rows.results || [], view, start, trainerName:trainerNames[0]||null, trainerNames });
 }
 
 export async function onRequestPatch({ request, env }) {

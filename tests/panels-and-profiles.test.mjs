@@ -266,7 +266,10 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert.equal(fullReport.effort,0);
   assert.equal(fullReport.athlete_comment,"Não consegui sair.");
   assert.equal(fullReport.recorded_duration,null);
-  assert.equal((await (await call(athleteFeedback,"ana")).json()).feedback.find(x=>x.workout_id===reportId).effort,0);
+  const athleteFeedbackData=await (await call(athleteFeedback,"ana")).json();
+  assert.equal(athleteFeedbackData.feedback.find(x=>x.workout_id===reportId).effort,0);
+  assert.equal(athleteFeedbackData.trainerName,"Carlos");
+  assert.equal(athleteFeedbackData.feedback.find(x=>x.workout_id===reportId).trainer_name,"Carlos");
   assert.equal((await (await call(trainerFeedback,"coachA")).json()).feedback.find(x=>x.id===fullReport.feedback_id).effort,0);
   const athleteFeedbackForCoach = await (await call(trainerFeedback,"coachA","athlete=ana")).json();
   assert(athleteFeedbackForCoach.feedback.length > 0);

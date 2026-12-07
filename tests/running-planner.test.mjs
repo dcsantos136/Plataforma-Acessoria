@@ -122,7 +122,7 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   assert.deepEqual(athleteCalendar.workouts.filter(w=>w.source==="running_planner").map(w=>w.id).sort(),weekData.sessions.map(s=>s.id).sort());
   const athleteUpcoming=await (await athleteWorkoutsApi.onRequestGet({request:req("/api/athlete/workouts?view=upcoming","athlete"),env})).json();
   assert.deepEqual(athleteUpcoming.workouts.filter(w=>w.source==="running_planner").map(w=>w.id).sort(),weekData.sessions.map(s=>s.id).sort());
-  const otherWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"otherAthlete"),env});assert.deepEqual(await otherWeek.json(),{publication:null,sessions:[]});
+  const otherWeek=await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"otherAthlete"),env});assert.deepEqual(await otherWeek.json(),{publication:null,sessions:[],trainerName:null,trainerNames:[]});
   assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.athlete,"athlete"),env})).status,403);
   const sessionId=weekData.sessions[1].id;
   assert.equal((await post("/api/athlete/running-week","coach",{sessionId,outcome:"replaced"},athleteApi)).status,403);
