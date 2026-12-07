@@ -6,6 +6,7 @@ import { sha256 } from "../functions/_lib/auth.js";
 import { panelPeriods, panelToday, shiftPanelDate } from "../functions/_lib/panel.js";
 import { onRequestGet as panel } from "../functions/api/panel.js";
 import { onRequestGet as athleteProfile } from "../functions/api/trainer/athlete-profile.js";
+import { onRequestGet as athleteRoster } from "../functions/api/trainer/athletes.js";
 import { onRequestGet as coaches, onRequestPatch as setCoach } from "../functions/api/athlete/coaches.js";
 import { onRequestPatch as setLevel } from "../functions/api/trainer/athlete-level.js";
 import { onRequestGet as workoutDetail } from "../functions/api/workout-detail.js";
@@ -64,7 +65,12 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
     UPDATE athlete_profiles SET health_data_consent_at='2026-01-01' WHERE user_id='ana';
     UPDATE coach_profiles SET organization='Nome anterior',specialty='Corrida',bio='Treinador' WHERE user_id='coachA';
     INSERT INTO assessments(id,name,owner_user_id) VALUES ('team','Horizonte','coachA');
-    INSERT INTO assessment_trainers(assessment_id,trainer_id,member_role,status) VALUES ('team','coachA','owner','active');`);
+    INSERT INTO assessment_trainers(assessment_id,trainer_id,member_role,status) VALUES
+      ('team','coachA','owner','active'),('team','coachB','trainer','active');
+    INSERT INTO assessments(id,name,owner_user_id) VALUES ('other-team','Outra','coachC');
+    INSERT INTO assessment_trainers(assessment_id,trainer_id,member_role,status) VALUES ('other-team','coachC','owner','active');
+    INSERT INTO trainer_athletes(trainer_id,athlete_id,status) VALUES ('coachC','clara','active');
+`);
 
   const today = panelToday(), yesterday = shiftPanelDate(today, -1);
   const { week } = panelPeriods(new URLSearchParams(), today);
@@ -130,7 +136,7 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   const shared = await (await call(athleteProfile, "coachA", "id=ana")).json();
   assert.equal(shared.profile.training_goal, "10 km");
   assert.equal(shared.profile.training_group, "Manhã");
-  assert.deepEqual(Object.keys(shared.profile).sort(), ["has_photo","id","link_status","name","shared","training_goal","training_group"].sort());
+  assert.deepEqual(Object.keys(shared.profile).sort(), ["has_photo","id","link_status","name","shared","trainer_name","training_goal","training_group"].sort());
   assert.equal(shared.period.days, 7);
   assert.equal(shared.weekPeriod.start, week.start);
   assert(shared.week.every(row => row.athlete_id === "ana" && ["planned","released","completed","missed"].includes(row.status)));
@@ -161,6 +167,16 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   assert.equal(noActivity.next,null);
   assert.deepEqual(noActivity.week,[]);
   assert.equal((await call(athleteProfile, "coachA", "id=clara")).status, 404);
+  const managedRoster=await (await call(athleteRoster,"coachA","view=roster&assessmentId=team")).json();
+  assert.equal(managedRoster.assessment.name,"Horizonte");
+  assert(managedRoster.athletes.some(person=>person.id==="ana"&&person.trainer_name==="Carlos"));
+  assert(!managedRoster.athletes.some(person=>person.id==="clara"&&person.status==="active"));
+  const managerProfile=await (await call(athleteProfile,"coachA","id=ana&assessmentId=team")).json();
+  assert.equal(managerProfile.profile.trainer_name,"Carlos");
+  assert.equal((await call(athleteProfile,"coachA","id=clara&assessmentId=team")).status,404);
+  const coachRoster=await (await call(athleteRoster,"coachB","view=roster&assessmentId=team")).json();
+  assert(coachRoster.athletes.every(person=>person.trainer_id==="coachB"));
+  assert.equal((await call(athleteProfile,"coachB","id=bruno&assessmentId=team")).status,404);
   assert.equal((await call(athleteProfile, "ana", "id=bruno")).status, 403);
   const linked = await (await call(coaches, "ana")).json();
   assert.deepEqual(linked.coaches.map(row => row.id), ["coachA", "coachB"]);

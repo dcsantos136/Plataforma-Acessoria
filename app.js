@@ -569,13 +569,13 @@ async function indicatorPage(box) {
 async function athleteSharedProfilePage(box) {
   const params = viewParams();
   const rosterParams = new URLSearchParams();
-  for (const key of ["q","status"]) if (params.get(key)) rosterParams.set(key, params.get(key));
-  const back = params.get("from") === "active" ? panelLink("indicator", { metric: "active" }) : panelLink("athletes", rosterParams);
+  for (const key of ["q","group","coach","status","view","assessmentId"]) if (params.get(key)) rosterParams.set(key, params.get(key));
+  const back = params.get("back") ? "#"+params.get("back") : params.get("from") === "active" ? panelLink("indicator", { metric: "active" }) : panelLink("athletes", rosterParams);
   const route = location.hash;
   const athleteId = params.get("id") || "";
   const days = params.get("days") === "30" ? "30" : "7";
   box.innerHTML = '<p role="status">Carregando perfil do aluno…</p>';
-  const data = await api("/api/trainer/athlete-profile?id=" + encodeURIComponent(athleteId) + "&days=" + days)
+  const data = await api("/api/trainer/athlete-profile?id=" + encodeURIComponent(athleteId) + "&days=" + days + (params.get("assessmentId") ? "&assessmentId="+encodeURIComponent(params.get("assessmentId")) : ""))
     .catch(error => {
       if (error.status !== 404) throw error;
       return null;
@@ -588,7 +588,7 @@ async function athleteSharedProfilePage(box) {
   const { profile, next, week, recent, lastRecord, eligible, period, weekPeriod } = data;
   const workoutsLink = panelLink("calendar", { week: weekPeriod.start, athlete: athleteId, from: "week" });
   const feedbackParams = { athlete: athleteId, days };
-  for (const key of ["from","q","status"]) if (params.get(key)) feedbackParams[key] = params.get(key);
+  for (const key of ["from","q","group","coach","status","view","assessmentId","back"]) if (params.get(key)) feedbackParams[key] = params.get(key);
   const feedbackLink = panelLink("feedback", feedbackParams);
   const periodLabel = days === "7" ? "Últimos 7 dias" : "Últimos 30 dias";
   const engagement = eligible > 0 ?
@@ -616,6 +616,7 @@ async function athleteSharedProfilePage(box) {
     '<div class="panel-head-tools"><a class="secondary-button" href="' + esc(workoutsLink) + '">Ver treinos</a><a class="primary-button" href="' + esc(feedbackLink) + '">Enviar feedback</a><a class="primary-button" href="#calculator?athlete=' + encodeURIComponent(athleteId) + '">Avaliação de corrida</a></div>') +
     '<section class="surface-card panel-profile-hero athlete-profile-identity">' + panelAvatar(profile) +
     '<div><h2>' + esc(profile.name) + '</h2><p>' + esc(profile.shared ? (profile.training_group || "Turma não informada") : "Turma não compartilhada") +
+    '</p><p>Treinador responsável: ' + esc(profile.trainer_name||"Não definido") +
     '</p><span class="status-pill completed">Vínculo ativo</span></div></section>' +
     '<section class="athlete-profile-summary" aria-label="Resumo recente"><article class="surface-card"><h2>Engajamento</h2>' +
     engagement + '<small>' + esc(periodLabel + " · " + panelRange(period)) + '</small></article>' +
@@ -637,9 +638,7 @@ async function athleteSharedProfilePage(box) {
   summaryHeading.before(periodLabelNode);
   periodSelect.onchange = () => {
     const destination = panelLink("athlete-profile", { id: athleteId, days: periodSelect.value,
-      ...(params.get("from") ? { from: params.get("from") } : {}),
-      ...(params.get("q") ? { q: params.get("q") } : {}),
-      ...(params.get("status") ? { status: params.get("status") } : {}) });
+      ...Object.fromEntries(["from","q","group","coach","status","view","assessmentId","back"].filter(key=>params.get(key)).map(key=>[key,params.get(key)])) });
     history.replaceState(null, "", destination);
     navigate("athlete-profile");
   };
@@ -700,13 +699,13 @@ async function dashboard(box){const [d,team,feed,panel]=await Promise.all([api("
  '<section class="surface-card next-actions-card"><div class="surface-head"><div><h2>Próximas ações</h2><p>Feedbacks, registros pendentes e treinos para liberar.</p></div><span class="action-total">'+actionCount+' '+(actionCount===1?"ação":"ações")+'</span></div><div class="next-actions-list">'+(actionFeedback+actionRecords+actionDrafts||'<div class="empty-state"><div class="empty-icon">✓</div><strong>Tudo em dia</strong>Quando um atleta enviar feedback, um treino ficar sem registro ou uma sessão precisar de liberação, ela aparecerá aqui.</div>')+'</div>'+((unseen.length>4||d.needsRecord.length>4||d.drafts.length>4)?'<button class="text-action all-actions" data-go="feedback">Ver todos os feedbacks e pendências →</button>':"")+'</section>'+
  '<div class="dashboard-grid"><section class="surface-card"><div class="surface-head"><div><h2>Esta semana</h2><p>Prescrições da carteira ativa.</p></div><button class="text-action" data-go="calendar">Abrir agenda →</button></div><div class="upcoming-list">'+(panel.week.length?panel.week.slice(0,6).map(workoutRow).join(""):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Sua semana começa aqui</strong>Adicione atletas e prescreva os primeiros treinos.</div>')+'</div></section><section class="surface-card"><div class="surface-head"><div><h2>Acompanhe seus atletas</h2><p>Contexto rápido da equipe.</p></div><button class="text-action" data-go="athletes">Ver todos →</button></div><div class="focus-list">'+(athletes.slice(0,5).map(a=>'<a class="focus-item" href="#athlete-profile?id='+encodeURIComponent(a.id)+'"><div class="avatar">'+initials(a.name)+'</div><div><b>'+esc(a.name)+'</b><small>Atleta · '+esc(a.training_group||"Vínculo ativo")+'</small></div><span class="focus-open">Ver ficha <span aria-hidden="true">›</span></span></a>').join("")||'<div class="empty-state"><strong>Nenhum atleta vinculado</strong>Convide um atleta para começar.</div>')+'</div></section></div>';
  $("#new-workout").onclick=()=>openWorkout();bindGo(box);$$('.reply-feedback',box).forEach(b=>b.onclick=()=>openCoachReply(b.dataset));$$('.release-draft',box).forEach(b=>b.onclick=()=>confirmRelease(b.dataset));}
-function athleteWorkoutCard(w,actions=true){const status=workoutStatus(w);const date=String(w.workout_date||"").slice(0,10);return '<article class="athlete-workout"><div class="date-chip"><b>'+localDate(date).getDate()+'</b><small>'+localDate(date).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")+'</small></div><div class="athlete-workout-main"><div class="athlete-workout-title"><div><b>'+esc(w.title)+'</b><small>'+esc(w.modality||"Treino")+' · '+fmt(date)+(w.trainer_name?' · '+esc(w.trainer_name):"")+'</small></div><span class="status-pill '+esc(w.status)+'">'+status+'</span></div>'+(w.prescription?'<p class="workout-prescription">'+esc(w.prescription)+'</p>':"")+'<div class="workout-meta">'+(w.duration_minutes?'<span>◷ '+Number(w.duration_minutes)+' min</span>':"")+(w.distance_km?'<span>↗ '+Number(w.distance_km).toLocaleString("pt-BR")+' km</span>':"")+'</div>'+(actions&&w.status==="released"?'<button class="secondary-button complete-workout" data-id="'+esc(w.id)+'">Concluir treino</button>':"")+'</div></article>';}
+function athleteWorkoutCard(w,actions=true){const status=workoutStatus(w);const date=String(w.workout_date||"").slice(0,10);return '<article class="athlete-workout"><div class="date-chip"><b>'+localDate(date).getDate()+'</b><small>'+localDate(date).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")+'</small></div><div class="athlete-workout-main"><div class="athlete-workout-title"><div><b>'+esc(w.title)+'</b><small>'+esc(w.modality||"Treino")+' · '+fmt(date)+(w.trainer_name?' · '+esc(w.trainer_name):"")+'</small></div><span class="status-pill '+esc(w.status)+'">'+status+'</span></div>'+(w.prescription?'<p class="workout-prescription">'+esc(w.prescription)+'</p>':"")+'<div class="workout-meta">'+(w.duration_minutes?'<span>◷ '+Number(w.duration_minutes)+' min</span>':"")+(w.distance_km?'<span>↗ '+Number(w.distance_km).toLocaleString("pt-BR")+' km</span>':"")+'</div>'+(actions&&w.status==="released"?'<button class="secondary-button complete-workout" data-id="'+esc(w.id)+'" data-trainer-name="'+esc(w.trainer_name||"")+'">Concluir treino</button>':"")+'</div></article>';}
 async function athleteDashboard(box){
  const route = location.hash;
  const [d,panel,records]=await Promise.all([api("/api/athlete/overview"),api("/api/panel"),api("/api/records")]);
  if (route !== location.hash) return;
- const next=d.nextWorkout;box.innerHTML=panelDashboardHead(panel,"Sua semana, seus registros e seu progresso.") +panelCards(panel)+'<section class="surface-card panel-context"><div><h2>Perfil do treinador</h2><p>Consulte quem acompanha seus treinos.</p></div><a class="panel-navy-button" href="#coaches">Meu treinador</a></section>'+athleteActionQueue(next,records.workouts)+'<div class="dashboard-grid athlete-dashboard-grid"><section class="surface-card"><div class="surface-head"><h2>Seu próximo treino</h2><button class="text-action" data-go="workouts">Ver todos →</button></div>'+(next?athleteWorkoutCard(next):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Nenhum treino liberado ainda</strong>'+(d.trainerName?'Aguarde o próximo treino de '+esc(d.trainerName)+'.':'Quando seu treinador liberar um treino, ele aparecerá aqui.')+'</div>')+'</section><section class="surface-card"><div class="surface-head"><h2>Atalhos</h2></div><div class="athlete-shortcuts"><button class="shortcut-card" data-go="calendar"><span>▦</span><b>Abrir agenda</b><small>Veja sua semana</small></button><button class="shortcut-card" data-go="feedback"><span>◌</span><b>Enviar feedback</b><small>Conte como foi o treino</small></button><button class="shortcut-card" data-go="integrations"><span>⌚</span><b>Conectar relógio</b><small>Sincronize atividades</small></button></div><p class="trainer-note">'+(d.trainerName?'Acompanhamento com <b>'+esc(d.trainerName)+'</b>':'Você ainda não está vinculado a uma assessoria.')+'</p></section></div><section class="surface-card recent-workouts"><div class="surface-head"><h2>Atividade recente</h2><button class="text-action" data-go="reports">Minha evolução →</button></div><div class="upcoming-list">'+(d.recent.length?d.recent.map(w=>athleteWorkoutCard(w,false)).join(""):'<div class="empty-state"><strong>Seus treinos concluídos aparecerão aqui</strong>Conclua o primeiro treino para começar seu histórico.</div>')+'</div></section>';bindGo(box);$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id));}
-async function athleteWorkoutsPage(box){const [upcoming,history]=await Promise.all([api("/api/athlete/workouts?view=upcoming"),api("/api/athlete/workouts?view=history")]);box.innerHTML=heading("Meus treinos","Sessões liberadas pelo seu treinador e seu histórico recente.")+'<div class="tabs athlete-tabs"><button class="tab-button active" data-tab="upcoming">Próximos ('+upcoming.workouts.length+')</button><button class="tab-button" data-tab="history">Histórico ('+history.workouts.length+')</button></div><section class="surface-card"><div id="athlete-workout-list" class="upcoming-list"></div></section>';const draw=mode=>{const rows=mode==="history"?history.workouts:upcoming.workouts;$("#athlete-workout-list").innerHTML=rows.length?rows.map(w=>athleteWorkoutCard(w,mode!=="history")).join(""):'<div class="empty-state"><div class="empty-icon">▤</div><strong>'+(mode==="history"?"Seu histórico está vazio":"Nenhum treino liberado no momento")+'</strong>'+(mode==="history"?"Os treinos concluídos ficarão disponíveis aqui.":"Quando o treinador liberar uma sessão, você a encontrará nesta página.")+'</div>';$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id));};draw("upcoming");$$('.athlete-tabs .tab-button').forEach(b=>b.onclick=()=>{$$('.athlete-tabs .tab-button').forEach(x=>x.classList.toggle("active",x===b));draw(b.dataset.tab);});}
+ const next=d.nextWorkout;box.innerHTML=panelDashboardHead(panel,"Sua semana, seus registros e seu progresso.") +panelCards(panel)+'<section class="surface-card panel-context"><div><h2>Perfil do treinador</h2><p>Consulte quem acompanha seus treinos.</p></div><a class="panel-navy-button" href="#coaches">Meu treinador</a></section>'+athleteActionQueue(next,records.workouts)+'<div class="dashboard-grid athlete-dashboard-grid"><section class="surface-card"><div class="surface-head"><h2>Seu próximo treino</h2><button class="text-action" data-go="workouts">Ver todos →</button></div>'+(next?athleteWorkoutCard(next):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Nenhum treino liberado ainda</strong>'+(d.trainerName?'Aguarde o próximo treino de '+esc(d.trainerName)+'.':'Quando seu treinador liberar um treino, ele aparecerá aqui.')+'</div>')+'</section><section class="surface-card"><div class="surface-head"><h2>Atalhos</h2></div><div class="athlete-shortcuts"><button class="shortcut-card" data-go="calendar"><span>▦</span><b>Abrir agenda</b><small>Veja sua semana</small></button><button class="shortcut-card" data-go="feedback"><span>◌</span><b>Enviar feedback</b><small>Conte como foi o treino</small></button><button class="shortcut-card" data-go="integrations"><span>⌚</span><b>Conectar relógio</b><small>Sincronize atividades</small></button></div><p class="trainer-note">'+(d.trainerName?'Acompanhamento com <b>'+esc(d.trainerName)+'</b>':'Você ainda não está vinculado a uma assessoria.')+'</p></section></div><section class="surface-card recent-workouts"><div class="surface-head"><h2>Atividade recente</h2><button class="text-action" data-go="reports">Minha evolução →</button></div><div class="upcoming-list">'+(d.recent.length?d.recent.map(w=>athleteWorkoutCard(w,false)).join(""):'<div class="empty-state"><strong>Seus treinos concluídos aparecerão aqui</strong>Conclua o primeiro treino para começar seu histórico.</div>')+'</div></section>';bindGo(box);$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id,undefined,null,{trainerName:b.dataset.trainerName}));}
+async function athleteWorkoutsPage(box){const [upcoming,history]=await Promise.all([api("/api/athlete/workouts?view=upcoming"),api("/api/athlete/workouts?view=history")]);box.innerHTML=heading("Meus treinos",upcoming.trainerName?"Sessões publicadas por "+upcoming.trainerName+" e seu histórico recente.":"Sessões publicadas pela sua assessoria e seu histórico recente.")+'<div class="tabs athlete-tabs"><button class="tab-button active" data-tab="upcoming">Próximos ('+upcoming.workouts.length+')</button><button class="tab-button" data-tab="history">Histórico ('+history.workouts.length+')</button></div><section class="surface-card"><div id="athlete-workout-list" class="upcoming-list"></div></section>';const draw=mode=>{const rows=mode==="history"?history.workouts:upcoming.workouts;$("#athlete-workout-list").innerHTML=rows.length?rows.map(w=>athleteWorkoutCard(w,mode!=="history")).join(""):'<div class="empty-state"><div class="empty-icon">▤</div><strong>'+(mode==="history"?"Seu histórico está vazio":"Nenhum treino liberado no momento")+'</strong>'+(mode==="history"?"Os treinos concluídos ficarão disponíveis aqui.":"Quando o treinador liberar uma sessão, você a encontrará nesta página.")+'</div>';$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id,undefined,null,{trainerName:b.dataset.trainerName}));};draw("upcoming");$$('.athlete-tabs .tab-button').forEach(b=>b.onclick=()=>{$$('.athlete-tabs .tab-button').forEach(x=>x.classList.toggle("active",x===b));draw(b.dataset.tab);});}
 const sessionStatus = { planned: "Rascunho", released: "Publicado", completed: "Concluído", missed: "Não realizado" };
 const localToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format();
 const dateText = (date, options) => localDate(date).toLocaleDateString("pt-BR", options);
@@ -1065,7 +1064,7 @@ function openWorkoutDetails(workout, trigger, returnLabel = "Voltar à agenda") 
 }
 
 async function athleteFeedbackPage(box){const d=await api("/api/athlete/feedback"),pending=d.feedback.filter(f=>!f.feedback_id),sent=d.feedback.filter(f=>f.feedback_id);box.innerHTML=heading("Feedbacks","Registre como você se sentiu e ajude seu treinador a acompanhar sua evolução.")+'<section class="surface-card"><div class="surface-head"><h2>Treinos para avaliar</h2><span class="week-title">'+pending.length+' pendentes</span></div><div class="feedback-list">'+(pending.map(w=>'<article class="feedback-row athlete-feedback-row"><div class="stat-icon">◌</div><div><b>'+esc(w.title)+'</b><small>'+fmt(w.workout_date)+' · '+esc(w.modality)+'</small></div><button class="secondary-button send-feedback" data-id="'+esc(w.workout_id)+'" data-title="'+esc(w.title)+'">Enviar feedback</button></article>').join("")||'<div class="empty-state"><strong>Você está em dia</strong>Quando concluir um treino, poderá deixar seu feedback aqui.</div>')+'</div></section><section class="surface-card athlete-sent-feedback"><div class="surface-head"><h2>Feedbacks enviados</h2><span class="week-title">'+sent.length+' registros</span></div><div class="feedback-list">'+(sent.map(f=>'<article class="feedback-row"><div class="avatar">✓</div><div><b>'+esc(f.title)+'</b><small>'+fmt(f.workout_date)+(f.effort!=null?' · esforço '+f.effort+'/10':"")+'</small><p>'+esc(f.body)+'</p></div></article>').join("")||'<div class="empty-state">Seus comentários enviados aparecerão aqui.</div>')+'</div></section>';
- $$(".send-feedback",box).forEach(b=>b.onclick=()=>openAthleteFeedback(b.dataset.id,b.dataset.title));sent.forEach((f,i)=>{if(!f.coach_reply)return;const content=$$(".athlete-sent-feedback .feedback-row",box)[i]?.children[1];if(!content)return;const card=document.createElement("div"),title=document.createElement("b"),body=document.createElement("p"),date=document.createElement("small");card.className="coach-reply";title.textContent="Resposta do treinador";body.textContent=f.coach_reply;date.textContent="Atualizada em "+fmt(f.coach_reply_at);card.append(title,body,date);content.append(card);});}
+ $$(".send-feedback",box).forEach(b=>b.onclick=()=>openAthleteFeedback(b.dataset.id,b.dataset.title,undefined,pending.find(w=>w.workout_id===b.dataset.id)?.trainer_name||""));sent.forEach((f,i)=>{if(!f.coach_reply)return;const content=$$(".athlete-sent-feedback .feedback-row",box)[i]?.children[1];if(!content)return;const card=document.createElement("div"),title=document.createElement("b"),body=document.createElement("p"),date=document.createElement("small");card.className="coach-reply";title.textContent=f.trainer_name?"Resposta de "+f.trainer_name:"Resposta do treinador";body.textContent=f.coach_reply;date.textContent="Atualizada em "+fmt(f.coach_reply_at);card.append(title,body,date);content.append(card);});}
 async function athleteReportsPage(box) {
   const loading = document.createElement("p");
   loading.setAttribute("role", "status");
@@ -1458,59 +1457,76 @@ const rosterCaption = person => person.training_group || (person.profile_shared 
 
 async function teamPage(box) {
   const route = location.hash;
-  const data = await api("/api/trainer/athletes?view=roster");
-  if (location.hash !== route) return;
-  const invitations = data.invitations || [];
-  box.innerHTML = panelBack("#dashboard", "Voltar ao painel") +
-    panelHeading("Carteira da assessoria", "Meus atletas", "Consulte quem está na sua carteira e os perfis compartilhados.",
-      '<button class="primary-button" id="add-athlete">＋ Convidar atleta</button>') + panelQuickNav("athletes") +
-    (!data.emailConfigured ? '<div class="integration-notice">Gere um link de convite para enviar diretamente ao atleta.</div>' : '') +
-    (invitations.length ? '<section class="surface-card pending-invitations"><div class="surface-head"><h2>Convites aguardando aceite</h2>' +
-      '<span class="week-title">' + invitations.length + '</span></div><div class="pending-invite-list">' +
-      invitations.map(invite => '<div class="pending-invite-row"><span class="avatar" aria-hidden="true">✉</span><div><b>' +
-        esc(invite.email) + '</b><small>Vence em ' + new Date(invite.expires_at).toLocaleDateString("pt-BR") +
-        '</small></div><div class="invite-actions" data-invite="' + esc(invite.id) + '">' +
-        '<button type="button" class="text-action" data-action="resend">Reenviar</button>' +
-        '<button type="button" class="text-action" data-action="edit">Editar</button>' +
-        '<button type="button" class="text-action" data-action="delete">Excluir</button></div></div>').join("") +
-      '</div></section>' : '') +
-    '<div class="filter-bar roster-filters"><label for="athlete-search">Buscar por nome<input class="search-input" id="athlete-search" type="search"></label>' +
-    '<label for="athlete-status">Situação<select class="filter-select" id="athlete-status"><option value="active">Ativos</option>' +
-    '<option value="">Todos os vínculos</option></select></label></div><div class="panel-people" id="athlete-grid"></div>';
-  const search = $("#athlete-search", box), status = $("#athlete-status", box), grid = $("#athlete-grid", box);
   const saved = viewParams();
-  search.value = saved.get("q") || "";
-  status.value = saved.get("status") === "all" ? "" : "active";
+  box.innerHTML = '<p class="roster-loading" role="status">Carregando carteira de atletas…</p>';
+  const assessmentId = saved.get("assessmentId") || activeAssessmentId || "";
+  const data = await api("/api/trainer/athletes?view=roster" + (assessmentId ? "&assessmentId=" + encodeURIComponent(assessmentId) : ""));
+  if (location.hash !== route) return;
+  const invitations = data.invitations || [], athletes = data.athletes || [], coaches = data.coaches || [];
+  if (data.assessments?.length > 1) activeAssessmentId = data.assessment.id;
+  const inviteRows = invitations.map(invite => ({...invite,id:invite.id,name:invite.email,status:"invitation_pending",
+    trainer_name:invite.trainer_name,training_group:"Convite pendente",can_manage_invitation:invite.trainer_id===user.id,is_invitation:true}));
+  const allRows = [...athletes,...inviteRows];
+  const options = (items,value,label) => '<option value="">'+label+'</option>' + items.map(item =>
+    '<option value="'+esc(value(item))+'">'+esc(item.name)+'</option>').join("");
+  let selectedView = ["table","cards","groups"].includes(saved.get("view")) ? saved.get("view") : "table";
+  const coachPicker = data.assessments?.length > 1 ? '<label for="roster-assessment">Assessoria<select class="filter-select" id="roster-assessment">'+
+    data.assessments.map(item=>'<option value="'+esc(item.id)+'" '+(item.id===data.assessment.id?"selected":"")+'>'+esc(item.name)+'</option>').join("")+'</select></label>' : '';
+  box.innerHTML = panelBack("#dashboard", "Voltar ao painel") +
+    panelHeading("Gestão de atletas", "Carteira da assessoria", "Localize atletas, confira os vínculos e abra os perfis autorizados.",
+      '<button class="primary-button" id="add-athlete">＋ Convidar atleta</button>') + panelQuickNav("athletes") +
+    (!data.emailConfigured ? '<div class="integration-notice">O envio de e-mail não está configurado. Você poderá copiar o link do convite.</div>' : '') +
+    '<div class="roster-summary" id="roster-summary" aria-live="polite"></div>'+
+    '<div class="filter-bar roster-filters">'+coachPicker+
+      '<label for="athlete-search">Buscar por nome ou e-mail<input class="search-input" id="athlete-search" type="search" autocomplete="off"></label>'+
+      '<label for="athlete-group">Turma<select class="filter-select" id="athlete-group">'+options([...new Set(athletes.map(person=>person.training_group).filter(Boolean))].sort().map(name=>({name})),item=>item.name,"Todas as turmas")+'</select></label>'+
+      '<label for="athlete-coach">Treinador responsável<select class="filter-select" id="athlete-coach">'+options(coaches,item=>item.id,"Todos os treinadores")+'</select></label>'+
+      '<label for="athlete-status">Situação<select class="filter-select" id="athlete-status"><option value="">Todas</option><option value="active">Vínculo ativo</option><option value="pending">Vínculo pendente</option><option value="invitation_pending">Convite aguardando aceite</option><option value="inactive">Vínculo inativo</option></select></label></div>'+
+    '<nav class="roster-view-tabs" aria-label="Visualização da carteira">'+
+      '<button type="button" data-roster-view="table" aria-pressed="'+(selectedView==="table")+'">Lista compacta</button>'+
+      '<button type="button" data-roster-view="cards" aria-pressed="'+(selectedView==="cards")+'">Cards de perfil</button>'+
+      '<button type="button" data-roster-view="groups" aria-pressed="'+(selectedView==="groups")+'">Turmas e vínculos</button></nav>'+
+    '<section class="roster-mode" id="athlete-grid" aria-live="polite"></section>';
+  const search = $("#athlete-search", box), group = $("#athlete-group", box), coach = $("#athlete-coach", box), status = $("#athlete-status", box), grid = $("#athlete-grid", box), summary = $("#roster-summary", box);
+  search.value = saved.get("q") || ""; group.value=saved.get("group")||""; coach.value=saved.get("coach")||""; status.value=saved.get("status")||"";
+  if($("#roster-assessment",box)) $("#roster-assessment",box).onchange=event=>{
+    const next=new URLSearchParams(saved);next.set("assessmentId",event.target.value);navigate("athletes?"+next.toString());
+  };
+  const profilePath = person => {
+    const context = new URLSearchParams();
+    for(const [key,value] of [["q",search.value.trim()],["group",group.value],["coach",coach.value],["status",status.value],["view",selectedView],["assessmentId",data.assessment.id]]) if(value)context.set(key,value);
+    return panelLink("athlete-profile",{id:person.id,assessmentId:data.assessment.id,back:"athletes?"+context.toString()});
+  };
+  const personStatus = person => ({active:"Vínculo ativo",pending:"Vínculo pendente",inactive:"Vínculo inativo",invitation_pending:"Convite aguardando aceite"})[person.status]||"Situação não informada";
+  const statusPill = person => '<span class="status-pill '+(person.status==="active"?"released":person.status==="invitation_pending"||person.status==="pending"?"pending":"missed")+'">'+personStatus(person)+'</span>';
+  const profileAction = person => person.status==="active"
+    ? '<a class="secondary-button roster-open-profile" href="'+esc(profilePath(person))+'">Abrir perfil</a>'
+    : person.is_invitation&&person.can_manage_invitation?'<span class="roster-invite-actions" data-invite="'+esc(person.id)+'"><button class="text-action" data-action="resend">Reenviar</button><button class="text-action" data-action="edit">Editar</button></span>':'';
   function draw() {
     const q = search.value.trim().toLocaleLowerCase("pt-BR");
-    const rows = data.athletes.filter(person => (!status.value || person.status === status.value) && person.name.toLocaleLowerCase("pt-BR").includes(q));
+    const rows = allRows.filter(person => (!status.value || person.status===status.value) &&
+      (!group.value || person.training_group===group.value) && (!coach.value || person.trainer_id===coach.value) &&
+      (!q || (person.name||"").toLocaleLowerCase("pt-BR").includes(q) || (person.email||"").toLocaleLowerCase("pt-BR").includes(q)));
     const params = new URLSearchParams();
-    if (q) params.set("q", search.value.trim());
-    if (!status.value) params.set("status", "all");
+    if (q) params.set("q",search.value.trim()); if(group.value)params.set("group",group.value);
+    if(coach.value)params.set("coach",coach.value);if(status.value)params.set("status",status.value);
+    if(selectedView!=="table")params.set("view",selectedView);if(data.assessment.id)params.set("assessmentId",data.assessment.id);
     const rosterRoute = panelLink("athletes", params);
     history.replaceState(null, "", rosterRoute);
-    const profilePath = person => {
-      const profileParams = new URLSearchParams({ id: person.id });
-      if (q) profileParams.set("q", search.value.trim());
-      if (!status.value) profileParams.set("status", "all");
-      return panelLink("athlete-profile", profileParams);
-    };
-    grid.innerHTML = rows.map(person => {
-      if (person.status === "active") {
-        return '<article class="roster-person">' + panelPerson(person, "Atleta · " + rosterCaption(person), profilePath(person)) + '</article>';
-      }
-      return '<div class="panel-person">' + panelAvatar(person) + '<span><strong>' + esc(person.name) +
-        '</strong><small>Atleta · ' + (person.status === "pending" ? "Vínculo pendente" : "Vínculo inativo") + '</small></span></div>';
-    }).join("") || panelEmpty(q ? "Nenhum atleta encontrado" : "Nenhum atleta vinculado",
-      q ? "Tente outro nome ou situação." : "Convide um atleta para começar.");
+    summary.innerHTML='<span><strong>'+athletes.filter(item=>item.status==="active").length+'</strong> atletas ativos</span><span><strong>'+new Set(athletes.filter(item=>item.training_group).map(item=>item.training_group)).size+'</strong> turmas compartilhadas</span><span><strong>'+invitations.length+'</strong> convites pendentes</span><span>'+rows.length+' resultados</span>';
+    const noResults=panelEmpty(q||group.value||coach.value||status.value?"Nenhum resultado encontrado":"Nenhum atleta nesta carteira",
+      q||group.value||coach.value||status.value?"Ajuste a busca ou os filtros para ampliar a consulta.":"Convide um atleta ou confira a assessoria selecionada.");
+    const compact=()=>'<div class="roster-table-wrap"><table class="roster-table"><thead><tr><th>Atleta</th><th>Turma</th><th>Treinador responsável</th><th>Situação</th><th>Ação</th></tr></thead><tbody>'+rows.map(person=>'<tr><td data-label="Atleta"><strong>'+esc(person.name)+'</strong><small>'+esc(person.email||"E-mail não disponível")+'</small></td><td data-label="Turma">'+esc(person.training_group||"Não compartilhada")+'</td><td data-label="Treinador responsável">'+esc(person.trainer_name||"Não definido")+'</td><td data-label="Situação">'+statusPill(person)+'</td><td data-label="Ação">'+profileAction(person)+'</td></tr>').join("")+'</tbody></table></div>';
+    const cards=()=>'<div class="roster-card-grid">'+rows.map(person=>'<article class="surface-card roster-athlete-card"><div class="roster-athlete-identity">'+panelAvatar(person)+'<div><h3>'+esc(person.name)+'</h3><p>'+esc(person.email||"E-mail não disponível")+'</p></div></div><dl><div><dt>Turma</dt><dd>'+esc(person.training_group||"Não compartilhada")+'</dd></div><div><dt>Treinador responsável</dt><dd>'+esc(person.trainer_name||"Não definido")+'</dd></div><div><dt>Situação</dt><dd>'+statusPill(person)+'</dd></div></dl>'+profileAction(person)+'</article>').join("")+'</div>';
+    const groups=new Map();for(const person of rows){const key=person.is_invitation?"Convites pendentes":person.training_group||"Turma não compartilhada";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(person);}
+    const byGroup=()=>'<div class="roster-group-grid">'+[...groups].sort(([a],[b])=>a.localeCompare(b,"pt-BR")).map(([name,people])=>'<section class="surface-card roster-group-card"><div class="surface-head"><h2>'+esc(name)+'</h2><span class="week-title">'+people.length+' vínculos</span></div><ul>'+people.map(person=>'<li><div><strong>'+esc(person.name)+'</strong><small>'+esc(person.trainer_name||"Treinador não definido")+' · '+personStatus(person)+'</small></div>'+profileAction(person)+'</li>').join("")+'</ul></section>').join("")+'</div>';
+    grid.innerHTML=rows.length?(selectedView==="cards"?cards():selectedView==="groups"?byGroup():compact()):noResults;
+    $$('[data-roster-view]',box).forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.rosterView===selectedView)));
+    $$('.roster-invite-actions button',box).forEach(button=>button.onclick=()=>{const invite=invitations.find(item=>item.id===button.parentElement.dataset.invite);if(invite)openAthlete(invite,button.dataset.action);});
   }
-  search.oninput = draw;
-  status.onchange = draw;
+  search.oninput = draw;group.onchange=draw;coach.onchange=draw;status.onchange=draw;
+  $$('[data-roster-view]',box).forEach(button=>button.onclick=()=>{selectedView=button.dataset.rosterView;draw();});
   $("#add-athlete", box).onclick = () => openAthlete();
-  $$(".invite-actions button", box).forEach(button => button.onclick = () => {
-    const invite = invitations.find(item => item.id === button.parentElement.dataset.invite);
-    openAthlete(invite, button.dataset.action);
-  });
   draw();
 }
 
@@ -1622,7 +1638,7 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null,optio
   try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
   const outcomes=options.outcomes||[{value:"completed",label:"Concluído"},{value:"partial",label:"Parcial"},{value:"missed",label:"Não realizado"}];
   const measures=options.measurements!==false;
-  modal(options.title||(current ? "Corrigir registro" : "Registrar treino"),options.description||(current ? "A correção abre uma nova revisão para o treinador." : "Informe o resultado. Medidas, esforço e comentário são opcionais."),
+  modal(options.title||(current ? "Corrigir registro" : "Registrar treino"),options.description||(current ? "A correção abre uma nova revisão para o treinador." : "Informe o resultado. Medidas, esforço e comentário são opcionais."+(options.trainerName?" O registro será encaminhado a "+options.trainerName+".":"")),
     '<form class="modal-form" id="completion-form">' +
     '<div class="modal-field"><label for="completed-outcome">Resultado</label><select id="completed-outcome">' +
     outcomes.map(option=>'<option value="'+esc(option.value)+'">'+esc(option.label)+'</option>').join("")+'</select></div>' +
@@ -1631,7 +1647,7 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null,optio
     '<div class="modal-field"><label for="completed-distance">Distância realizada (km)</label>' +
     '<input id="completed-distance" inputmode="decimal" type="number" min="0" max="1000" step="any"></div></div>':'') +
     effortSelector("completed-effort") +
-    '<div class="modal-field"><label for="completed-comment">'+esc(options.commentLabel||"Comentário para o treinador")+'</label>' +
+    '<div class="modal-field"><label for="completed-comment">'+esc(options.commentLabel||(options.trainerName?"Comentário para "+options.trainerName:"Comentário para o treinador"))+'</label>' +
     '<textarea id="completed-comment" maxlength="1200" rows="3"></textarea></div>' +
     '<p id="completion-message" role="status"></p>' +
     '<div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button>' +
@@ -1682,7 +1698,7 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null,optio
   };
 }
 
-function openAthleteFeedback(workoutId,title,afterSave=()=>navigate("feedback")){modal("Como foi seu treino?",title||"Conte ao treinador como você se sentiu.",'<form class="modal-form" id="athlete-feedback-form">'+effortSelector("athlete-effort")+'<div class="modal-field"><label for="athlete-feedback-body">Seu comentário</label><textarea id="athlete-feedback-body" required minlength="3" maxlength="1200" placeholder="Como foi o treino? Alguma observação importante?"></textarea></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Enviar feedback</button></div></form>');bindEffortSelector($("#athlete-effort"));$("#cancel-modal").onclick=closeModal;$("#athlete-feedback-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/feedback",{method:"POST",body:JSON.stringify({workoutId,effort:$("#athlete-effort").value,body:$("#athlete-feedback-body").value})});closeModal();toast("Feedback enviado ao seu treinador.");afterSave();}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
+function openAthleteFeedback(workoutId,title,afterSave=()=>navigate("feedback"),trainerName=""){modal("Como foi seu treino?",title||"Conte a "+(trainerName||"seu treinador")+" como você se sentiu.",'<form class="modal-form" id="athlete-feedback-form">'+effortSelector("athlete-effort")+'<div class="modal-field"><label for="athlete-feedback-body">Seu comentário</label><textarea id="athlete-feedback-body" required minlength="3" maxlength="1200" placeholder="Como foi o treino? Alguma observação importante?"></textarea></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Enviar feedback</button></div></form>');bindEffortSelector($("#athlete-effort"));$("#cancel-modal").onclick=closeModal;$("#athlete-feedback-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/feedback",{method:"POST",body:JSON.stringify({workoutId,effort:$("#athlete-effort").value,body:$("#athlete-feedback-body").value})});closeModal();toast("Feedback enviado a "+(trainerName||"seu treinador")+".");afterSave();}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
 function openAthlete(invite = null, action = "create") {
   const deleting = action === "delete";
   const title = {create:"Convidar atleta",edit:"Editar convite",resend:"Reenviar convite",delete:"Excluir convite"}[action];
