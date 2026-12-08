@@ -1429,7 +1429,7 @@ async function loadZeppSection(section) {
     query.delete("zepp");
     history.replaceState(history.state,"",location.pathname+(query.size ? "?"+query : "")+location.hash);
   }
-  const title = '<div class="surface-head"><div><h2>Zepp (Amazfit)</h2><p>Receba os treinos quando seu relógio sincronizar com o app Zepp.</p></div></div>';
+  const title = '<div class="surface-head"><div><h2>Zepp (Amazfit)</h2><p>Envie a semana publicada ao Zepp e receba as atividades quando o relógio sincronizar.</p></div></div>';
   const messages = {
     connected:"Conta Zepp conectada.", origin:"Entre com sua conta Vetra em vetrafit.com.br para conectar o Zepp.",
     session:"Entre novamente na Vetra e conecte sua conta Zepp.", invalid:"A autorização expirou. Tente novamente.",
@@ -1450,8 +1450,10 @@ async function loadZeppSection(section) {
       return;
     }
     section.insertAdjacentHTML("beforeend",'<div class="integration-actions"><button type="button" class="primary-button" data-zepp-sync>Atualizar atividades</button>'+
+      '<button type="button" class="secondary-button" data-zepp-workout-sync>Enviar treinos dos próximos 7 dias</button>'+
       '<a class="secondary-button" href="'+zeppEndpoint+'?connect=1">Renovar conexão</a>'+
       '<button type="button" class="secondary-button" data-zepp-disconnect>Desconectar Zepp</button></div>');
+    section.insertAdjacentHTML("beforeend",'<p class="integration-config-note">O envio substitui a janela completa de sete dias no Zepp. As sessões precisam ter uma faixa de ritmo estruturada; confira a prévia no Zepp antes de sincronizar o relógio.</p>');
     const activityCard = item => wearableActivityCard({
       ...item,title:workoutFileSportLabels[item.sport] || "Atividade Zepp",sport_type:"Zepp",
       linked_workout_id:item.workout_id,
@@ -1467,14 +1469,21 @@ async function loadZeppSection(section) {
     const action = (button,actionName) => {
       button.onclick = async () => {
         if (actionName === "disconnect" && !confirm("Desconectar o Zepp? Os treinos já registrados continuarão no histórico.")) return;
+        if (actionName === "sync-workouts" && !confirm("Enviar ao Zepp os treinos publicados (data, duração, faixa de ritmo e instruções) dos próximos sete dias? A API atualiza a janela completa e pode substituir treinos de outros serviços nessa janela. Se não houver sessão Vetra, nenhum dado será enviado.")) return;
         button.disabled = true;
         try {
-          await api(zeppEndpoint,{method:"POST",body:JSON.stringify({action:actionName})});
+          const result = await api(zeppEndpoint,{method:"POST",body:JSON.stringify({action:actionName})});
+          if (actionName === "sync-workouts") {
+            toast(result.count ? result.count+" treino(s) enviados ao Zepp para " + result.startDate + " a " + result.endDate + "." : "Nenhum treino publicado nos próximos sete dias.");
+            button.disabled = false;
+            return;
+          }
           await loadZeppSection(section);
         } catch (error) { toast(error.message,true); button.disabled = false; }
       };
     };
     action($("[data-zepp-sync]",section),"sync");
+    action($("[data-zepp-workout-sync]",section),"sync-workouts");
     action($("[data-zepp-disconnect]",section),"disconnect");
   } catch {
     section.innerHTML = title+'<p role="status">A conexão com o Zepp está indisponível no momento.</p>';

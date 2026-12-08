@@ -1,5 +1,6 @@
 import { openToken, sealToken } from "./wearables.js";
 import { readWorkoutFile } from "../../assets/workout-files.js";
+import { panelToday, shiftPanelDate } from "./panel.js";
 
 const API = "https://api-open.zepp.com";
 export const zeppNow = () => Math.floor(Date.now()/1000);
@@ -148,4 +149,149 @@ export async function syncZepp(env, connectionId, limit = 5) {
         lease_id=NULL,lease_until=? WHERE id=? AND lease_id=?`).bind(Number(discard),zeppNow()+retry,event.id,lease).run();
     }
   }
+}
+
+async function zeppWorkoutId(sessionId) {
+  // Stable across retries and safely representable as a JavaScript integer.
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sessionId)));
+  let id = 0;
+  for (let i=0;i<6;i++) id = id*256+digest[i];
+  return id || 1;
+}
+
+async function toZeppWorkout(session, zones, snapshot) {
+  const original = Array.isArray(snapshot?.sessions) ? snapshot.sessions.find(item => item?.date === session.workout_date) : null;
+  if (original?.loadSplit?.unit !== "min") {
+    throw new Error("O envio ao Zepp exige sessões planejadas por tempo. Revise a divisão semanal antes de sincronizar.");
+  }
+  const byName = name => zones.find(item => item?.name === name);
+  const paceTarget = (name,order,intensity="ACTIVE") => {
+    const zone = byName(name);
+    const fast = Number(zone?.paceFastSecondsPerKm),slow = Number(zone?.paceSlowSecondsPerKm);
+    if (!Number.isFinite(fast) || fast <= 0 || !Number.isFinite(slow) || slow <= fast) return null;
+    return {type:"WorkoutStep",stepOrder:order,intensity,durationType:"TIME",durationValue:0,
+      targetType:"PACE_LAP",targetValueLow:fast,targetValueHigh:slow};
+  };
+  const withDuration = (step,minutes) => step && Number.isFinite(minutes) && minutes > 0
+    ? {...step,durationValue:minutes*60} : null;
+  const easyPaceTarget = (order,intensity="ACTIVE") => {
+    const fastest = Number(byName("Z2")?.paceFastSecondsPerKm),slowest = Number(byName("Z1")?.paceSlowSecondsPerKm);
+    if (!Number.isFinite(fastest) || fastest <= 0 || !Number.isFinite(slowest) || slowest <= fastest) return null;
+    return {type:"WorkoutStep",stepOrder:order,intensity,durationType:"TIME",durationValue:0,
+      targetType:"PACE_LAP",targetValueLow:fastest,targetValueHigh:slowest};
+  };
+  let steps = [];
+  if (session.intensity_type === "pace") {
+    const fast = Number(session.pace_fast_seconds_per_km),slow = Number(session.pace_slow_seconds_per_km);
+    if (Number.isFinite(fast) && fast > 0 && Number.isFinite(slow) && slow > fast) {
+      steps = [{type:"WorkoutStep",stepOrder:1,intensity:"ACTIVE",durationType:"TIME",
+        durationValue:Number(session.duration_minutes)*60,targetType:"PACE_LAP",targetValueLow:fast,targetValueHigh:slow}];
+    }
+  } else {
+    const name = original?.intensityType === "zone" && typeof original.zone === "string" ? original.zone :
+      session.session_type === "quality" && /Z4/.test(session.blocks_text) && /Z4/.test(session.intensity_text) ? "Z4" :
+      session.session_type === "continuous" && /Z3/.test(session.blocks_text) && /Z3/.test(session.intensity_text) ? "Z3" :
+      session.session_type === "easy" && /Z2/.test(session.blocks_text) ? "Z2" : null;
+    const number = "([0-9]+(?:[.,][0-9]+)?)";
+    if (original?.loadSplit?.unit === "min" && session.session_type === "quality") {
+      const match = String(session.blocks_text).match(new RegExp("Aquecimento:\\s*"+number+"\\s*min.*bloco principal:\\s*6\\s*[×x]\\s*\\(\\s*"+number+"\\s*min.*?\\+\\s*"+number+"\\s*min.*\\);\\s*desaquecimento:\\s*"+number+"\\s*min","i"));
+      if (match) {
+        const [warm,work,recovery,cool] = match.slice(1).map(value => Number(value.replace(",",".")));
+        if (Math.abs(warm+6*(work+recovery)+cool-Number(session.duration_minutes))>0.01) {
+          throw new Error("A soma dos blocos intervalados não corresponde à duração publicada. Ajuste os blocos antes de enviar ao Zepp.");
+        }
+        const warmStep=withDuration(easyPaceTarget(1,"WARMUP"),warm);
+        const workStep=withDuration(paceTarget("Z4",1,"INTERVAL"),work);
+        const recoveryStep=withDuration(paceTarget("Z1",2,"RECOVERY"),recovery);
+        const coolStep=withDuration(paceTarget("Z1",3,"COOLDOWN"),cool);
+        if (!warmStep || !workStep || !recoveryStep || !coolStep) {
+          throw new Error("As zonas de ritmo não estão completas para montar aquecimento, tiros, recuperações e desaquecimento.");
+        }
+        steps=[warmStep,
+          {type:"WorkoutRepeatStep",stepOrder:2,repeatType:"REPEAT_UNTIL_STEPS_CMPLT",repeatValue:6,
+            steps:[workStep,recoveryStep].map(({type,stepOrder,intensity,durationType,durationValue,targetType,targetValueLow,targetValueHigh})=>
+              ({type,stepOrder,intensity,durationType,durationValue,targetType,targetValueLow,targetValueHigh})),description:"6 repetições"},coolStep];
+      } else throw new Error("O treino intervalado não tem blocos compatíveis com o Zepp. Revise aquecimento, tiros, recuperações e desaquecimento.");
+    } else if (original?.loadSplit?.unit === "min" && session.session_type === "continuous") {
+      const match = String(session.blocks_text).match(new RegExp("Parte inicial:\\s*"+number+"\\s*min.*bloco de limiar:\\s*"+number+"\\s*min.*desaquecimento:\\s*"+number+"\\s*min","i"));
+      if (match) {
+        const [start,threshold,cool] = match.slice(1).map(value => Number(value.replace(",",".")));
+        if (Math.abs(start+threshold+cool-Number(session.duration_minutes))>0.01) {
+          throw new Error("A soma dos blocos contínuos não corresponde à duração publicada. Ajuste os blocos antes de enviar ao Zepp.");
+        }
+        const startStep=withDuration(paceTarget("Z2",1,"WARMUP"),start);
+        const thresholdStep=withDuration(paceTarget("Z3",2,"INTERVAL"),threshold);
+        const coolStep=withDuration(easyPaceTarget(3,"COOLDOWN"),cool);
+        if (!startStep || !thresholdStep || !coolStep) {
+          throw new Error("As zonas de ritmo não estão completas para montar a sessão contínua.");
+        }
+        steps=[startStep,thresholdStep,coolStep];
+      } else throw new Error("A corrida contínua não tem blocos compatíveis com o Zepp. Revise parte inicial, limiar e desaquecimento.");
+    }
+    if (!steps.length) {
+      const target = session.intensity_type === "pace" ? null : name === "Z1/Z2" ? easyPaceTarget(1) : paceTarget(name,1);
+      if (target) steps=[{...target,durationValue:Number(session.duration_minutes)*60}];
+    }
+  }
+  const validStep = step => step?.type === "WorkoutRepeatStep"
+    ? Number.isInteger(step.repeatValue) && step.repeatValue > 0 && Array.isArray(step.steps) && step.steps.length > 0 && step.steps.every(validStep)
+    : step?.type === "WorkoutStep" && Number.isFinite(step.durationValue) && step.durationValue > 0 &&
+      Number.isFinite(step.targetValueLow) && Number.isFinite(step.targetValueHigh) && step.targetValueLow > 0 &&
+      step.targetValueHigh >= step.targetValueLow;
+  if (!steps.length || !steps.every(validStep)) {
+    throw new Error("Há uma sessão sem faixa de ritmo estruturada. Revise a zona ou informe o ritmo manual antes de enviar ao Zepp.");
+  }
+  const detail = [session.session_type === "quality" || session.session_type === "continuous" ? session.blocks_text : "",
+    session.intensity_text,session.notes].map(value => String(value || "").trim()).filter(Boolean).join("\n\n").slice(0,3000);
+  const workoutId = await zeppWorkoutId(session.id);
+  if (!workoutId) throw new Error("Não foi possível preparar o identificador de uma sessão para o Zepp.");
+  return {
+    workoutId,
+    workoutDate: session.workout_date,
+    sport: "RUNNING",
+    workoutName: String(session.title || "Treino de corrida").slice(0,80),
+    description: detail,
+    steps,
+  };
+}
+
+export async function pushZeppTrainingWeek(env, connection, athleteId) {
+  const startDate = panelToday();
+  const endDate = shiftPanelDate(startDate,6);
+  const {results=[]} = await env.DB.prepare(`WITH ranked AS (
+      SELECT s.id,s.workout_date,s.session_type,s.title,s.duration_minutes,s.blocks_text,s.intensity_type,
+        s.intensity_text,s.pace_fast_seconds_per_km,s.pace_slow_seconds_per_km,s.notes,
+        p.version,p.zones_json,p.snapshot_json,
+        ROW_NUMBER() OVER(PARTITION BY s.workout_date ORDER BY p.version DESC,p.published_at DESC,s.position DESC) AS rank
+      FROM running_publication_sessions s
+      JOIN running_publications p ON p.id=s.publication_id AND p.athlete_id=s.athlete_id AND p.trainer_id=s.trainer_id
+      WHERE s.athlete_id=? AND s.workout_date BETWEEN ? AND ? AND p.published_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=p.trainer_id
+          AND ta.athlete_id=p.athlete_id AND ta.status='active')
+        AND NOT EXISTS (SELECT 1 FROM running_session_reports r WHERE r.session_id=s.id)
+    ) SELECT * FROM ranked WHERE rank=1 ORDER BY workout_date`).bind(athleteId,startDate,endDate).all();
+  let workouts;
+  try {
+    workouts = await Promise.all(results.map(async session => {
+      try { return await toZeppWorkout(session,JSON.parse(session.zones_json || "[]"),JSON.parse(session.snapshot_json || "{}")); }
+      catch (error) { throw new Error(String(session.title || "Sessão")+": "+(error instanceof Error ? error.message : "não foi possível preparar o treino.")); }
+    }));
+  } catch (error) {
+    throw error instanceof Error ? error : new Error("Não foi possível preparar os treinos para o Zepp.");
+  }
+  if (new Set(workouts.map(workout => workout.workoutId)).size !== workouts.length) {
+    throw new Error("Não foi possível gerar identificadores únicos para esta semana do Zepp.");
+  }
+  if (!workouts.length) return {startDate,endDate,count:0};
+  const access = await zeppAccess(env,connection);
+  const response = await zeppFetch("https://api-open.zepp.com/users/-/workouts?version=2.0.0",access,{
+    method:"POST",headers:{"content-type":"application/json",accept:"application/json"},
+    body:JSON.stringify({startDate,endDate,workouts}),
+  });
+  let result;
+  try { result = await response.json(); } catch { throw new Error("O Zepp respondeu em formato inválido ao receber os treinos."); }
+  if (!response.ok || result?.code !== 1) {
+    throw new Error("O Zepp não confirmou o envio dos treinos. Confira a autorização de Workout Data e tente novamente.");
+  }
+  return {startDate,endDate,count:workouts.length};
 }

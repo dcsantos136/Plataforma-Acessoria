@@ -1,5 +1,5 @@
 import { parseJson, randomToken, reply, requireUser, sameOrigin, setOAuthStateCookie, sha256 } from "../../../_lib/auth.js";
-import { syncZepp, zeppAccess, zeppConfigured, zeppFetch, zeppNow } from "../../../_lib/zepp.js";
+import { pushZeppTrainingWeek, syncZepp, zeppAccess, zeppConfigured, zeppFetch, zeppNow } from "../../../_lib/zepp.js";
 
 export async function onRequestGet({request,env}) {
   const {user,error} = await requireUser(request,env,"atleta");
@@ -35,6 +35,14 @@ export async function onRequestPost({request,env}) {
   const body = await parseJson(request);
   const connection = await env.DB.prepare("SELECT * FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
   if (!connection) return reply({error:"Conecte sua conta Zepp primeiro."},409);
+  if (body?.action === "sync-workouts") {
+    try {
+      const result = await pushZeppTrainingWeek(env,connection,user.user_id);
+      return reply({ok:true,...result});
+    } catch (error) {
+      return reply({error:error instanceof Error ? error.message : "Não foi possível enviar os treinos ao Zepp."},502);
+    }
+  }
   if (body?.action === "sync") {
     try {
       await syncZepp(env,connection.id,1);
