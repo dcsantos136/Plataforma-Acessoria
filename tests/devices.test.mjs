@@ -57,11 +57,14 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   });
   async function connect(){
     const r=await call(list,"ana","/?connect=1");
-    const state=new URL(r.headers.get("location")).searchParams.get("state");
     const cookie=r.headers.get("set-cookie").split(";")[0];
-    const url="/?state="+state+"&code=ok";
+    const url="/?code=ok";
     return call(callback,"none",url,cookie);
   }
+  const staleStart=await call(list,"ana","/?connect=1");
+  const staleCookie=staleStart.headers.get("set-cookie").split(";")[0];
+  const stale=await call(callback,"none","/?state=not-the-request-state&code=ok",staleCookie);
+  assert.match(stale.headers.get("location"),/invalid-state-expired/);
   assert.match((await connect()).headers.get("location"),/failed-permission/);
   tokenFailure="invalid_client";
   assert.match((await connect()).headers.get("location"),/failed-token-invalid_client/);

@@ -1,4 +1,4 @@
-import {clearOAuthStateCookie,createSession,sha256} from "../../../../_lib/auth.js";
+import {clearOAuthStateCookie,createSession,cookieToken,oauthCookieName,sha256} from "../../../../_lib/auth.js";
 import {configured,garmin,tokens,redirectUri,now} from "../../../../_lib/garmin.js";
 
 export async function onRequestGet({request,env}){
@@ -8,15 +8,18 @@ export async function onRequestGet({request,env}){
     if(sessionCookie)response.headers.append("set-cookie",sessionCookie);
     return response;
   };
-  const url=new URL(request.url), state=url.searchParams.get("state"), code=url.searchParams.get("code");
-  if(!configured(env)||url.origin!==env.APP_BASE_URL||!state||state.length>256)return finish("invalid");
+  const url=new URL(request.url), returnedState=url.searchParams.get("state"), code=url.searchParams.get("code");
+  if(!configured(env))return finish("invalid-config");
+  if(url.origin!==env.APP_BASE_URL)return finish("invalid-origin");
+  const state=returnedState||cookieToken(request,oauthCookieName(request));
+  if(!state||state.length>256)return finish("invalid-state-missing");
   // The short-lived, one-time state links this callback to the authenticated
   // athlete who started OAuth, even when Garmin Connect returns in another browser context.
   const row=await env.DB.prepare("DELETE FROM garmin_states WHERE state_hash=? AND expires>? RETURNING user_id,verifier")
     .bind(await sha256(state),now()).first();
-  if(!row)return finish("invalid");
+  if(!row)return finish("invalid-state-expired");
   const user=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='atleta'").bind(row.user_id).first();
-  if(!user)return finish("invalid");
+  if(!user)return finish("invalid-athlete");
   if(!code||code.length>2048)return finish("cancelled");
   let stage="token";
   try{
