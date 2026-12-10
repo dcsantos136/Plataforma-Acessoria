@@ -1,0 +1,140 @@
+async function athleteIntegrationsPage(box) {
+  const providers = {
+    strava: {
+      name: "Strava", device: "App de atividades", service: "Strava",
+      description: "Receba as atividades registradas na sua conta Strava.",
+      steps: [
+        ["Autorize o Strava", "Entre na sua conta e autorize a Vetra a acessar as atividades."],
+        ["Confira a atividade no Strava", "Abra o app e confirme que a atividade aparece na sua conta."],
+        ["Sincronize na Vetra", "Volte a esta tela e selecione Sincronizar dados."]
+      ],
+
+    },
+    garmin: {
+      name: "Garmin Connect", device: "Relógios Garmin", service: "Garmin Connect",
+      description: "Receba as atividades do seu relógio pelo Garmin Connect.",
+      steps: [
+        ["Autorize o Garmin Connect", "Entre na sua conta Garmin e autorize a Vetra a receber atividades."],
+        ["Sincronize o relógio com o Connect", "Abra o Garmin Connect e confirme que a atividade registrada no relógio aparece no app."],
+        ["Confira os dados na Vetra", "Volte a esta tela e selecione Sincronizar dados para atualizar a lista."]
+      ],
+
+    },
+    zepp: {
+      name: "Zepp (Amazfit)", device: "Relógios Amazfit", service: "Zepp",
+      description: "Receba as atividades do seu relógio Amazfit pelo Zepp.",
+      steps: [
+        ["Autorize o Zepp", "Entre na conta Zepp usada no celular e autorize a Vetra a acessar as atividades."],
+        ["Sincronize o Amazfit com o Zepp", "Abra o Zepp e confirme que o app recebeu a atividade do relógio."],
+        ["Confira os dados na Vetra", "Volte a esta tela e selecione Sincronizar dados para atualizar a lista."]
+      ],
+
+    }
+  };
+  function art(id) {
+    return '<div class="device-art" aria-hidden="true">' + (id === "strava"
+      ? '<span class="strava-app"></span>'
+      : '<span class="device"><span class="device-screen">08:42<small>' +
+        (id === "garmin" ? "GARMIN" : "AMAZFIT") + "</small></span></span>") + "</div>";
+  }
+
+  const root = document.createElement("div");
+  root.className = "watch-hub";
+  box.replaceChildren(root);
+  const params = new URLSearchParams(location.search);
+  const callback = ["garmin","zepp","integration"].find(key=>params.has(key));
+  const id = callback ? (callback==="integration"?"strava":callback) : new URLSearchParams(location.hash.split("?")[1]).get("provider");
+  const base = "/api/athlete/integrations";
+  const endpoint = key => key==="strava"?base:base+"/"+key;
+  const back = '<a class="back" href="#integrations">← Voltar à galeria</a>';
+  let message = "";
+  if(callback){
+    history.replaceState(history.state,"",location.pathname+"#integrations?provider="+id);
+    const result=params.get(callback);
+    message=["connected","strava_connected"].includes(result)?"Conta conectada.":result==="cancelled"?"Autorização cancelada.":"Não foi possível autorizar a conta. Confira as permissões e tente novamente.";
+  }
+  const missing="Não informado";
+  const pad=n=>String(n).padStart(2,"0");
+  const clock=n=>Math.floor(n/60)+":"+pad(n%60);
+  function row(a,i){
+    const m=a.distance_meters, s=a.duration_seconds;
+    const distance=m==null?missing:(m/1000).toLocaleString("pt-BR",{minimumFractionDigits:2})+" km";
+    const duration=s==null?missing:Math.floor(Math.round(s)/3600)+":"+pad(Math.floor(Math.round(s)/60)%60)+":"+pad(Math.round(s)%60);
+    const pace=m>0&&s!=null?clock(Math.round(s*1000/m))+" /km":missing;
+    const date=a.started_at&&Number.isFinite(Date.parse(a.started_at))?new Date(a.started_at).toLocaleDateString("pt-BR",{timeZone:id==="strava"?"UTC":"America/Sao_Paulo"}):missing;
+    const link=id==="garmin"?"":a.linked_workout_id||a.workout_id?"Treino associado":'<button class="link-activity" data-link="'+i+'">Associar a treino</button>';
+    return '<li class="activity-row"><div><strong>'+esc(a.title||({running:"Corrida",cycling:"Ciclismo",swimming:"Natação",walking:"Caminhada"})[a.sport]||a.sport||missing)+'</strong><time>'+date+'</time>'+link+'</div><div class="activity-values">'+
+      [distance,duration,pace].map((v,j)=>'<span><span class="metric-label">'+["Distância","Duração","Ritmo"][j]+' </span>'+v+'</span>').join("")+'</div></li>';
+  }
+  const load=async key=>{
+    const d=await api(endpoint(key));
+    if(key==="strava")return {...d,connected:!!d.connection,configured:d.stravaConfigured,lastSyncAt:d.connection?.lastSyncAt};
+    return d;
+  };
+  const pill=d=>'<span class="pill '+(d.connected&&!d.expired?"connected":"")+'">'+(d.failed?"Falha na consulta":d.expired?"Autorização expirada":d.connected?"✓ Conectado":"Não conectado")+'</span>';
+  root.innerHTML='<p role="status">Carregando conexões…</p>';
+  if(!Object.hasOwn(providers,id)){
+    const cards=await Promise.all(Object.entries(providers).map(async ([key,p])=>{
+      const d=await load(key).catch(()=>({failed:true}));
+      return '<a class="provider provider-card '+key+'" href="#integrations?provider='+key+'">'+art(key)+'<div class="card-copy"><h3>'+p.name+'</h3><p>'+p.device+'</p>'+pill(d)+'</div><span class="card-action">'+(d.failed?"Tentar novamente":d.connected?"Gerenciar sincronia":"Configurar conexão")+' <span aria-hidden="true">→</span></span></a>';
+    }));
+    root.innerHTML='<header class="page-title"><p class="eyebrow">MEU ESPAÇO</p><h1>Relógios e apps</h1><p>Escolha a origem das suas atividades para conectar, sincronizar e conferir os últimos registros.</p></header><header class="variant-intro"><h2>Escolha seu relógio ou app</h2><p>Cada ícone abre a página de instruções e atividades daquela conexão.</p></header><div class="provider-grid">'+cards.join("")+'</div>';
+    return;
+  }
+  const p=providers[id];
+  let data;
+  async function render(){
+    try{data=await load(id);}
+    catch{
+      root.innerHTML=back+'<p role="alert">Não foi possível consultar '+p.name+'.</p><button class="secondary">Tentar novamente</button>';
+      root.querySelector("button").onclick=()=>athleteIntegrationsPage(box);
+      return;
+    }
+    const {connected,configured,expired,lastSyncAt}=data;
+    const activities=connected&&!expired?(data.activities||[]).slice(0,5):[];
+    const action=(key,text)=>'<button type="button" class="'+(key==="disconnect"?"secondary":"primary")+'" data-action="'+key+'">'+text+'</button>';
+    const actions=(configured?(connected&&!expired?action("sync","Sincronizar dados"):'<a class="primary" href="'+base+'/'+id+'?connect=1">'+(expired?"Renovar autorização":"Conectar "+p.service)+'</a>'):"")+
+      (connected?action("disconnect","Desconectar"):"");
+    const empty=expired?"Renove a autorização para consultar as atividades.":!connected?"Conecte sua conta para ver as atividades.":id==="strava"?"Nenhuma atividade encontrada. Confira o Strava e sincronize novamente.":"Aguardando atividades";
+    root.innerHTML=back+'<header class="integration-hero panel provider '+id+'">'+art(id)+'<div class="detail-identity"><p class="eyebrow">INTEGRAÇÃO POR API</p><h1 tabindex="-1">'+p.name+'</h1><p>'+p.description+'</p></div><div class="actions">'+actions+'</div></header>'+
+      '<div class="detail-grid"><section class="panel"><h2>Como sincronizar</h2><ol class="steps">'+p.steps.map(([t,c])=>'<li><div><strong>'+t+'</strong>'+c+'</div></li>').join("")+'</ol><div class="connection-state">'+pill(data)+'<span>Última atualização · '+(lastSyncAt?new Date(lastSyncAt).toLocaleString("pt-BR"):missing)+'</span></div>'+
+      (!configured?'<p>Conexão indisponível no momento. Tente novamente mais tarde.</p>':"")+
+      '<div role="status" class="notice">'+esc(message)+'</div>'+
+      (id==="zepp"&&connected&&!expired?'<details><summary>Treinos prescritos</summary><button class="secondary" data-action="sync-workouts">Enviar treinos dos próximos 7 dias</button></details>':"")+'</section><section class="panel"><h2>Últimas 5 atividades</h2><p>Origem: '+p.name+'</p>'+
+      (activities.length?'<ul class="activity-list">'+activities.map(row).join("")+'</ul>':'<p>'+empty+'</p>')+'</section></div>';
+    root.querySelector("h1").focus({preventScroll:true});
+    for(const btn of root.querySelectorAll("[data-link]"))btn.onclick=()=>{
+      const a=activities[btn.dataset.link];
+      (id==="strava"?openActivityLink(a.id):linkZeppActivity(root,a,"America/Sao_Paulo")).catch(e=>toast(e.message,true));
+    };
+    for(const btn of root.querySelectorAll("[data-action]"))btn.onclick=async()=>{
+      const action=btn.dataset.action;
+      if(action==="sync-workouts"&&!confirm("Enviar data, duração, ritmo e instruções dos próximos sete dias ao Zepp? Isso pode substituir treinos de outros serviços nesse período."))return;
+      if(action==="disconnect"&&!confirm("Desconectar "+p.name+"? As atividades desta conexão sairão da lista. Os treinos registrados serão preservados."))return;
+      const status=root.querySelector(".notice");
+      const controls=root.querySelectorAll("button");
+      controls.forEach(b=>b.disabled=true);
+      status.textContent=action==="sync"?"Consultando atividades…":"Desconectando…";
+      try{
+        const result=await api(endpoint(id),{method:"POST",body:JSON.stringify({provider:id,action})});
+        message=action==="sync-workouts"?(result.count?result.count+" treino(s) enviados ao Zepp.":"Nenhum treino publicado nos próximos sete dias."):action==="disconnect"?"Conta desconectada.":result.pending?"Aguardando atividades":"Consulta atualizada.";
+        await render();
+      }catch(e){
+        if(e.status===409&&/autoriza/i.test(e.message)){
+          message=e.message;
+          await render();
+          return;
+        }
+        controls.forEach(b=>b.disabled=false);
+        status.textContent=e.message+" ";
+        const retry=document.createElement("button");
+        retry.className="secondary";
+        retry.textContent="Tentar novamente";
+        retry.onclick=()=>btn.click();
+        status.append(retry);
+        retry.focus();
+      }
+    };
+  }
+  await render();
+}

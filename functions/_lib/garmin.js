@@ -1,0 +1,41 @@
+import {openToken,sealToken} from "./wearables.js";
+
+export const configured = env => Boolean(env.GARMIN_CLIENT_ID && env.GARMIN_CLIENT_SECRET &&
+  env.APP_BASE_URL && env.WEARABLES_ENCRYPTION_KEY && /^[\w-]{32,128}$/.test(env.GARMIN_WEBHOOK_KEY||""));
+export const redirectUri = env => env.APP_BASE_URL+"/api/athlete/integrations/garmin/callback";
+export const now = ()=>Math.floor(Date.now()/1000);
+const expired = ()=>Object.assign(new Error("Autorização expirada."),{expired:true});
+
+export async function tokens(env,fields){
+  const res=await fetch("https://connectapi.garmin.com/di-oauth2-service/oauth/token",{
+    method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
+    body:new URLSearchParams({client_id:env.GARMIN_CLIENT_ID,client_secret:env.GARMIN_CLIENT_SECRET,...fields})
+  });
+  if(!res.ok){
+    if(res.status===401 || (res.status===400 && (await res.json().catch(()=>({}))).error==="invalid_grant"))throw expired();
+    throw new Error("Garmin indisponível");
+  }
+  const t=await res.json();
+  if(!t.access_token||!t.refresh_token||!(Number(t.expires_in)>0))throw new Error("Resposta inválida");
+  return {access:t.access_token,enc:await sealToken(env,t.access_token),refresh:await sealToken(env,t.refresh_token),expires:now()+Number(t.expires_in)};
+}
+export async function garmin(access,path){
+  const res=await fetch("https://apis.garmin.com/wellness-api/rest/user/"+path,{
+    method:path==="registration"?"DELETE":"GET",headers:{Authorization:"Bearer "+access},
+    redirect:"error",signal:AbortSignal.timeout(12000)
+  });
+  if(path==="registration"&&(res.ok||res.status===404))return;
+  if([401,403].includes(res.status))throw expired();
+  if(!res.ok)throw new Error("Falha na consulta Garmin");
+  const value=await res.json();
+  if(path==="permissions"&&(!Array.isArray(value)||!value.includes("ACTIVITY_EXPORT")))throw expired();
+  return value;
+}
+export async function accessToken(env,c){
+  if(c.expires>now()+60)return openToken(env,c.access_enc);
+  const t=await tokens(env,{grant_type:"refresh_token",refresh_token:await openToken(env,c.refresh_enc)});
+  const updated=await env.DB.prepare("UPDATE garmin_connections SET access_enc=?,refresh_enc=?,expires=? WHERE account=? AND refresh_enc=?")
+    .bind(t.enc,t.refresh,t.expires,c.account,c.refresh_enc).run();
+  if(!updated.meta.changes)throw new Error("Conexão alterada");
+  return t.access;
+}

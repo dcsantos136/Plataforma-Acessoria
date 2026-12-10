@@ -20,11 +20,13 @@ export async function onRequestGet({request,env}) {
     return new Response(null,{status:303,headers:{location:"https://user.zepp.com/oauth2/index.html#/login?"+query,
       "set-cookie":setOAuthStateCookie(request,state),"cache-control":"no-store"}});
   }
-  const connection = await env.DB.prepare("SELECT id FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
+  const connection = await env.DB.prepare("SELECT id,expired,last_sync_at FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
   if (!connection) return reply({configured:true,connected:false,activities:[]});
-  const {results} = await env.DB.prepare(`SELECT id,started_at,sport,duration_seconds,distance_meters,workout_id
-    FROM zepp_activities WHERE connection_id=? AND started_at IS NOT NULL ORDER BY started_at DESC LIMIT 30`).bind(connection.id).all();
-  return reply({configured:true,connected:true,activities:results});
+  const {results} = await env.DB.prepare(`SELECT 'zepp' AS provider,id,started_at,sport,duration_seconds,distance_meters,workout_id
+    FROM zepp_activities WHERE connection_id=? AND started_at IS NOT NULL ORDER BY started_at DESC,id DESC LIMIT 5`).bind(connection.id).all();
+  const latest=await env.DB.prepare("SELECT MAX(received_at) AS received FROM zepp_activities WHERE connection_id=? AND started_at IS NOT NULL").bind(connection.id).first();
+  const time=Math.max(Date.parse(connection.last_sync_at)||0,1000*Number(latest?.received||0));
+  return reply({configured:true,connected:true,expired:!!connection.expired,lastSyncAt:time?new Date(time).toISOString():null,activities:connection.expired?[]:results});
 }
 
 export async function onRequestPost({request,env}) {
@@ -45,9 +47,16 @@ export async function onRequestPost({request,env}) {
   }
   if (body?.action === "sync") {
     try {
-      await syncZepp(env,connection.id,1);
-      return reply({ok:true});
-    } catch { return reply({error:"A autorização Zepp precisa ser renovada. Conecte novamente."},502); }
+      await zeppAccess(env,connection);
+      await syncZepp(env,connection.id,5,true);
+      await env.DB.prepare("UPDATE zepp_connections SET last_sync_at=? WHERE id=?").bind(new Date().toISOString(),connection.id).run();
+      const pending=await env.DB.prepare("SELECT COUNT(started_at) AS done,COUNT(pull_enc) AS waiting FROM zepp_activities WHERE connection_id=?").bind(connection.id).first();
+      return reply({ok:true,pending:!pending.done||!!pending.waiting});
+    } catch (e) {
+      if(!e.expired)return reply({error:"Falha ao consultar o Zepp."},502);
+      await env.DB.prepare("UPDATE zepp_connections SET expired=1 WHERE id=?").bind(connection.id).run();
+      return reply({error:"Renove a autorização do Zepp."},409);
+    }
   }
   if (body?.action !== "disconnect") return reply({error:"Ação inválida."},400);
   try {
@@ -55,7 +64,10 @@ export async function onRequestPost({request,env}) {
     const response = await zeppFetch("https://api-open.zepp.com/users/-/thirdparty/unauthorize",access,
       {method:"POST",headers:{"content-type":"application/json"}});
     if (!response.ok && ![401,404].includes(response.status)) throw new Error();
-  } catch { return reply({error:"O Zepp não confirmou a revogação. Você também pode revogar o acesso no app Zepp."},502); }
-  await env.DB.prepare("DELETE FROM zepp_connections WHERE id=?").bind(connection.id).run();
+  } catch (e) { if(!e.expired)return reply({error:"O Zepp não confirmou a revogação. Você também pode revogar o acesso no app Zepp."},502); }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM zepp_oauth_states WHERE user_id=?").bind(user.user_id),
+    env.DB.prepare("DELETE FROM zepp_connections WHERE id=?").bind(connection.id)
+  ]);
   return reply({ok:true});
 }

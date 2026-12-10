@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import {sha256} from "../functions/_lib/auth.js";
+import {onRequestGet as list,onRequestPost as post} from "../functions/api/athlete/integrations/garmin.js";
+import {onRequestGet as callback} from "../functions/api/athlete/integrations/garmin/callback.js";
+import {onRequestPost as receive} from "../functions/api/webhooks/garmin/[key].js";
+import {onRequestGet as strava} from "../functions/api/athlete/integrations.js";
+import {onRequestGet as zepp} from "../functions/api/athlete/integrations/zepp.js";
+
+test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",async t=>{
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const root = new URL("../",import.meta.url);
+  const migrations = readdirSync(new URL("migrations/",root)).filter(name => name.endsWith(".sql")).sort();
+  for (const path of ["api/migrations/0001_create_users.sql",...migrations.map(name => "migrations/"+name)]) {
+    db.exec(readFileSync(new URL(path,root),"utf8"));
+  }
+  for (const [id,role] of [["ana","atleta"],["bia","atleta"],["carlos","treinador(a)"],["elisa","treinador(a)"]]) {
+    db.prepare("INSERT INTO users(id,name,email,email_normalized,role,password_salt,password_hash,terms_accepted_at) VALUES (?,?,?,?,?,'','','')").run(id,id,id+"@test.invalid",id+"@test.invalid",role);
+    db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,'2099-01-01')").run(await sha256(id),id);
+  }
+  const env = { DB: {
+    prepare: sql => ({ bind: (...params) => ({
+      first: async () => db.prepare(sql).get(...params),
+      all: async () => ({ results:db.prepare(sql).all(...params) }),
+      run: () => ({ meta:db.prepare(sql).run(...params) }),
+    }) }),
+    batch: async statements => {
+      db.exec("BEGIN");
+      try {
+        const results = statements.map(statement => statement.run());
+        db.exec("COMMIT");
+        return results;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  } };
+
+  const origin="https://vetra.test", key="k".repeat(40);
+  Object.assign(env,{APP_BASE_URL:origin,GARMIN_CLIENT_ID:"client",GARMIN_CLIENT_SECRET:"secret",GARMIN_WEBHOOK_KEY:key,
+    ZEPP_CLIENT_ID:"client",ZEPP_CLIENT_SECRET:"secret",ZEPP_WEBHOOK_KEY:key,WEARABLES_ENCRYPTION_KEY:btoa("x".repeat(32))});
+  const call=(route,actor="ana",path="/",cookie="",body)=>route({env,request:new Request(origin+path,{
+    headers:{cookie:"__Host-vetra_session="+actor+"; "+cookie,origin,"content-type":"application/json"},
+    method:body?"POST":"GET",body:JSON.stringify(body)})});
+  assert.equal((await call(list,"carlos")).status,403);
+  assert.equal((await call(list,"none")).status,401);
+  let allowed=false;
+  t.mock.method(globalThis,"fetch",async url=>Response.json(url.includes("oauth/token")?
+    {access_token:"secret-access",refresh_token:"secret-refresh",expires_in:3600}:
+    url.endsWith("permissions")?(allowed?["ACTIVITY_EXPORT"]:[]):{userId:"account"}));
+  async function connect(){
+    const r=await call(list,"ana","/?connect=1");
+    const state=new URL(r.headers.get("location")).searchParams.get("state");
+    const cookie=r.headers.get("set-cookie").split(";")[0];
+    const url="/?state="+state+"&code=ok";
+    assert.match((await call(callback,"bia",url,cookie)).headers.get("location"),/invalid/);
+    return (await call(callback,"ana",url,cookie)).headers.get("location");
+  }
+  assert.match(await connect(),/failed/);
+  allowed=true;
+  assert.match(await connect(),/connected/);
+  const send=k=>receive({env,params:{key:k},request:new Request(origin,{method:"POST",body:JSON.stringify({
+    activities:[3,1,7,5,2,4,6].map(i=>({userId:"account",summaryId:String(i),activityName:"g"+i,startTimeInSeconds:1700000000+i}))
+  })})});
+  assert.equal((await send("bad")).status,404);
+  for(let i=0;i<2;i++)assert.equal((await send(key)).status,200);
+  assert.equal(db.prepare("SELECT count(*) n FROM garmin_activities").get().n,7);
+  db.exec("INSERT INTO wearable_connections(user_id,provider,provider_account_id,access_token_enc,refresh_token_enc,token_expires_at) VALUES('ana','strava','s','x','y',1)");
+  db.exec("INSERT INTO zepp_connections VALUES('z','ana','zz','x','y',1,1,0,NULL)");
+  for(const i of [3,1,7,5,2,4,6]){
+    const date="2026-01-0"+i;
+    db.prepare("INSERT INTO device_activities(id,user_id,provider,provider_activity_id,title,started_at) VALUES(?,'ana','strava',?,?,?)").run("s"+i,"s"+i,"s"+i,date);
+    db.prepare("INSERT INTO zepp_activities(id,connection_id,summary_id,received_at,sport,started_at) VALUES(?,'z',?,1,?,?)").run("z"+i,"z"+i,"z"+i,date);
+  }
+  for(const [fn,provider] of [[list,"garmin"],[strava,"strava"],[zepp,"zepp"]]){
+    const data=await (await call(fn)).json();
+    assert.deepEqual(data.activities.map(a=>a.title||a.sport),[7,6,5,4,3].map(i=>provider[0]+i));
+    assert.ok(data.activities.every(a=>a.provider===provider));
+    assert.doesNotMatch(JSON.stringify(data),/secret-access|secret-refresh|access_enc/);
+    assert.deepEqual((await (await call(fn,"bia")).json()).activities,[]);
+  }
+  allowed=false;
+  assert.equal((await call(post,"ana","/","",{action:"sync"})).status,409);
+  assert.equal((await (await call(list)).json()).expired,true);
+  assert.equal((await call(post,"ana","/","",{action:"disconnect"})).status,200);
+  assert.equal((await (await call(list)).json()).connected,false);
+});

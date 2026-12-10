@@ -176,7 +176,7 @@ async function enter(){
  document.body.dataset.role=athlete?"athlete":"trainer";
  $("#workspace-label").textContent=athlete?"MINHA ROTINA":"ASSESSORIA";$("#user-role-label").textContent=athlete?"Atleta Vetra":"Treinador Vetra";
  $("#profile-nav").classList.remove("is-hidden");
- $("#main-nav").innerHTML=athlete?'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Meu espaço</button><button class="nav-item" data-page="workouts"><span>▤</span>Meus treinos</button><button class="nav-item" data-page="running-week"><span>◷</span>Minha semana</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="coaches"><span>♙</span>Meu treinador</button><button class="nav-item" data-page="conversations"><span>▤</span>Conversas <i id="conversations-count"></i></button><button class="nav-item" data-page="integrations"><span>⌚</span>Relógio e apps</button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks</button><button class="nav-item" data-page="reports"><span>↗</span>Minha evolução</button>':'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Próximas ações</button><button class="nav-item" data-page="administration"><span>⚙</span>Gestão da assessoria</button><button class="nav-item" data-page="athletes"><span>♧</span>Meus atletas</button><button class="nav-item" data-page="workouts"><span>▤</span>Planos e treinos</button><button class="nav-item" data-page="calculator"><span>⌗</span>Calculadora</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="conversations"><span>▤</span>Conversas <i id="conversations-count"></i></button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks <i id="feedback-count"></i></button><button class="nav-item" data-page="reports"><span>↗</span>Relatórios</button>';
+ $("#main-nav").innerHTML=athlete?'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Meu espaço</button><button class="nav-item" data-page="workouts"><span>▤</span>Meus treinos</button><button class="nav-item" data-page="running-week"><span>◷</span>Minha semana</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="coaches"><span>♙</span>Meu treinador</button><button class="nav-item" data-page="conversations"><span>▤</span>Conversas <i id="conversations-count"></i></button><button class="nav-item" data-page="integrations"><span>⌚</span>Relógios e apps</button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks</button><button class="nav-item" data-page="reports"><span>↗</span>Minha evolução</button>':'<button class="nav-item active" data-page="dashboard"><span>⌂</span>Próximas ações</button><button class="nav-item" data-page="administration"><span>⚙</span>Gestão da assessoria</button><button class="nav-item" data-page="athletes"><span>♧</span>Meus atletas</button><button class="nav-item" data-page="workouts"><span>▤</span>Planos e treinos</button><button class="nav-item" data-page="calculator"><span>⌗</span>Calculadora</button><button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button><button class="nav-item" data-page="records"><span>◷</span>Registros</button><button class="nav-item" data-page="conversations"><span>▤</span>Conversas <i id="conversations-count"></i></button><button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks <i id="feedback-count"></i></button><button class="nav-item" data-page="reports"><span>↗</span>Relatórios</button>';
  $("#today-label").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
  prepareSidebar();
  showAppView("app");
@@ -200,7 +200,7 @@ async function navigate(destination, { replace = false } = {}) {
   }
   page = which;
   $("#mobile-task-nav").innerHTML=taskNavigation(which, "task-navigation-mobile");
-  const labels=athlete?{dashboard:"Meu espaço",workouts:"Meus treinos","running-week":"Minha semana",calendar:"Agenda",integrations:"Relógio e apps",feedback:"Feedbacks",reports:"Minha evolução",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"}:{dashboard:"Próximas ações",administration:"Gestão da assessoria",athletes:"Meus atletas",workouts:"Planos e treinos",calculator:"Calculadora",calendar:"Agenda",records:"Registros",feedback:"Feedbacks",reports:"Relatórios",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"};
+  const labels=athlete?{dashboard:"Meu espaço",workouts:"Meus treinos","running-week":"Minha semana",calendar:"Agenda",integrations:"Relógios e apps",feedback:"Feedbacks",reports:"Minha evolução",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"}:{dashboard:"Próximas ações",administration:"Gestão da assessoria",athletes:"Meus atletas",workouts:"Planos e treinos",calculator:"Calculadora",calendar:"Agenda",records:"Registros",feedback:"Feedbacks",reports:"Relatórios",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"};
  $("#page-crumb").textContent=labels[which] || ({indicator:"Indicadores",coaches:"Meu treinador","athlete-profile":"Perfil do atleta",records:"Registros"})[which];$$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===which));setSidebarOpen(false);const box=$("#page-content");box.innerHTML='<div class="skeleton"></div><div class="skeleton"></div>';
   try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calculator")await calculatorPage(box);else if(which==="running-week")await runningWeekPage(box);else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="conversations")await conversationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else settingsPage(box);}
  catch(err){if(route!==location.hash)return;box.innerHTML=heading("Não foi possível carregar a página",esc(err.message),'<button class="secondary-button" id="retry">Tentar novamente</button>');$("#retry").onclick=()=>navigate(which);}
@@ -718,7 +718,7 @@ async function athleteDashboard(box){
  const route = location.hash;
  const [d,panel,records]=await Promise.all([api("/api/athlete/overview"),api("/api/panel"),api("/api/records")]);
  if (route !== location.hash) return;
- const next=d.nextWorkout;box.innerHTML=panelDashboardHead(panel,"Sua semana, seus registros e seu progresso.") +panelCards(panel)+'<section class="surface-card panel-context"><div>'+(d.trainerName?'<h2>Acompanhamento com '+esc(d.trainerName)+'</h2><p>Treinador responsável</p>':'<h2>Perfil do treinador</h2><p>Consulte quem acompanha seus treinos.</p>')+'</div><a class="panel-navy-button" href="#coaches">Meu treinador</a></section>'+athleteActionQueue(next,records.workouts)+'<div class="dashboard-grid athlete-dashboard-grid"><section class="surface-card"><div class="surface-head"><h2>Seu próximo treino</h2><button class="text-action" data-go="workouts">Ver todos →</button></div>'+(next?athleteWorkoutCard(next):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Nenhum treino liberado ainda</strong>'+(d.trainerName?'Aguarde o próximo treino de '+esc(d.trainerName)+'.':'Quando seu treinador liberar um treino, ele aparecerá aqui.')+'</div>')+'</section><section class="surface-card"><div class="surface-head"><h2>Atalhos</h2></div><div class="athlete-shortcuts"><button class="shortcut-card" data-go="calendar"><span>▦</span><b>Abrir agenda</b><small>Veja sua semana</small></button><button class="shortcut-card" data-go="feedback"><span>◌</span><b>Enviar feedback</b><small>Conte como foi o treino</small></button><button class="shortcut-card" data-go="integrations"><span>⌚</span><b>Conectar relógio</b><small>Sincronize atividades</small></button></div><p class="trainer-note">'+(d.trainerName?'Acompanhamento com <b>'+esc(d.trainerName)+'</b>':'Você ainda não está vinculado a uma assessoria.')+'</p></section></div><section class="surface-card recent-workouts"><div class="surface-head"><h2>Atividade recente</h2><button class="text-action" data-go="reports">Minha evolução →</button></div><div class="upcoming-list">'+(d.recent.length?d.recent.map(w=>athleteWorkoutCard(w,false)).join(""):'<div class="empty-state"><strong>Seus treinos concluídos aparecerão aqui</strong>Conclua o primeiro treino para começar seu histórico.</div>')+'</div></section>';bindGo(box);$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id,undefined,null,{trainerName:b.dataset.trainerName}));}
+ const next=d.nextWorkout;box.innerHTML=panelDashboardHead(panel,"Sua semana, seus registros e seu progresso.") +panelCards(panel)+'<section class="surface-card panel-context"><div>'+(d.trainerName?'<h2>Acompanhamento com '+esc(d.trainerName)+'</h2><p>Treinador responsável</p>':'<h2>Perfil do treinador</h2><p>Consulte quem acompanha seus treinos.</p>')+'</div><a class="panel-navy-button" href="#coaches">Meu treinador</a></section>'+athleteActionQueue(next,records.workouts)+'<div class="dashboard-grid athlete-dashboard-grid"><section class="surface-card"><div class="surface-head"><h2>Seu próximo treino</h2><button class="text-action" data-go="workouts">Ver todos →</button></div>'+(next?athleteWorkoutCard(next):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Nenhum treino liberado ainda</strong>'+(d.trainerName?'Aguarde o próximo treino de '+esc(d.trainerName)+'.':'Quando seu treinador liberar um treino, ele aparecerá aqui.')+'</div>')+'</section><section class="surface-card"><div class="surface-head"><h2>Atalhos</h2></div><div class="athlete-shortcuts"><button class="shortcut-card" data-go="calendar"><span>▦</span><b>Abrir agenda</b><small>Veja sua semana</small></button><button class="shortcut-card" data-go="feedback"><span>◌</span><b>Enviar feedback</b><small>Conte como foi o treino</small></button><button class="shortcut-card" data-go="integrations"><span>⌚</span><b>Relógios e apps</b><small>Sincronize atividades</small></button></div><p class="trainer-note">'+(d.trainerName?'Acompanhamento com <b>'+esc(d.trainerName)+'</b>':'Você ainda não está vinculado a uma assessoria.')+'</p></section></div><section class="surface-card recent-workouts"><div class="surface-head"><h2>Atividade recente</h2><button class="text-action" data-go="reports">Minha evolução →</button></div><div class="upcoming-list">'+(d.recent.length?d.recent.map(w=>athleteWorkoutCard(w,false)).join(""):'<div class="empty-state"><strong>Seus treinos concluídos aparecerão aqui</strong>Conclua o primeiro treino para começar seu histórico.</div>')+'</div></section>';bindGo(box);$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id,undefined,null,{trainerName:b.dataset.trainerName}));}
 async function athleteWorkoutsPage(box){
   const [upcoming,history]=await Promise.all([api("/api/athlete/workouts?view=upcoming"),api("/api/athlete/workouts?view=history")]);
   box.innerHTML=heading("Meus treinos",upcoming.trainerName?"Sessões publicadas por "+upcoming.trainerName+" e seu histórico recente.":"Sessões publicadas pela sua assessoria e seu histórico recente.")+'<div class="tabs athlete-tabs"><button class="tab-button active" data-tab="upcoming">Próximos ('+upcoming.workouts.length+')</button><button class="tab-button" data-tab="history">Histórico ('+history.workouts.length+')</button></div><section class="surface-card"><div id="athlete-workout-list" class="upcoming-list"></div></section>';
@@ -1331,165 +1331,6 @@ async function athleteProfilePage(box){
  else $(".availability-editor-card",box).remove();
 }
 async function trainerProfilePage(box){const [data,team,summary]=await Promise.all([api('/api/trainer/profile'),api('/api/trainer/athletes'),api('/api/trainer/overview')]),p=data.profile||{},joined=p.created_at?new Date(p.created_at).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'—',active=(team.athletes||[]).filter(a=>a.status==='active').length,card=profileOverviewCard({userId:user.id,name:user.name,role:'Treinador · Vetra',eyebrow:'PERFIL DO TREINADOR',email:user.email,gender:p.gender||user.gender,joined,hasPhoto:data.hasPhoto,focusLabel:'Especialidade',focus:p.specialty||'Conte como você orienta seus atletas',focusMeta:p.bio||'Adicione uma breve apresentação para explicar sua abordagem de treino.',highlight:{value:String(active),label:'Atletas ativos',detail:String(summary.stats.upcoming)+' treinos na semana · '+String(summary.stats.pendingFeedback)+' feedbacks pendentes'}});const editor='<form id="trainer-profile-form" class="trainer-profile-form"><div class="profile-editor-grid"><div class="modal-field"><label for="trainer-gender">Gênero <span>(opcional)</span></label><select id="trainer-gender">'+genderOptions(p.gender||user.gender)+'</select></div><div class="modal-field"><label for="trainer-specialty">Especialidade <span>(opcional)</span></label><input id="trainer-specialty" maxlength="120" placeholder="Ex.: corrida de rua, iniciação, retorno gradual" value="'+esc(p.specialty||'')+'"></div></div><div class="modal-field"><label for="trainer-bio">Apresentação e abordagem <span>(opcional)</span></label><textarea id="trainer-bio" maxlength="1200" placeholder="Conte brevemente como você planeja os treinos e acompanha a evolução dos atletas.">'+esc(p.bio||'')+'</textarea><small class="profile-hint">Até 1.200 caracteres.</small></div><div class="modal-actions"><button class="primary-button" id="save-trainer-profile">Salvar perfil</button></div></form>';box.innerHTML=heading('Meu perfil','Apresente sua foto, especialidade e forma de orientar os treinos.')+card+profileEditor('Dados do treinador','Edite suas informações e preferências.',false,editor);bindProfilePhoto(box,data);$('#trainer-profile-form').onsubmit=async e=>{e.preventDefault();const button=$('#save-trainer-profile');button.disabled=true;try{await api('/api/trainer/profile',{method:'PATCH',body:JSON.stringify({gender:$('#trainer-gender').value,specialty:$('#trainer-specialty').value,bio:$('#trainer-bio').value})});user.gender=$('#trainer-gender').value;setUserAvatar($('#top-avatar'),user);setUserAvatar($('#side-avatar'),user);toast('Perfil atualizado.');navigate('profile');}catch(error){toast(error.message,true);button.disabled=false;}};}function wearableActivityCard(a, timeZone){const start=new Date(a.started_at),distance=a.distance_meters==null?"":(Number(a.distance_meters)/1000).toLocaleString("pt-BR",{maximumFractionDigits:2})+" km",minutes=a.duration_seconds==null?"":Math.round(Number(a.duration_seconds)/60)+" min";return '<article class="wearable-activity"><div class="wearable-activity-icon">↗</div><div class="wearable-activity-main"><div class="wearable-activity-title"><b>'+esc(a.title)+'</b><span class="status-pill '+(a.linked_workout_id?"completed":"released")+'">'+(a.linked_workout_id?"Treino associado":"Atividade importada")+'</span></div><small>'+esc(a.sport_type)+' · '+start.toLocaleDateString("pt-BR",{day:"2-digit",month:"short",timeZone})+' · '+start.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone})+'</small><div class="workout-meta">'+(minutes?'<span>◷ '+minutes+'</span>':"")+(distance?'<span>↗ '+distance+'</span>':"")+(a.average_heart_rate?'<span>♡ '+Math.round(a.average_heart_rate)+' bpm médios</span>':"")+(a.calories?'<span>⚡ '+Math.round(a.calories)+' kcal</span>':"")+'</div></div>'+(a.linked_workout_id?"":'<button class="secondary-button link-activity" data-id="'+esc(a.id)+'">Associar treino</button>')+'</article>';}
-function integrationNotice(){const status=new URLSearchParams(location.search).get("integration");if(!status)return "";history.replaceState(null,"",location.pathname+"#integrations");return ({connect_on_strava_origin:"Entre na Vetra neste endereço para autorizar uma nova conexão com o Strava.",strava_connected:"Conta Strava conectada. Sincronize para buscar suas atividades recentes.",cancelled:"A conexão com Strava foi cancelada.",invalid_state:"A solicitação expirou. Tente conectar novamente.",account_in_use:"Esta conta Strava já está vinculada a outro usuário Vetra.",session_expired:"Entre novamente para conectar o Strava.",failed:"Não foi possível conectar ao Strava. Tente novamente."})[status]||"";}
-function workoutFileImportMarkup() {
-  return '<section class="surface-card integration-provider workout-file-import" aria-labelledby="workout-file-title">'+
-    '<div class="surface-head"><div><h2 id="workout-file-title">Importar atividade do relógio</h2>'+
-    '<p>Exporte uma atividade no app do relógio e selecione o arquivo FIT ou TCX, de até 12 MB.</p></div></div>'+
-    '<form class="workout-file-form">'+
-    '<div class="modal-field"><label for="workout-file">Arquivo da atividade</label>'+
-    '<input id="workout-file" type="file" accept=".fit,.tcx" aria-describedby="workout-file-privacy"></div>'+
-    '<p id="workout-file-privacy">O arquivo fica no seu aparelho. Ao confirmar, seu treinador recebe o registro com duração e distância.</p>'+
-    '<p id="workout-file-preview" hidden></p>'+
-    '<div class="modal-field" id="workout-file-choice" hidden><label for="workout-file-workout">Treino prescrito</label>'+
-    '<select id="workout-file-workout" required></select></div>'+
-    '<div class="integration-actions"><button class="primary-button" id="workout-file-save" type="submit" disabled hidden>Associar e concluir treino</button>'+
-    '<button class="secondary-button" id="workout-file-detail" type="button" hidden>Ver treino registrado</button></div>'+
-    '<p id="workout-file-status" role="status" aria-live="polite"></p></form></section>';
-}
-
-function bindWorkoutFileImport(box) {
-  const form = $(".workout-file-import form",box);
-  const input = $("#workout-file",box), preview = $("#workout-file-preview",box), notice = $("#workout-file-status",box);
-  const choice = $("#workout-file-choice",box), select = $("#workout-file-workout",box);
-  const submit = $("#workout-file-save",box), detail = $("#workout-file-detail",box);
-  let activity;
-  let selectedTrainerName = "";
-  let selection = 0;
-  input.onchange = async () => {
-    const current = ++selection;
-    const file = input.files[0];
-    activity = null;
-    selectedTrainerName = "";
-    preview.hidden = choice.hidden = submit.hidden = detail.hidden = true;
-    submit.disabled = true;
-    notice.textContent = file ? "Lendo atividade…" : "";
-    if (!file) return;
-    try {
-      const {readWorkoutFile,workoutFileZone,workoutFileSportLabels} = await import("/assets/workout-files.js?v=workout-files-1");
-      const summary = await readWorkoutFile(file);
-      if (selection !== current) return;
-      const started = new Date(summary.startedAt);
-      const options = {timeZone:workoutFileZone};
-      const day = new Intl.DateTimeFormat("sv-SE",options).format(started);
-      const time = new Intl.DateTimeFormat("pt-BR",{...options,dateStyle:"short",timeStyle:"short"}).format(started);
-      const distance = summary.distanceMeters === null ? "" : " · "+(summary.distanceMeters/1000).toLocaleString("pt-BR",{maximumFractionDigits:3})+" km";
-      const minutes = Math.max(1, Math.round(summary.durationSeconds/60));
-      preview.textContent = workoutFileSportLabels[summary.sport]+" · "+time+" · "+minutes+" min"+distance;
-      preview.hidden = false;
-      notice.textContent = "Buscando treinos prescritos…";
-      const {workouts} = await api("/api/athlete/workouts?view=matchable&source=file&date="+encodeURIComponent(day));
-      if (selection !== current) return;
-      const pending = workouts.filter(workout => workout.status === "released");
-      if (!pending.length) {
-        notice.textContent = "Você não tem um treino liberado e pendente nessa data.";
-        return;
-      }
-      select.replaceChildren(new Option("Selecione o treino",""),
-        ...pending.map(workout => {const option=new Option(workout.title+" · "+workout.modality,workout.id);option.dataset.trainerName=workout.trainer_name||"";return option;}));
-      select.onchange=()=>{selectedTrainerName=select.selectedOptions[0]?.dataset.trainerName||"";$("#workout-file-privacy").textContent="O arquivo fica no seu aparelho. Ao confirmar, "+(selectedTrainerName?selectedTrainerName+" recebe":"seu treinador recebe")+" o registro com duração e distância.";};
-      activity = summary;
-      choice.hidden = submit.hidden = false;
-      submit.disabled = false;
-      notice.textContent = "Escolha o treino que corresponde à atividade.";
-    } catch (error) {
-      if (selection === current) notice.textContent = error.message;
-    }
-  };
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (!activity || !select.value || submit.disabled) return;
-    const workoutId = select.value;
-    input.disabled = select.disabled = submit.disabled = true;
-    notice.textContent = "Associando atividade…";
-    try {
-      await api("/api/athlete/workout-imports",{method:"POST",body:JSON.stringify({...activity,workoutId})});
-      activity = null;
-      input.value = "";
-      choice.hidden = submit.hidden = true;
-      notice.textContent = "Atividade associada. O treino foi registrado para "+(selectedTrainerName||"seu treinador");
-      detail.hidden = false;
-      detail.onclick = () => openWorkoutDetails({id:workoutId},detail,"Voltar a Relógio e apps");
-    } catch (error) {
-      notice.textContent = error.message;
-      submit.disabled = false;
-    } finally {
-      input.disabled = select.disabled = false;
-    }
-  };
-}
-
-
-const zeppEndpoint = "/api/athlete/integrations/zepp";
-
-async function loadZeppSection(section) {
-  const query = new URLSearchParams(location.search);
-  const outcome = query.get("zepp");
-  if (outcome) {
-    query.delete("zepp");
-    history.replaceState(history.state,"",location.pathname+(query.size ? "?"+query : "")+location.hash);
-  }
-  const title = '<div class="surface-head"><div><h2>Zepp (Amazfit)</h2><p>Envie a semana publicada ao Zepp e receba as atividades quando o relógio sincronizar.</p></div></div>';
-  const messages = {
-    connected:"Conta Zepp conectada.", origin:"Entre com sua conta Vetra em vetrafit.com.br para conectar o Zepp.",
-    session:"Entre novamente na Vetra e conecte sua conta Zepp.", invalid:"A autorização expirou. Tente novamente.",
-    cancelled:"Conexão cancelada.", failed:"O Zepp não confirmou a conexão. Tente novamente.",
-    different:"Desconecte a conta Zepp atual antes de conectar outra.",
-  };
-  section.innerHTML = title+'<p role="status">Verificando integração…</p>';
-  try {
-    const data = await api(zeppEndpoint);
-    const {workoutFileSportLabels,workoutFileZone} = await import("/assets/workout-files.js?v=workout-files-1");
-    section.innerHTML = title+(messages[outcome] ? '<p role="status">'+messages[outcome]+'</p>' : "");
-    if (!data.configured) {
-      section.insertAdjacentHTML("beforeend",'<p>A conexão aguarda a ativação da Vetra como parceira do Zepp.</p>');
-      return;
-    }
-    if (!data.connected) {
-      section.insertAdjacentHTML("beforeend",'<div class="integration-actions"><a class="primary-button" href="'+zeppEndpoint+'?connect=1">Conectar minha conta Zepp</a></div>');
-      return;
-    }
-    section.insertAdjacentHTML("beforeend",'<div class="integration-actions"><button type="button" class="primary-button" data-zepp-sync>Atualizar atividades</button>'+
-      '<button type="button" class="secondary-button" data-zepp-workout-sync>Enviar treinos dos próximos 7 dias</button>'+
-      '<a class="secondary-button" href="'+zeppEndpoint+'?connect=1">Renovar conexão</a>'+
-      '<button type="button" class="secondary-button" data-zepp-disconnect>Desconectar Zepp</button></div>');
-    section.insertAdjacentHTML("beforeend",'<p class="integration-config-note">O envio substitui a janela completa de sete dias no Zepp. As sessões precisam ter uma faixa de ritmo estruturada; confira a prévia no Zepp antes de sincronizar o relógio.</p>');
-    const activityCard = item => wearableActivityCard({
-      ...item,title:workoutFileSportLabels[item.sport] || "Atividade Zepp",sport_type:"Zepp",
-      linked_workout_id:item.workout_id,
-    },workoutFileZone);
-    section.insertAdjacentHTML("beforeend",'<div class="wearable-activity-list">'+(data.activities.map(activityCard).join("") ||
-      '<div class="empty-state">Ainda não há atividades. Grave um treino e sincronize o relógio no app Zepp.</div>')+'</div>');
-    for (const button of $$(".link-activity",section)) {
-      button.onclick = () => {
-        const activity = data.activities.find(item => item.id === button.dataset.id);
-        if (activity) linkZeppActivity(section,activity,workoutFileZone).catch(error => toast(error.message,true));
-      };
-    }
-    const action = (button,actionName) => {
-      button.onclick = async () => {
-        if (actionName === "disconnect" && !confirm("Desconectar o Zepp? Os treinos já registrados continuarão no histórico.")) return;
-        if (actionName === "sync-workouts" && !confirm("Enviar ao Zepp os treinos publicados (data, duração, faixa de ritmo e instruções) dos próximos sete dias? A API atualiza a janela completa e pode substituir treinos de outros serviços nessa janela. Se não houver sessão Vetra, nenhum dado será enviado.")) return;
-        button.disabled = true;
-        try {
-          const result = await api(zeppEndpoint,{method:"POST",body:JSON.stringify({action:actionName})});
-          if (actionName === "sync-workouts") {
-            toast(result.count ? result.count+" treino(s) enviados ao Zepp para " + result.startDate + " a " + result.endDate + "." : "Nenhum treino publicado nos próximos sete dias.");
-            button.disabled = false;
-            return;
-          }
-          await loadZeppSection(section);
-        } catch (error) { toast(error.message,true); button.disabled = false; }
-      };
-    };
-    action($("[data-zepp-sync]",section),"sync");
-    action($("[data-zepp-workout-sync]",section),"sync-workouts");
-    action($("[data-zepp-disconnect]",section),"disconnect");
-  } catch {
-    section.innerHTML = title+'<p role="status">A conexão com o Zepp está indisponível no momento.</p>';
-  }
-}
-
 async function linkZeppActivity(section,activity,zone) {
   const day = new Intl.DateTimeFormat("sv-SE",{timeZone:zone}).format(new Date(activity.started_at));
   const {workouts} = await api("/api/athlete/workouts?view=matchable&source=file&date="+encodeURIComponent(day));
@@ -1517,22 +1358,11 @@ async function linkZeppActivity(section,activity,zone) {
       })});
       closeModal();
       toast("Atividade do Zepp associada ao treino de "+(assigned||"seu treinador")+".");
-      await loadZeppSection(section);
+      if(section.isConnected) await athleteIntegrationsPage(section.parentElement);
     } catch (error) { toast(error.message,true); button.disabled = false; }
   };
 }
 
-async function athleteIntegrationsPage(box){
-  box.innerHTML = heading("Relógio e apps","Traga suas atividades para a Vetra e associe cada sessão ao treino prescrito.")+'<section id="zepp-integration" class="surface-card integration-provider workout-file-form"></section>'+workoutFileImportMarkup()+'<div id="strava-integration"></div>';
-  loadZeppSection($("#zepp-integration",box));
-  bindWorkoutFileImport(box);
-  const strava = $("#strava-integration",box);
-  let d;
-  try { d = await api("/api/athlete/integrations"); }
-  catch { strava.textContent = "O Strava está indisponível no momento."; return; }
-  const notice=integrationNotice();
-  strava.innerHTML=(notice?'<div class="integration-notice">'+esc(notice)+'</div>':"")+'<section class="surface-card integration-provider"><div class="integration-provider-head"><div class="strava-mark">S</div><div class="integration-provider-copy"><span class="eyebrow">PONTE DE SINCRONIZAÇÃO</span><h2>Strava</h2><p>Conecte sua conta para importar atividades sincronizadas por seus relógios e aplicativos.</p></div><span class="integration-state '+(d.connection?"is-connected":"")+'">'+(d.connection?"Conectado":"Desconectado")+'</span></div>'+(d.connection?'<div class="integration-account"><span>Conta conectada</span><b>'+esc(d.connection.displayName||"Strava")+'</b><span>Última sincronização: '+(d.connection.lastSyncAt?new Date(d.connection.lastSyncAt).toLocaleString("pt-BR"):"ainda não sincronizado")+'</span><span>'+d.connection.activitiesCount+' atividades importadas</span></div><div class="integration-actions"><button class="primary-button" id="sync-strava">↻ Sincronizar atividades</button><button class="secondary-button" id="disconnect-strava">Desconectar conta</button></div>':'<div class="integration-actions"><button class="primary-button" id="connect-strava" '+(!d.stravaConfigured?"disabled":"")+'>Conectar ao Strava <span>→</span></button>'+(d.stravaConfigured?"":'<span class="integration-config-note">A integração será liberada após configurar as credenciais Strava da Vetra.</span>')+'</div>')+'</section><section class="surface-card integration-compat"><div class="surface-head"><h2>Compatibilidade</h2><span class="week-title">Via Strava</span></div><p>Relógios e apps que enviam atividades para sua conta Strava podem aparecer aqui, incluindo Garmin, Apple Watch, COROS, Polar, Suunto, Wahoo e Samsung Health. A sincronização depende de cada serviço estar conectado ao Strava.</p><div class="integration-chips"><span>Garmin</span><span>Apple Watch</span><span>COROS</span><span>Polar</span><span>Suunto</span><span>Wahoo</span><span>Samsung Health</span></div><small>Você autoriza o acesso, inicia cada sincronização e pode desconectar quando quiser. Importamos resumos de atividade, sem rotas ou mapas.</small></section><section class="surface-card integration-activities"><div class="surface-head"><div><h2>Atividades sincronizadas</h2><p>Associe uma atividade ao treino do mesmo dia para registrar a conclusão.</p></div><span class="week-title">'+d.activities.length+' recentes</span></div><div class="wearable-activity-list">'+(d.activities.map(item => wearableActivityCard(item)).join("")||'<div class="empty-state"><div class="empty-icon">⌚</div><strong>Nenhuma atividade sincronizada ainda</strong>Conecte o Strava e sincronize para ver suas sessões aqui.</div>')+'</div></section>';
- const connect=$("#connect-strava",box);if(connect)connect.onclick=()=>location.assign("/api/athlete/integrations/strava");const sync=$("#sync-strava",box);if(sync)sync.onclick=async()=>{sync.disabled=true;sync.textContent="Sincronizando…";try{const result=await api("/api/athlete/integrations",{method:"POST",body:JSON.stringify({action:"sync",provider:"strava"})});toast(result.synced+" atividades sincronizadas.");navigate("integrations");}catch(err){toast(err.message,true);sync.disabled=false;sync.textContent="↻ Sincronizar atividades";}};const disconnect=$("#disconnect-strava",box);if(disconnect)disconnect.onclick=async()=>{if(!confirm("Desconectar o Strava e remover as atividades importadas da Vetra?"))return;disconnect.disabled=true;try{await api("/api/athlete/integrations",{method:"POST",body:JSON.stringify({action:"disconnect",provider:"strava"})});toast("Conta desconectada e dados importados removidos.");navigate("integrations");}catch(err){toast(err.message,true);disconnect.disabled=false;}};$$('.link-activity',box).forEach(b=>b.onclick=()=>openActivityLink(b.dataset.id));}
 async function openActivityLink(activityId){const {activities}=await api("/api/athlete/integrations"),activity=activities.find(a=>a.id===activityId);if(!activity){toast("Atividade não encontrada. Atualize a lista.",true);return;}const date=String(activity.started_at).slice(0,10),{workouts}=await api("/api/athlete/workouts?view=matchable&date="+encodeURIComponent(date));if(!workouts.length){toast("Não há treino liberado nesse mesmo dia para associar.",true);return;}const assignedTrainerNames=[...new Set(workouts.map(w=>w.trainer_name).filter(Boolean))];modal("Associar atividade","Escolha o treino prescrito para o mesmo dia. "+(assignedTrainerNames.length===1?"A associação registra a conclusão para "+assignedTrainerNames[0]+".":"A associação registra a conclusão para o treinador responsável pelo treino."),'<form class="modal-form" id="activity-link-form"><div class="modal-field"><label for="activity-link-workout">Treino do dia</label><select id="activity-link-workout" required>'+workouts.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.title)+' · '+fmt(w.workout_date)+' · '+esc(w.modality)+(w.trainer_name?' · '+esc(w.trainer_name):'')+'</option>').join("")+'</select></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Associar e concluir treino</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#activity-link-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/athlete/integrations",{method:"POST",body:JSON.stringify({action:"link-activity",provider:"strava",activityId,workoutId:$("#activity-link-workout").value})});closeModal();toast("Atividade associada e treino concluído.");navigate("integrations");}catch(err){toast(err.message,true);b.disabled=false;}};}
 const trainingLevels = { beginner: "Iniciante", intermediate: "Intermediário", advanced: "Avançado" };
 const rosterCaption = person => person.training_group || (person.profile_shared ? "Resumo compartilhado" : "Visibilidade limitada");

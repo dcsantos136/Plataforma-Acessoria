@@ -1,0 +1,112 @@
+.watch-hub {
+  color-scheme: light;
+  --navy: #102a43;
+  --blue: #2856c8;
+  --lime: #b7ef49;
+  --ink: #182e47;
+  --muted: #50647c;
+  --line: #d2ddec;
+  --paper: #f2f6fc;
+}
+.watch-hub h1, .watch-hub h2, .watch-hub h3, .watch-hub p { margin: 0; }
+.watch-hub h1, .watch-hub h2, .watch-hub h3 { font-family: Geist, "DM Sans", system-ui, sans-serif; color: var(--navy); }
+.watch-hub button, .watch-hub select { font: inherit; }
+.watch-hub button { cursor: pointer; }
+.watch-hub button:disabled { cursor: wait; opacity: .65; }
+.watch-hub :focus-visible { outline: 3px solid #3269da; outline-offset: 3px; }
+.watch-hub .eyebrow { color: var(--blue); font-weight: 800; font-size: 11px; letter-spacing: .12em; }
+.watch-hub h1 { margin-top: 5px; font-size: clamp(30px, 5.5vw, 48px); letter-spacing: -.055em; line-height: 1.06; overflow-wrap: anywhere; }
+.watch-hub .page-title > p:last-child, .watch-hub .variant-intro p { color: var(--muted); margin-top: 10px; line-height: 1.5; }
+.watch-hub .variant-intro { margin-bottom: 16px; }
+.watch-hub .variant-intro h2, .watch-hub .panel h2 { font-size: clamp(19px, 3vw, 25px); letter-spacing: -.035em; }
+.watch-hub .provider-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.watch-hub .provider { --tile: #fff1e9; --accent: #a53911; }
+.watch-hub .provider.garmin { --tile: #e9effc; --accent: #244ca8; }
+.watch-hub .provider.zepp { --tile: #e7f2ee; --accent: #286653; }
+.watch-hub .device-art { background: var(--tile); color: var(--accent); display: grid; place-items: center; min-height: 132px; border-radius: 12px; }
+.watch-hub .device { display: grid; position: relative; place-items: center; width: 76px; height: 116px; isolation: isolate; }
+.watch-hub .device::before { content: ""; position: absolute; inset: 0 22px; background: #263a54; border-radius: 9px; }
+.watch-hub .device-screen { z-index: 0; display: grid; place-items: center; gap: 0; align-content: center; width: 72px; height: 72px; border-radius: 50%; border: 4px solid #445975; background: #0c192b; color: #eaf2ff; box-shadow: 0 4px 8px #102a4330; font: 750 17px/1 Geist, system-ui, sans-serif; }
+.watch-hub .device-screen small { color: #86aaff; font: 700 7px/1.7 "DM Sans", system-ui, sans-serif; }
+.watch-hub .zepp .device::before { background: #9aac9f; }
+.watch-hub .zepp .device-screen { border-radius: 18px; width: 62px; border-color: #70877b; color: #e5fff2; }
+.watch-hub .zepp .device-screen small { color: #a0e3c4; }
+.watch-hub .strava-app { width: 72px; height: 72px; border-radius: 19px; background: #da4212; box-shadow: 0 6px 16px #ad3c2638; position: relative; }
+.watch-hub .strava-app::before, .watch-hub .strava-app::after { content: ""; position: absolute; background: white; clip-path: polygon(50% 0, 100% 100%, 72% 100%, 50% 53%, 28% 100%, 0 100%); }
+.watch-hub .strava-app::before { width: 34px; height: 32px; top: 15px; left: 13px; }
+.watch-hub .strava-app::after { width: 22px; height: 18px; bottom: 13px; right: 13px; transform: rotate(180deg); }
+.watch-hub .provider-card { text-decoration: none; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.watch-hub .provider-card:hover { border-color: var(--blue); }
+.watch-hub .card-copy { padding: 0 4px; display: grid; gap: 7px; }
+.watch-hub .card-copy h3 { font-size: 19px; letter-spacing: -.03em; }
+.watch-hub .card-copy p { color: var(--muted); font-size: 13px; }
+.watch-hub .card-action { display: flex; justify-content: space-between; align-items: center; margin-top: auto; color: var(--blue); font-size: 13px; font-weight: 780; padding: 10px 4px 2px; border-top: 1px solid var(--line); }
+.watch-hub .pill { width: fit-content; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 750; color: #405974; background: #eaf0f8; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.watch-hub .pill.connected { color: #31531c; background: #ebf5db; }
+.watch-hub .integration-hero .device-art { min-height: 0; height: 54px; width: 64px; flex: none; overflow: hidden; }
+.watch-hub .integration-hero .device { transform: scale(.43); transform-origin: center; margin: -32px 0; }
+.watch-hub .integration-hero .strava-app { transform: scale(.52); margin: -10px 0; }
+.watch-hub .detail-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+.watch-hub .panel { min-width: 0; padding: 19px; background: white; border: 1px solid var(--line); border-radius: 14px; }
+.watch-hub .panel > p { color: var(--muted); margin-top: 7px; font-size: 14px; line-height: 1.5; }
+.watch-hub .steps { display: grid; gap: 13px; list-style: none; padding: 0; margin: 14px 0 0; counter-reset: steps; }
+.watch-hub .steps li { display: grid; grid-template-columns: 29px 1fr; gap: 10px; align-items: start; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.watch-hub .steps li::before { counter-increment: steps; content: counter(steps); display: grid; place-items: center; min-height: 29px; border-radius: 8px; background: #e8eefb; color: #244ca8; font-weight: 800; }
+.watch-hub .steps strong { display: block; color: var(--navy); }
+.watch-hub .back { display: inline-flex; align-items: center; min-height: 44px; margin: 16px 0 8px; font-size: 14px; font-weight: 750; text-decoration: none; }
+.watch-hub .back:hover { text-decoration: underline; }
+.watch-hub .integration-hero { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
+.watch-hub .integration-hero .device-art { width: 82px; height: 69px; }
+.watch-hub .integration-hero .device { transform: scale(.55); }
+.watch-hub .integration-hero .strava-app { transform: scale(.65); }
+.watch-hub .detail-identity { flex: 1; min-width: 140px; }
+.watch-hub .detail-identity h1 { font-size: clamp(27px, 4.5vw, 40px); }
+.watch-hub .detail-identity p:last-child { color: var(--muted); margin-top: 5px; font-size: 14px; }
+.watch-hub .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.watch-hub .primary, .watch-hub .secondary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 9px 13px; border: 1px solid transparent; border-radius: 9px; color: var(--navy); font-weight: 800; font-size: 14px; }
+.watch-hub .primary { background: var(--lime); }
+.watch-hub .primary:hover:not(:disabled) { background: #a9de44; }
+.watch-hub .secondary { background: white; border-color: var(--line); }
+.watch-hub .secondary:hover { border-color: var(--blue); }
+.watch-hub .detail-grid { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); }
+.watch-hub .connection-state { margin: 14px 0 0; padding-top: 11px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+.watch-hub .activity-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.watch-hub .activity-row { display: grid; grid-template-columns: minmax(95px,1.2fr) minmax(0,1fr); gap: 6px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.watch-hub .activity-row strong, .watch-hub .activity-row time { display: block; }
+.watch-hub .activity-row time { font-size: 12px; color: var(--muted); }
+.watch-hub .activity-values { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 11px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.watch-hub .activity-values span { white-space: nowrap; }
+.watch-hub .notice { margin-top: 12px; font-size: 14px; font-weight: 750; color: #31531c; }
+.watch-hub .notice:empty { margin: 0; }
+@media (max-width: 780px) {
+.watch-hub .detail-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 580px) {
+.watch-hub .provider-grid { grid-template-columns: 1fr; gap: 8px; }
+.watch-hub .provider-card { display: grid; grid-template-columns: minmax(70px,.34fr) minmax(0,1fr); gap: 7px 10px; }
+.watch-hub .provider-card .device-art { min-height: 90px; grid-row: span 2; overflow: hidden; }
+.watch-hub .provider-card .device { transform: scale(.67); margin: -15px 0; }
+.watch-hub .provider-card .strava-app { transform: scale(.75); }
+.watch-hub .card-action { padding: 5px 4px 2px; }
+.watch-hub .card-copy h3 { font-size: 17px; }
+.watch-hub .panel { padding: 14px; }
+.watch-hub .integration-hero .actions { flex-basis: 100%; }
+.watch-hub .activity-row { grid-template-columns: 1fr; gap: 4px; }
+.watch-hub .activity-values { justify-content: flex-start; }
+}
+.watch-hub .provider-card,.watch-hub .primary,.watch-hub .back{text-decoration:none}
+.watch-hub .provider-grid{margin-top:18px}
+.watch-hub .variant-intro{margin-top:26px}
+.watch-hub .activity-row,.watch-hub .panel,.watch-hub .detail-identity{min-width:0;overflow-wrap:anywhere}
+.watch-hub .activity-values{flex-wrap:wrap}
+.watch-hub .actions{flex-wrap:wrap}
+.watch-hub .primary{display:inline-flex;align-items:center}
+.watch-hub .notice{height:auto}
+.watch-hub .link-activity{background:none;color:var(--blue);border:none;padding:6px 0}
+.watch-hub :focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+
+.watch-hub .metric-label{display:block;font-size:11px;font-weight:600}
+.watch-hub .activity-values span{white-space:normal}
+.watch-hub .activity-row{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+.watch-hub .connection-state{flex-wrap:wrap}
+@media(max-width:580px){.watch-hub .activity-row{grid-template-columns:1fr}}

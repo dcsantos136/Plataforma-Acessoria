@@ -15,7 +15,7 @@ export async function zeppToken(env, fields, refresh) {
     method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),headers,
     body:new URLSearchParams({client_id:env.ZEPP_CLIENT_ID,client_secret:env.ZEPP_CLIENT_SECRET,...fields}),
   });
-  if (!response.ok) throw new Error("Falha na autorização Zepp.");
+  if (!response.ok) throw Object.assign(new Error("Falha na autorização Zepp."),{expired:[400,401].includes(response.status)});
   const data = await response.json();
   const expires = Number(data.expires_in);
   if (typeof data.access_token !== "string" || !data.access_token || !Number.isFinite(expires) || expires <= 0 ||
@@ -104,7 +104,7 @@ export async function receiveZeppEvents(env, events) {
   return [...connections];
 }
 
-export async function syncZepp(env, connectionId, limit = 5) {
+export async function syncZepp(env, connectionId, limit = 5, interactive = false) {
   const db = env.DB;
   const connection = await db.prepare("SELECT * FROM zepp_connections WHERE id=?").bind(connectionId).first();
   if (!connection) return;
@@ -135,7 +135,7 @@ export async function syncZepp(env, connectionId, limit = 5) {
       }
       if (!response.ok) {
         discard = [400,404,410].includes(response.status);
-        throw new Error("Zepp não conseguiu entregar a atividade.");
+        throw Object.assign(new Error("Zepp não conseguiu entregar a atividade."),{expired:response.status===401});
       }
       discard = true; // Zepp's successful download consumes the single-use URL.
       const fit = await readLimited(response,12*1024*1024);
@@ -143,10 +143,11 @@ export async function syncZepp(env, connectionId, limit = 5) {
       await db.prepare(`UPDATE zepp_activities SET started_at=?,sport=?,duration_seconds=?,distance_meters=?,
         pull_enc=NULL,lease_id=NULL,lease_until=0 WHERE id=? AND lease_id=?`)
         .bind(summary.startedAt,summary.sport,summary.durationSeconds,summary.distanceMeters,event.id,lease).run();
-    } catch {
+    } catch (error) {
       const retry = Math.min(3600,15*2**Math.min(event.attempts,8));
       await db.prepare(`UPDATE zepp_activities SET pull_enc=CASE WHEN ? THEN NULL ELSE pull_enc END,
         lease_id=NULL,lease_until=? WHERE id=? AND lease_id=?`).bind(Number(discard),zeppNow()+retry,event.id,lease).run();
+      if(interactive)throw error;
     }
   }
 }

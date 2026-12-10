@@ -6,11 +6,11 @@ export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "atleta");
   if (error) return error;
   const [connection, count, activities] = await Promise.all([
-    env.DB.prepare("SELECT provider,provider_account_id,display_name,scope,connected_at,last_sync_at FROM wearable_connections WHERE user_id=? AND provider='strava'").bind(user.user_id).first(),
+    env.DB.prepare("SELECT expired,provider,provider_account_id,display_name,scope,connected_at,last_sync_at FROM wearable_connections WHERE user_id=? AND provider='strava'").bind(user.user_id).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM device_activities WHERE user_id=? AND provider='strava'").bind(user.user_id).first(),
-    env.DB.prepare("SELECT id,provider_activity_id,title,sport_type,started_at,duration_seconds,distance_meters,average_heart_rate,max_heart_rate,calories,linked_workout_id FROM device_activities WHERE user_id=? AND provider='strava' ORDER BY started_at DESC LIMIT 30").bind(user.user_id).all(),
+    env.DB.prepare("SELECT provider,id,provider_activity_id,title,sport_type,started_at,duration_seconds,distance_meters,average_heart_rate,max_heart_rate,calories,linked_workout_id FROM device_activities WHERE user_id=? AND provider='strava' ORDER BY started_at DESC,id DESC LIMIT 5").bind(user.user_id).all(),
   ]);
-  return reply({ stravaConfigured: Boolean(env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET && env.WEARABLES_ENCRYPTION_KEY), connection: connection ? { provider: "strava", accountId: connection.provider_account_id, displayName: connection.display_name, scope: connection.scope, connectedAt: connection.connected_at, lastSyncAt: connection.last_sync_at, activitiesCount: Number(count?.n || 0) } : null, activities: activities.results || [] });
+  return reply({ expired: Boolean(connection?.expired), stravaConfigured: Boolean(env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET && env.WEARABLES_ENCRYPTION_KEY), connection: connection ? { provider: "strava", accountId: connection.provider_account_id, displayName: connection.display_name, scope: connection.scope, connectedAt: connection.connected_at, lastSyncAt: connection.last_sync_at, activitiesCount: Number(count?.n || 0) } : null, activities: connection && !connection.expired ? activities.results || [] : [] });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -22,7 +22,13 @@ export async function onRequestPost({ request, env }) {
 
   if (data.action === "sync") {
     try { return reply(await syncStrava(env, user.user_id)); }
-    catch (err) { return reply({ error: err.message || "Não foi possível sincronizar as atividades." }, 502); }
+    catch (err) {
+      if(err.expired){
+        await env.DB.prepare("UPDATE wearable_connections SET expired=1 WHERE user_id=? AND provider='strava'").bind(user.user_id).run();
+        return reply({error:"Renove a autorização do Strava."},409);
+      }
+      return reply({error:"Falha ao consultar o Strava."},502);
+    }
   }
 
   if (data.action === "link-activity") {
@@ -45,11 +51,12 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (data.action === "disconnect") {
-    const { connection, accessToken } = await getStravaAccessToken(env, user.user_id).then(value => ({ connection: value.connection, accessToken: value.accessToken })).catch(() => ({ connection: null, accessToken: null }));
+    const {connection,accessToken}=await getStravaAccessToken(env,user.user_id).catch(err=>({connection:err.expired,accessToken:null}));
     if (!connection) return reply({ error: "Nenhuma conta Strava está conectada." }, 404);
-    const response = await fetch("https://www.strava.com/oauth/deauthorize", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ access_token: accessToken }) });
-    if (!response.ok && response.status !== 401) return reply({ error: "O Strava não confirmou a revogação. Tente novamente." }, 502);
+    const response = accessToken && await fetch("https://www.strava.com/oauth/deauthorize", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ access_token: accessToken }) });
+    if (response && !response.ok && response.status !== 401) return reply({ error: "O Strava não confirmou a revogação. Tente novamente." }, 502);
     await env.DB.batch([
+      env.DB.prepare("DELETE FROM wearable_oauth_states WHERE user_id=? AND provider='strava'").bind(user.user_id),
       env.DB.prepare("DELETE FROM device_activities WHERE user_id=? AND provider='strava'").bind(user.user_id),
       env.DB.prepare("DELETE FROM wearable_connections WHERE user_id=? AND provider='strava'").bind(user.user_id),
     ]);

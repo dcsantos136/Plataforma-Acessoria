@@ -48,7 +48,7 @@ export async function getStravaAccessToken(env, userId) {
   const refreshToken = await openToken(env, connection.refresh_token_enc);
   const body = new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, grant_type: "refresh_token", refresh_token: refreshToken });
   const response = await fetch("https://www.strava.com/api/v3/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
-  if (!response.ok) throw new Error("Não foi possível renovar a autorização do Strava. Reconecte a integração.");
+  if (!response.ok) throw Object.assign(new Error("Falha na renovação"),{expired:[400,401].includes(response.status)});
   const token = await response.json();
   connection = await saveTokens(env, userId, "strava", connection, token);
   return { connection, accessToken: token.access_token };
@@ -63,7 +63,7 @@ export async function syncStrava(env, userId) {
     const url = new URL("https://www.strava.com/api/v3/athlete/activities");
     url.searchParams.set("after", String(after)); url.searchParams.set("per_page", "100"); url.searchParams.set("page", String(page));
     const response = await fetch(url, { headers: { authorization: "Bearer " + accessToken } });
-    if (!response.ok) throw new Error(response.status === 401 ? "A autorização do Strava expirou. Reconecte a integração." : "O Strava não conseguiu entregar as atividades agora.");
+    if (!response.ok) throw Object.assign(new Error("Falha na consulta"),{expired:[401,403].includes(response.status)});
     const batch = await response.json();
     if (!Array.isArray(batch)) throw new Error("A resposta do Strava veio em um formato inesperado.");
     activities.push(...batch);
@@ -71,7 +71,7 @@ export async function syncStrava(env, userId) {
   }
 
   const statements = activities.map(activity => env.DB.prepare("INSERT INTO device_activities (id,user_id,provider,provider_activity_id,title,sport_type,started_at,duration_seconds,distance_meters,average_heart_rate,max_heart_rate,calories) VALUES (?,?, 'strava',?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,provider,provider_activity_id) DO UPDATE SET title=excluded.title,sport_type=excluded.sport_type,started_at=excluded.started_at,duration_seconds=excluded.duration_seconds,distance_meters=excluded.distance_meters,average_heart_rate=excluded.average_heart_rate,max_heart_rate=excluded.max_heart_rate,calories=excluded.calories,imported_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')")
-    .bind(crypto.randomUUID(), userId, String(activity.id), String(activity.name || "Atividade"), String(activity.sport_type || activity.type || "Workout").slice(0, 80), String(activity.start_date_local || activity.start_date || new Date().toISOString()), optionalNumber(activity.moving_time) === null ? null : Math.round(Number(activity.moving_time)), optionalNumber(activity.distance), optionalNumber(activity.average_heartrate), optionalNumber(activity.max_heartrate), optionalNumber(activity.calories)));
+    .bind(crypto.randomUUID(), userId, String(activity.id), String(activity.name || ""), String(activity.sport_type || activity.type || "Workout").slice(0, 80), String(activity.start_date_local || activity.start_date || ""), optionalNumber(activity.moving_time) === null ? null : Math.round(Number(activity.moving_time)), optionalNumber(activity.distance), optionalNumber(activity.average_heartrate), optionalNumber(activity.max_heartrate), optionalNumber(activity.calories)));
   if (statements.length) await env.DB.batch(statements);
   const syncedAt = new Date().toISOString();
   await env.DB.prepare("UPDATE wearable_connections SET last_sync_at=? WHERE user_id=? AND provider='strava'").bind(syncedAt, userId).run();

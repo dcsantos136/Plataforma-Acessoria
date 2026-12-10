@@ -28,7 +28,7 @@ export async function onRequestGet({request,env}) {
     if (existing && existing.zepp_user_id !== token.accountId) return finish("different");
     const result = await env.DB.prepare(`INSERT INTO zepp_connections
       (id,user_id,zepp_user_id,access_enc,refresh_enc,expires_at,connected_at) VALUES (?,?,?,?,?,?,?)
-      ON CONFLICT(user_id) DO UPDATE SET access_enc=excluded.access_enc,refresh_enc=excluded.refresh_enc,
+      ON CONFLICT(user_id) DO UPDATE SET expired=0,access_enc=excluded.access_enc,refresh_enc=excluded.refresh_enc,
         expires_at=excluded.expires_at,connected_at=excluded.connected_at WHERE zepp_user_id=excluded.zepp_user_id
         AND NOT EXISTS (SELECT 1 FROM zepp_connections c WHERE c.zepp_user_id=excluded.zepp_user_id AND c.user_id<>excluded.user_id)`)
       .bind(crypto.randomUUID(),user.user_id,token.accountId,access,refresh,token.expires,zeppNow()).run();
