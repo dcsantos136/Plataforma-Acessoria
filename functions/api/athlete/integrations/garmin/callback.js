@@ -1,16 +1,22 @@
-import {requireUser,clearOAuthStateCookie,oauthStateMatches,sha256} from "../../../../_lib/auth.js";
+import {clearOAuthStateCookie,createSession,sha256} from "../../../../_lib/auth.js";
 import {configured,garmin,tokens,redirectUri,now} from "../../../../_lib/garmin.js";
 
 export async function onRequestGet({request,env}){
-  const {user,error}=await requireUser(request,env,"atleta");
-  if(error)return error;
-  const finish=result=>new Response(null,{status:303,headers:{location:"/app.html?garmin="+result+"#integrations",
-    "set-cookie":clearOAuthStateCookie(request),"cache-control":"no-store"}});
+  const finish=(result,sessionCookie="")=>{
+    const response=new Response(null,{status:303,headers:{location:"/app.html?garmin="+result+"#integrations",
+      "set-cookie":clearOAuthStateCookie(request),"cache-control":"no-store"}});
+    if(sessionCookie)response.headers.append("set-cookie",sessionCookie);
+    return response;
+  };
   const url=new URL(request.url), state=url.searchParams.get("state"), code=url.searchParams.get("code");
-  if(!configured(env)||url.origin!==env.APP_BASE_URL||!oauthStateMatches(request,state))return finish("invalid");
-  const row=await env.DB.prepare("DELETE FROM garmin_states WHERE user_id=? AND state_hash=? AND expires>? RETURNING verifier")
-    .bind(user.user_id,await sha256(state),now()).first();
+  if(!configured(env)||url.origin!==env.APP_BASE_URL||!state||state.length>256)return finish("invalid");
+  // The short-lived, one-time state links this callback to the authenticated
+  // athlete who started OAuth, even when Garmin Connect returns in another browser context.
+  const row=await env.DB.prepare("DELETE FROM garmin_states WHERE state_hash=? AND expires>? RETURNING user_id,verifier")
+    .bind(await sha256(state),now()).first();
   if(!row)return finish("invalid");
+  const user=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='atleta'").bind(row.user_id).first();
+  if(!user)return finish("invalid");
   if(!code||code.length>2048)return finish("cancelled");
   try{
     const t=await tokens(env,{grant_type:"authorization_code",code,code_verifier:row.verifier,redirect_uri:redirectUri(env)});
@@ -20,7 +26,9 @@ export async function onRequestGet({request,env}){
     const saved=await env.DB.prepare(`INSERT INTO garmin_connections(user_id,account,access_enc,refresh_enc,expires)
       VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET access_enc=excluded.access_enc,
       refresh_enc=excluded.refresh_enc,expires=excluded.expires,expired=0 WHERE account=excluded.account`)
-      .bind(user.user_id,userId,t.enc,t.refresh,t.expires).run();
-    return finish(saved.meta.changes?"connected":"failed");
+      .bind(user.id,userId,t.enc,t.refresh,t.expires).run();
+    if(!saved.meta.changes)return finish("failed");
+    const sessionCookie=await createSession(env,user.id,request);
+    return finish("connected",sessionCookie);
   }catch{return finish("failed");}
 }

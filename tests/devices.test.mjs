@@ -57,12 +57,14 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     const state=new URL(r.headers.get("location")).searchParams.get("state");
     const cookie=r.headers.get("set-cookie").split(";")[0];
     const url="/?state="+state+"&code=ok";
-    assert.match((await call(callback,"bia",url,cookie)).headers.get("location"),/invalid/);
-    return (await call(callback,"ana",url,cookie)).headers.get("location");
+    return call(callback,"none",url,cookie);
   }
-  assert.match(await connect(),/failed/);
+  assert.match((await connect()).headers.get("location"),/failed/);
   allowed=true;
-  assert.match(await connect(),/connected/);
+  const connected=await connect();
+  assert.match(connected.headers.get("location"),/connected/);
+  assert.match(connected.headers.get("set-cookie"),/__Host-vetra_session=/);
+  assert.equal(db.prepare("SELECT user_id FROM garmin_connections WHERE account='account'").get().user_id,"ana");
   const send=k=>receive({env,params:{key:k},request:new Request(origin,{method:"POST",body:JSON.stringify({
     activities:[3,1,7,5,2,4,6].map(i=>({userId:"account",summaryId:String(i),activityName:"g"+i,startTimeInSeconds:1700000000+i}))
   })})});
