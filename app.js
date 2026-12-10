@@ -726,7 +726,7 @@ async function athleteWorkoutsPage(box){
     $$(".complete-workout",box).forEach(button=>button.onclick=()=>openCompletion(button.dataset.id,undefined,null,{trainerName:button.dataset.trainerName}));
     $$(".workout-conversation",box).forEach(button=>button.onclick=()=>navigate("conversations?"+(button.dataset.session?"startSession=":"startWorkout=")+encodeURIComponent(button.dataset.id)));
   };
-  draw("upcoming");$(".athlete-tabs .tab-button",box).forEach(button=>button.onclick=()=>{$$(".athlete-tabs .tab-button",box).forEach(item=>item.classList.toggle("active",item===button));draw(button.dataset.tab);});
+  draw("upcoming");$$(".athlete-tabs .tab-button",box).forEach(button=>button.onclick=()=>{$$(".athlete-tabs .tab-button",box).forEach(item=>item.classList.toggle("active",item===button));draw(button.dataset.tab);});
 }
 function updateConversationBadge(total){const badge=$("#conversations-count",$("#main-nav"));if(!badge)return;badge.textContent=total>99?"99+":String(total||"");badge.hidden=!total;}
 async function conversationsPage(box){
