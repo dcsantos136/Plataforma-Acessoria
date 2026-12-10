@@ -12,8 +12,11 @@ export async function tokens(env,fields){
     body:new URLSearchParams({client_id:env.GARMIN_CLIENT_ID,client_secret:env.GARMIN_CLIENT_SECRET,...fields})
   });
   if(!res.ok){
-    if(res.status===401 || (res.status===400 && (await res.json().catch(()=>({}))).error==="invalid_grant"))throw expired();
-    throw new Error("Garmin indisponível");
+    const response=await res.json().catch(()=>({}));
+    const code=typeof response.error==="string"?response.error.toLowerCase():"";
+    const safeCode=["invalid_client","invalid_grant","invalid_request","unauthorized_client"].includes(code)?code:"http_"+res.status;
+    if(res.status===401||code==="invalid_grant")throw Object.assign(expired(),{oauthError:safeCode,status:res.status});
+    throw Object.assign(new Error("Garmin indisponível"),{oauthError:safeCode,status:res.status});
   }
   const t=await res.json();
   if(!t.access_token||!t.refresh_token||!(Number(t.expires_in)>0))throw new Error("Resposta inválida");

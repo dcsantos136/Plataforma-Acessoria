@@ -35,5 +35,8 @@ export async function onRequestGet({request,env}){
     stage="session";
     const sessionCookie=await createSession(env,user.id,request);
     return finish("connected",sessionCookie);
-  }catch{return finish("failed-"+stage);}
+  }catch(error){
+    const tokenCode=stage==="token"&&error.oauthError?"-"+error.oauthError:"";
+    return finish("failed-"+stage+tokenCode);
+  }
 }

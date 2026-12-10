@@ -48,10 +48,13 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     method:body?"POST":"GET",body:JSON.stringify(body)})});
   assert.equal((await call(list,"carlos")).status,403);
   assert.equal((await call(list,"none")).status,401);
-  let allowed=false;
-  t.mock.method(globalThis,"fetch",async url=>Response.json(url.includes("oauth/token")?
-    {access_token:"secret-access",refresh_token:"secret-refresh",expires_in:3600}:
-    url.endsWith("permissions")?(allowed?["ACTIVITY_EXPORT"]:[]):{userId:"account"}));
+  let allowed=false,tokenFailure=null;
+  t.mock.method(globalThis,"fetch",async url=>{
+    if(url.includes("oauth/token")&&tokenFailure)return Response.json({error:tokenFailure},{status:401});
+    return Response.json(url.includes("oauth/token")?
+      {access_token:"secret-access",refresh_token:"secret-refresh",expires_in:3600}:
+      url.endsWith("permissions")?(allowed?["ACTIVITY_EXPORT"]:[]):{userId:"account"});
+  });
   async function connect(){
     const r=await call(list,"ana","/?connect=1");
     const state=new URL(r.headers.get("location")).searchParams.get("state");
@@ -60,6 +63,9 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     return call(callback,"none",url,cookie);
   }
   assert.match((await connect()).headers.get("location"),/failed-permission/);
+  tokenFailure="invalid_client";
+  assert.match((await connect()).headers.get("location"),/failed-token-invalid_client/);
+  tokenFailure=null;
   allowed=true;
   const connected=await connect();
   assert.match(connected.headers.get("location"),/connected/);
