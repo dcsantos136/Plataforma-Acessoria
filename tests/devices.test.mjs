@@ -59,7 +59,7 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     const url="/?state="+state+"&code=ok";
     return call(callback,"none",url,cookie);
   }
-  assert.match((await connect()).headers.get("location"),/failed/);
+  assert.match((await connect()).headers.get("location"),/failed-permission/);
   allowed=true;
   const connected=await connect();
   assert.match(connected.headers.get("location"),/connected/);
@@ -85,6 +85,12 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     assert.doesNotMatch(JSON.stringify(data),/secret-access|secret-refresh|access_enc/);
     assert.deepEqual((await (await call(fn,"bia")).json()).activities,[]);
   }
+  const manual=await receive({env,params:{key},request:new Request(origin,{method:"POST",body:JSON.stringify({manuallyUpdatedActivities:[{
+    userId:"account",summaryId:"manual-1",activityType:"RUNNING",startTimeInSeconds:1700000010,distanceInMeters:5000,durationInSeconds:1800,manual:true
+  }]})})});
+  assert.equal(manual.status,200);
+  assert.equal(db.prepare("SELECT title FROM garmin_activities WHERE id='manual-1'").get().title,"RUNNING");
+  assert.equal(db.prepare("SELECT count(*) n FROM garmin_activities").get().n,8);
   allowed=false;
   assert.equal((await call(post,"ana","/","",{action:"sync"})).status,409);
   assert.equal((await (await call(list)).json()).expired,true);

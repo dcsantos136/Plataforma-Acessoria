@@ -18,17 +18,22 @@ export async function onRequestGet({request,env}){
   const user=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='atleta'").bind(row.user_id).first();
   if(!user)return finish("invalid");
   if(!code||code.length>2048)return finish("cancelled");
+  let stage="token";
   try{
     const t=await tokens(env,{grant_type:"authorization_code",code,code_verifier:row.verifier,redirect_uri:redirectUri(env)});
+    stage="permission";
     await garmin(t.access,"permissions");
+    stage="identity";
     const {userId}=await garmin(t.access,"id");
-    if(typeof userId!=="string"||!userId)return finish("failed");
+    if(typeof userId!=="string"||!userId)return finish("failed-identity");
+    stage="save";
     const saved=await env.DB.prepare(`INSERT INTO garmin_connections(user_id,account,access_enc,refresh_enc,expires)
       VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET access_enc=excluded.access_enc,
       refresh_enc=excluded.refresh_enc,expires=excluded.expires,expired=0 WHERE account=excluded.account`)
       .bind(user.id,userId,t.enc,t.refresh,t.expires).run();
-    if(!saved.meta.changes)return finish("failed");
+    if(!saved.meta.changes)return finish("failed-save");
+    stage="session";
     const sessionCookie=await createSession(env,user.id,request);
     return finish("connected",sessionCookie);
-  }catch{return finish("failed");}
+  }catch{return finish("failed-"+stage);}
 }

@@ -51,7 +51,7 @@ async function athleteIntegrationsPage(box) {
   if(callback){
     history.replaceState(history.state,"",location.pathname+"#integrations?provider="+id);
     const result=params.get(callback);
-    message=["connected","strava_connected"].includes(result)?"Conta conectada.":result==="cancelled"?"Autorização cancelada.":"Não foi possível autorizar a conta. Confira as permissões e tente novamente.";
+    message=({connected:"Conta conectada.",strava_connected:"Conta conectada.",cancelled:"Autorização cancelada.",invalid:"O retorno da Garmin expirou ou não corresponde ao pedido. Inicie a conexão novamente.","failed-token":"A Garmin não confirmou a autorização. Tente conectar novamente.","failed-permission":"A permissão Atividades não foi confirmada pela Garmin.","failed-identity":"A Garmin não retornou a identificação da conta.","failed-save":"A conta Garmin já está associada a outra conexão ou não pôde ser salva.","failed-session":"A autorização foi salva, mas a sessão da Vetra não pôde ser restabelecida."})[result]||"Não foi possível autorizar a conta. Tente novamente.";
   }
   const missing="Não informado";
   const pad=n=>String(n).padStart(2,"0");

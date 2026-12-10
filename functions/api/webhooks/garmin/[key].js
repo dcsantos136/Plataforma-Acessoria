@@ -5,8 +5,10 @@ export async function onRequestPost({env,request,params}){
   if(!configured(env)||params.key!==env.GARMIN_WEBHOOK_KEY)return new Response(null,{status:404});
   const operations=[];
   try{
-    const {activities}=JSON.parse(await (await readLimited(request,512*1024)).text());
-    if(!Array.isArray(activities)||activities.length>50)throw new Error();
+    const payload=JSON.parse(await (await readLimited(request,512*1024)).text());
+    const regular=payload.activities||[],manual=payload.manuallyUpdatedActivities||[];
+    if(!Array.isArray(regular)||!Array.isArray(manual)||(!("activities" in payload)&&!("manuallyUpdatedActivities" in payload))||regular.length+manual.length>50)throw new Error();
+    const activities=[...regular,...manual];
     const metric=v=>{if(v==null)return null;if(!Number.isFinite(v)||v<0)throw new Error();return v;};
     for(const a of activities){
       if(!a.userId||typeof a.userId!=="string"||!a.summaryId||typeof a.summaryId!=="string")throw new Error();

@@ -4,9 +4,9 @@ Aplicar migrations/0028_device_gallery.sql no D1 antes de distribuir o código. 
 
 ## Garmin Connect
 
-Em 10/12/2026, a equipe Vetra company tinha acesso ao programa, mas a página Apps estava vazia. Confirmar se existe cliente em outra equipe antes de criar outro. Registrar o cliente OAuth 2 com Activity API, callback https://vetrafit.com.br/api/athlete/integrations/garmin/callback e entrega PUSH de resumos activities em /api/webhooks/garmin/{chave}. Usar segredo aleatório de 32 a 128 caracteres URL-safe e proteger URLs dos logs. A rota aceita até 50 resumos por requisição de 512 KiB. Confirmar esses limites e formato com a entrega real. Não configurar Ping/Pull neste endpoint.
+Em 10/12/2026, a equipe Vetra company tinha acesso ao programa, mas a página Apps estava vazia. Confirmar se existe cliente em outra equipe antes de criar outro. Registrar o cliente OAuth 2 com Activity API, callback https://vetrafit.com.br/api/athlete/integrations/garmin/callback e entrega PUSH de resumos `activities` e `manuallyUpdatedActivities` em /api/webhooks/garmin/{chave}. Usar segredo aleatório de 32 a 128 caracteres URL-safe e proteger URLs dos logs. A rota aceita até 50 resumos no total por requisição de 512 KiB. Confirmar esses limites e formato com a entrega real. Não configurar Ping/Pull neste endpoint.
 
-No Pages configurar GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET e GARMIN_WEBHOOK_KEY como secrets. A Vetra verifica ACTIVITY_EXPORT na autorização do atleta e na consulta. O botão atualiza a lista local de entregas, sem solicitar histórico remoto. Verificar autorização, sincronização do relógio, entrega e desconexão com conta de integração. Ver https://developerportal.garmin.com/sites/default/files/OAuth2PKCE.pdf.
+No Pages configurar GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET e GARMIN_WEBHOOK_KEY como secrets. A Vetra verifica ACTIVITY_EXPORT na autorização do atleta e na consulta. O botão atualiza a lista local de entregas, sem solicitar histórico remoto. Configure os dois tipos de resumo na ferramenta Garmin Endpoint Configuration. Para contas sem relógio, validar atividades manuais via `manuallyUpdatedActivities`; não assumir que uma atividade manual antiga será reenviada automaticamente. Verificar autorização, entrega e desconexão com conta de integração. Ver https://developerportal.garmin.com/sites/default/files/OAuth2PKCE.pdf.
 
 ## Verificação local
 
