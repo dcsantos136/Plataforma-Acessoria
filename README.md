@@ -43,12 +43,12 @@ A primeira integração usa o Strava como ponte. Relógios e aplicativos que o a
 
 Para ativar na produção:
 
-1. Crie um app no portal de desenvolvedores do Strava e informe `plataforma-acessoria.pages.dev` como domínio de callback.
+1. Crie um app no portal de desenvolvedores do Strava e informe `vetrafit.com.br` como domínio de callback.
 2. Cadastre estes Secrets no Cloudflare Pages: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` e `WEARABLES_ENCRYPTION_KEY`.
 3. `WEARABLES_ENCRYPTION_KEY` deve ser Base64 de exatamente 32 bytes aleatórios. Tokens de acesso e renovação ficam criptografados no D1 com AES-GCM; não coloque essas chaves no Git ou no chat.
 4. Aplique também `migrations/0005_wearable_integrations.sql` ao D1 e publique novamente.
 
-O callback OAuth é `https://plataforma-acessoria.pages.dev/api/athlete/integrations/strava/callback`. O consentimento solicita leitura de atividades, incluindo as privadas, para que o atleta possa trazer seu próprio histórico. A interface não importa localização ou mapas. Garmin Connect APIs empresariais exigem acesso/aprovação própria; HealthKit precisa de um app iOS com entitlement e permissões do sistema. Essas integrações nativas podem ser adicionadas depois.
+O callback OAuth é `https://vetrafit.com.br/api/athlete/integrations/strava/callback`. Mantenha autorização e retorno nesse domínio para preservar a sessão do atleta. O consentimento solicita leitura de atividades, incluindo as privadas, para que o atleta possa trazer seu próprio histórico. A interface não importa localização ou mapas. Garmin Connect APIs empresariais exigem acesso/aprovação própria; HealthKit precisa de um app iOS com entitlement e permissões do sistema. Essas integrações nativas podem ser adicionadas depois.
 
 ### Convites por e-mail e perfil do atleta
 

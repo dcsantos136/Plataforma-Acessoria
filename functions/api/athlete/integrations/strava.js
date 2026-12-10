@@ -11,7 +11,9 @@ export async function onRequestGet({ request, env }) {
   if (!env.STRAVA_CLIENT_ID || !env.STRAVA_CLIENT_SECRET || !env.WEARABLES_ENCRYPTION_KEY) return reply({ error: "A integração Strava ainda não foi configurada." }, 503);
 
   const app = baseUrl(request, env);
-  const oauthOrigin = env.STRAVA_OAUTH_ORIGIN || app;
+  // Keep the OAuth flow on the configured public domain. A separate
+  // STRAVA_OAUTH_ORIGIN can split the session cookie from the callback host.
+  const oauthOrigin = new URL(env.APP_BASE_URL || app).origin;
   if (app !== oauthOrigin) return Response.redirect(new URL("/app.html?integration=connect_on_strava_origin#integrations", oauthOrigin).toString(), 303);
 
   const state = randomToken(32);

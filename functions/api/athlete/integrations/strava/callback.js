@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
 
   const code = String(url.searchParams.get("code") || "");
   if (!code || code.length > 2048) return redirect(request, env, "failed");
-  const redirectUri = baseUrl(request, env) + "/api/athlete/integrations/strava/callback";
+  const redirectUri = new URL(env.APP_BASE_URL || baseUrl(request, env)).origin + "/api/athlete/integrations/strava/callback";
   const tokenResponse = await fetch("https://www.strava.com/api/v3/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, code, grant_type: "authorization_code", redirect_uri: redirectUri }) });
   if (!tokenResponse.ok) return redirect(request, env, "failed");
   const token = await tokenResponse.json();
