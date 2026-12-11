@@ -39,6 +39,7 @@ export async function onRequestGet({request,env}){
     const sessionCookie=await createSession(env,user.id,request);
     return finish("connected",sessionCookie);
   }catch(error){
+    if(stage==="permission"&&error.permissionMissing)return finish("failed-permission-missing");
     const tokenCode=stage==="token"&&error.oauthError?"-"+error.oauthError:"";
     return finish("failed-"+stage+tokenCode);
   }

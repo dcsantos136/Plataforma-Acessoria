@@ -37,7 +37,12 @@ export async function garmin(access,path){
   if([401,403].includes(res.status))throw expired();
   if(!res.ok)throw new Error("Falha na consulta Garmin");
   const value=await res.json();
-  if(path==="permissions"&&(!Array.isArray(value)||!value.includes("ACTIVITY_EXPORT")))throw expired();
+  if(path==="permissions"){
+    // Garmin's OAuth guide also shows a single nested array of permissions.
+    const grants=Array.isArray(value)&&value.length===1&&Array.isArray(value[0])?value[0]:value;
+    if(!Array.isArray(grants)||!grants.every(item=>typeof item==="string"))throw new Error("Formato de permissoes inesperado");
+    if(!grants.includes("ACTIVITY_EXPORT"))throw Object.assign(expired(),{permissionMissing:true});
+  }
   return value;
 }
 // Garmin returns activity summaries asynchronously through the configured PUSH endpoint.

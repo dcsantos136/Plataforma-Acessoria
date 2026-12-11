@@ -61,7 +61,7 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     if(url.includes("oauth/token")&&tokenFailure)return Response.json({error:tokenFailure},{status:401});
     return Response.json(url.includes("oauth/token")?
       {access_token:"secret-access",refresh_token:"secret-refresh",expires_in:3600}:
-      url.endsWith("permissions")?(allowed?["ACTIVITY_EXPORT"]:[]):{userId:"account"});
+      url.endsWith("permissions")?(allowed?[["ACTIVITY_EXPORT"]]:[["HEALTH_EXPORT"]]):{userId:"account"});
   });
   async function connect(){
     const r=await call(list,"ana","/?connect=1");
@@ -73,7 +73,7 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   const staleCookie=staleStart.headers.get("set-cookie").split(";")[0];
   const stale=await call(callback,"none","/?state=not-the-request-state&code=ok",staleCookie);
   assert.match(stale.headers.get("location"),/invalid-state-expired/);
-  assert.match((await connect()).headers.get("location"),/failed-permission/);
+  assert.match((await connect()).headers.get("location"),/failed-permission-missing/);
   tokenFailure="invalid_client";
   assert.match((await connect()).headers.get("location"),/failed-token-invalid_client/);
   tokenFailure=null;
