@@ -34,13 +34,17 @@ export async function garmin(access,path){
     redirect:"manual",signal:AbortSignal.timeout(12000)
   });
   if(path==="registration"&&(res.ok||res.status===404))return;
+  if(path==="permissions"&&!res.ok){
+    throw Object.assign(new Error("Garmin permission request failed"),{permissionCode:"http-"+res.status,expired:res.status===401});
+  }
   if([401,403].includes(res.status))throw expired();
   if(!res.ok)throw new Error("Falha na consulta Garmin");
-  const value=await res.json();
+  const value=await res.json().catch(()=>null);
   if(path==="permissions"){
     // Garmin's OAuth guide also shows a single nested array of permissions.
-    const grants=Array.isArray(value)&&value.length===1&&Array.isArray(value[0])?value[0]:value;
-    if(!Array.isArray(grants)||!grants.every(item=>typeof item==="string"))throw new Error("Formato de permissoes inesperado");
+    const list=Array.isArray(value)?value:value?.permissions;
+    const grants=Array.isArray(list)&&list.length===1&&Array.isArray(list[0])?list[0]:list;
+    if(!Array.isArray(grants)||!grants.every(item=>typeof item==="string"))throw Object.assign(new Error("Formato de permissoes inesperado"),{permissionCode:"format"});
     if(!grants.includes("ACTIVITY_EXPORT"))throw Object.assign(expired(),{permissionMissing:true});
   }
   return value;

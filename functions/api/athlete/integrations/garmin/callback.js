@@ -40,6 +40,7 @@ export async function onRequestGet({request,env}){
     return finish("connected",sessionCookie);
   }catch(error){
     if(stage==="permission"&&error.permissionMissing)return finish("failed-permission-missing");
+    if(stage==="permission")return finish("failed-permission-"+(error.permissionCode||"network"));
     const tokenCode=stage==="token"&&error.oauthError?"-"+error.oauthError:"";
     return finish("failed-"+stage+tokenCode);
   }

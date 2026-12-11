@@ -48,10 +48,11 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     method:body?"POST":"GET",body:JSON.stringify(body)})});
   assert.equal((await call(list,"carlos")).status,403);
   assert.equal((await call(list,"none")).status,401);
-  let backfillCalls=0;
+  let backfillCalls=0,permissionResponse;
   let allowed=false,tokenFailure=null;
   t.mock.method(globalThis,"fetch",async (url,options)=>{
     assert.equal(options.redirect,"manual","Garmin credentials must not follow redirects");
+    if(url.endsWith("/permissions")&&permissionResponse)return permissionResponse.clone();
     if(url.includes("/backfill/activities?")){
       backfillCalls++;
       const q=new URL(url).searchParams;
@@ -74,6 +75,13 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   const stale=await call(callback,"none","/?state=not-the-request-state&code=ok",staleCookie);
   assert.match(stale.headers.get("location"),/invalid-state-expired/);
   assert.match((await connect()).headers.get("location"),/failed-permission-missing/);
+  for(const [response,code] of [[new Response(null,{status:403}),"http-403"],[Response.json({unknown:true}),"format"]]){
+    permissionResponse=response;
+    assert.ok((await connect()).headers.get("location").includes("failed-permission-"+code));
+  }
+  permissionResponse=Response.json({permissions:["ACTIVITY_EXPORT"]});
+  assert.match((await connect()).headers.get("location"),/garmin=connected/);
+  permissionResponse=null;
   tokenFailure="invalid_client";
   assert.match((await connect()).headers.get("location"),/failed-token-invalid_client/);
   tokenFailure=null;
