@@ -35,7 +35,7 @@ export async function onRequestPost({request,env}){
     if(action==="sync")await requestRecentActivities(access);
   }catch(e){
     if(e.backfillStatus){
-      const reason=e.backfillStatus===403?"A Garmin recusou o acesso ao histórico.":e.backfillStatus===429?"A Garmin limitou as consultas. Aguarde antes de repetir.":"A Garmin recusou a consulta ao histórico.";
+      const reason=e.endpointDisabled?"A entrega de atividades está desativada para a Vetra na Garmin. O suporte da Vetra precisa habilitar o endpoint de atividades.":e.backfillStatus===412?"A Garmin não liberou o histórico. Confira o compartilhamento de atividades no Garmin Connect. Se já estiver ativo, a Vetra precisa conferir a configuração de entrega na Garmin.":e.backfillStatus===403?"A Garmin recusou o acesso ao histórico.":e.backfillStatus===429?"A Garmin limitou as consultas. Aguarde antes de repetir.":"A Garmin recusou a consulta ao histórico.";
       return reply({error:reason+" (GARMIN-HIST-"+e.backfillStatus+")"},424);
     }
     if(!e.expired)return reply({error:"Falha ao consultar a Garmin. Tente novamente."},424);
