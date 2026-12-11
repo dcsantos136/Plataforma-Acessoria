@@ -20,20 +20,24 @@ export async function onRequestGet({request,env}) {
   if (url.searchParams.has("error")) return finish("cancelled");
   const code = url.searchParams.get("code") || "";
   if (!code || code.length > 2048) return finish("failed");
+  let stage = "token";
   try {
     const token = await polarExchange(env,code);
+    stage = "storage";
     const existing = await env.DB.prepare("SELECT user_id,account FROM polar_connections WHERE user_id=? OR account=?")
       .bind(user.user_id,token.account).all();
     if (existing.results.some(c => c.user_id !== user.user_id || c.account !== token.account)) return finish("different");
     const memberId = await sha256("vetra:polar:" + user.user_id);
     const access = await sealToken(env,token.access);
+    stage = "registration";
     await registerPolarUser(token,memberId);
+    stage = "storage";
     const result = await env.DB.prepare(`INSERT INTO polar_connections(user_id,account,access_enc,expires_at)
       SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM polar_connections WHERE account=? AND user_id<>?)
       ON CONFLICT(user_id) DO UPDATE SET access_enc=excluded.access_enc,expires_at=excluded.expires_at,expired=0
       WHERE account=excluded.account`).bind(user.user_id,token.account,access,token.expiresAt,token.account,user.user_id).run();
     return finish(result.meta.changes ? "connected" : "different");
-  } catch {
-    return finish("failed");
+  } catch (failure) {
+    return finish("failed-" + stage + (failure.polarCode ? "-" + failure.polarCode : ""));
   }
 }

@@ -21,22 +21,28 @@ export async function polarExchange(env, code) {
       authorization: "Basic " + btoa(env.POLAR_CLIENT_ID + ":" + env.POLAR_CLIENT_SECRET) },
     body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: polarRedirect(env) }),
   });
-  if (!response.ok) throw new Error("Polar token exchange failed");
-  const token = await response.json();
-  const account = String(token.x_user_id ?? "");
-  const expires = Number(token.expires_in);
-  if (!/^\d{1,24}$/.test(account) || typeof token.access_token !== "string" ||
-      !token.access_token || !Number.isSafeInteger(expires) || expires <= 0) throw new Error("Invalid Polar token response");
+  const token = await response.json().catch(() => null);
+  if (!response.ok) {
+    const known = ["invalid_client","invalid_grant","invalid_request","unauthorized_client","invalid_scope"];
+    const code = known.includes(token?.error) ? token.error : "http-" + response.status;
+    throw Object.assign(new Error("Polar token exchange failed"), { polarCode: code });
+  }
+  const account = String(token?.x_user_id ?? "");
+  const expires = Number(token?.expires_in);
+  if (!/^\d{1,24}$/.test(account) || typeof token?.access_token !== "string" ||
+      !token.access_token || !Number.isSafeInteger(expires) || expires <= 0) throw Object.assign(new Error("Invalid Polar token response"), { polarCode: "response" });
   return { account, access: token.access_token, expiresAt: polarNow() + expires };
 }
 
 export async function registerPolarUser(token, memberId) {
   const response = await polarFetch("users", token.access, "POST", { "member-id": memberId });
   const registered = response.status === 409 ? await polarFetch("users/" + token.account, token.access) : response;
-  if (!registered.ok) throw new Error("Polar user registration failed");
+  if (!registered.ok) {
+    throw Object.assign(new Error("Polar user registration failed"), { polarCode: "http-" + registered.status });
+  }
   const profile = await registered.json();
   if (String(profile["polar-user-id"]) !== token.account || profile["member-id"] !== memberId) {
-    throw new Error("Polar registration belongs to a different account");
+    throw Object.assign(new Error("Polar registration belongs to a different account"), { polarCode: "identity" });
   }
 }
 
