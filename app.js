@@ -1,5 +1,5 @@
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>Array.from(root.querySelectorAll(s));
-document.documentElement.dataset.theme=localStorage.getItem("vetra_theme")==="dark"?"dark":"light";
+try { document.documentElement.dataset.theme=localStorage.getItem("vetra_theme")==="dark"?"dark":"light"; } catch { document.documentElement.dataset.theme="light"; }
 const api=async(path,opts={})=>{const r=await fetch(path,Object.assign({credentials:"same-origin",headers:{"content-type":"application/json"}},opts));const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||"Não foi possível concluir."),{status:r.status});return d;};
 const esc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials=n=>String(n||"V").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"V";
@@ -17,14 +17,25 @@ const localDate=s=>new Date(String(s).slice(0,10)+"T12:00:00");
 const fmt=s=>localDate(s).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"});
 const monday=d=>{d=new Date(d);d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d;};
 let user=null,screen="signup",role="treinador(a)",providers={},page="dashboard",start=monday(new Date()),athletes=[],overview=null,activeAssessmentId=null,pendingInviteToken="",pendingInvitation=null,notificationCount=0,notificationPoll=null,conversationPoll=null,pendingPasswordResetToken="";
+let pageTransitionSequence=0,renderedPageName=null;
+function beginPageTransition(label) {
+ const sequence=++pageTransitionSequence,overlay=$("#page-transition-loading"),status=$("#page-transition-status"),title=label||"a página";
+ overlay.querySelector(".pista-title").textContent="Carregando "+title.toLocaleLowerCase("pt-BR");
+ status.textContent="Carregando "+title+".";
+ const timer=setTimeout(()=>{if(sequence===pageTransitionSequence)overlay.hidden=false;},180);
+ return message=>{clearTimeout(timer);if(sequence!==pageTransitionSequence)return;overlay.hidden=true;status.textContent=message||"Página carregada.";};
+}
 let pendingSocialRegistration=new URLSearchParams(location.search).get("auth")==="role-required"||sessionStorage.getItem("vetra_social_role_required")==="1";
 if(new URLSearchParams(location.search).get("auth")==="role-required")sessionStorage.setItem("vetra_social_role_required","1");
 function toast(msg,bad){const el=document.createElement("div");el.className="toast"+(bad?" error":"");el.setAttribute("role",bad?"alert":"status");el.textContent=msg;document.body.append(el);setTimeout(()=>el.remove(),3500);}
 function showAppView(view) {
+  const completingStartup = view !== "loading" && !$("#app-loading").hidden;
   $("#app-loading").hidden = view !== "loading";
   $("#auth-view").hidden = view !== "auth";
   $("#coach-view").hidden = view !== "app";
   $("#password-reset-view").hidden = view !== "reset";
+  document.body.dataset.appView = view;
+  if (completingStartup) $("#app-transition-status").textContent = "Página carregada.";
 }
 function showStartupLoading() {
   showAppView("loading");
@@ -207,9 +218,11 @@ async function navigate(destination, { replace = false } = {}) {
   page = which;
   $("#mobile-task-nav").innerHTML=taskNavigation(which, "task-navigation-mobile");
   const labels=athlete?{dashboard:"Meu espaço",workouts:"Meus treinos","running-week":"Minha semana",calendar:"Agenda",integrations:"Relógios e apps",feedback:"Feedbacks",reports:"Minha evolução",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"}:{dashboard:"Próximas ações",administration:"Gestão da assessoria",athletes:"Meus atletas",workouts:"Planos e treinos",calculator:"Calculadora",calendar:"Agenda",records:"Registros",feedback:"Feedbacks",reports:"Relatórios",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"};
- $("#page-crumb").textContent=labels[which] || ({indicator:"Indicadores",coaches:"Meu treinador","athlete-profile":"Perfil do atleta",records:"Registros"})[which];$$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===which));setSidebarOpen(false);const box=$("#page-content");box.innerHTML='<div class="page-loading" role="status"><img src="/assets/runner-loading.gif" alt="" aria-hidden="true"><span>Carregando a página…</span></div>';
-  try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calculator")await calculatorPage(box);else if(which==="running-week")await runningWeekPage(box);else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="conversations")await conversationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else await settingsPage(box);}
- catch(err){if(route!==location.hash)return;box.innerHTML=heading("Não foi possível carregar a página",esc(err.message),'<button class="secondary-button" id="retry">Tentar novamente</button>');$("#retry").onclick=()=>navigate(which);}
+ $("#page-crumb").textContent=labels[which] || ({indicator:"Indicadores",coaches:"Meu treinador","athlete-profile":"Perfil do atleta",records:"Registros"})[which];$$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===which));setSidebarOpen(false);const box=$("#page-content"),isPageTransition=renderedPageName!==which,finishTransition=isPageTransition?beginPageTransition(labels[which]||"Página"):()=>{};box.setAttribute("aria-busy","true");
+ let transitionMessage="";
+ try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calculator")await calculatorPage(box);else if(which==="running-week")await runningWeekPage(box);else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="conversations")await conversationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else await settingsPage(box);}
+ catch(err){if(route!==location.hash)return;transitionMessage="Não foi possível carregar "+(labels[which]||"a página")+".";box.innerHTML=heading("Não foi possível carregar a página",esc(err.message),'<button class="secondary-button" id="retry">Tentar novamente</button>');$("#retry").onclick=()=>navigate(which);}
+ finally{box.setAttribute("aria-busy","false");finishTransition(transitionMessage);if(route===location.hash)renderedPageName=which;}
   if (route === location.hash && ["reports","indicator","coaches","athlete-profile","calendar","records","notifications","conversations","profile","settings"].includes(which)) {
     const title = $("h1", box);
     if (title && !box.contains(document.activeElement)) {
@@ -1996,9 +2009,9 @@ $("#account-popover").addEventListener("click", event => {
 });
 $("#account-logout").onclick = logout;
 $("#logout").onclick = logout;
-function syncThemeButton(){const dark=document.documentElement.dataset.theme==="dark",button=$("#theme-toggle");button.setAttribute("aria-label",dark?"Ativar tema claro":"Ativar tema escuro");button.title=dark?"Tema claro":"Tema escuro";button.querySelector("span").textContent=dark?"☀":"◐";document.querySelector('meta[name="theme-color"]').content=dark?"#0c1b2a":"#102A43";}
+function syncThemeButton(){const dark=document.documentElement.dataset.theme==="dark",button=$("#theme-toggle");button.setAttribute("aria-label",dark?"Ativar tema claro":"Ativar tema escuro");button.setAttribute("aria-pressed",String(dark));button.title=dark?"Tema claro":"Tema escuro";button.querySelector("span").textContent=dark?"☀":"◐";document.querySelector('meta[name="theme-color"]').content=dark?"#0B1B2B":"#F2F6FC";}
 syncThemeButton();
-$("#theme-toggle").addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;localStorage.setItem("vetra_theme",next);syncThemeButton();});
+$("#theme-toggle").addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("vetra_theme",next);}catch{}syncThemeButton();});
 window.addEventListener("hashchange", () => {
   if (user && !$("#coach-view").hidden) navigate(location.hash.slice(1), { replace: true });
 });

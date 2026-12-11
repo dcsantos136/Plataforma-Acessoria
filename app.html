@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102A43">
   <meta name="description" content="Vetra — gestão de treinos e acompanhamento de atletas.">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("vetra_theme")==="dark"?"dark":"light"}catch{document.documentElement.dataset.theme="light"}document.querySelector('meta[name="theme-color"]').content=document.documentElement.dataset.theme==="dark"?"#0B1B2B":"#F2F6FC"</script>
   <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png"><link rel="icon" type="image/svg+xml" href="/assets/vetra-pwa.svg">
   <title>Vetra — Treino com direção</title>
   <link rel="stylesheet" href="/marketing/assets/fonts.css?v=ritmo-cobalto-1">
@@ -10,16 +11,21 @@
     #auth-view[hidden], #coach-view[hidden], #app-loading[hidden], #app-loading-retry[hidden], #password-reset-view[hidden] { display: none !important; }
     #app-loading { margin: 2rem 1rem; text-align: center; }
   </style>
-  <link rel="stylesheet" href="styles.css?v=theme-push-reset-1">
+  <link rel="stylesheet" href="styles.css?v=theme-loader-v2">
   <link rel="stylesheet" href="assets/login-central.css">
-  <link rel="stylesheet" href="assets/ritmo-cobalto-app.css?v=12">
+  <link rel="stylesheet" href="assets/ritmo-cobalto-app.css?v=theme-loader-v2">
   <link rel="stylesheet" href="assets/vetra-assistant-widget.css?v=4">
 <link rel="stylesheet" href="/assets/devices.css?v=2">
 </head>
 <body>
-<section id="app-loading">
-  <img class="runner-loading" src="/assets/runner-loading.gif" alt="" aria-hidden="true">
-  <p id="app-loading-message" role="status">Carregando a Vetra…</p>
+<button id="theme-toggle" class="theme-toggle icon-button" type="button" aria-label="Ativar tema escuro" aria-pressed="false" title="Tema escuro"><span aria-hidden="true">◐</span></button>
+<section id="app-loading" role="status" aria-live="polite" aria-atomic="true">
+  <div class="pista-loader">
+    <div class="pista-art" aria-hidden="true"><span class="pista-ring pista-ring-a"></span><span class="pista-ring pista-ring-b"></span><span class="pista-lane"></span><picture><source srcset="/assets/runner-loading-static.png" media="(prefers-reduced-motion: reduce)"><img class="runner-loading" src="/assets/runner-loading.gif" alt="" width="160" height="160"></picture></div>
+    <p id="app-loading-message" class="pista-title">Preparando seu espaço</p>
+    <p class="pista-subtitle">Só um instante. Seu próximo passo está chegando.</p>
+    <div class="pista-progress" aria-hidden="true"><span></span></div>
+  </div>
   <button id="app-loading-retry" class="secondary-button" type="button" hidden>Tentar novamente</button>
 </section>
 <main id="password-reset-view" class="password-reset-view" hidden>
@@ -110,7 +116,7 @@
       <div class="sidebar-bottom"><button class="nav-item" data-page="profile" id="profile-nav"><span>♙</span>Meu perfil</button><button class="nav-item" data-page="settings"><span>⚙</span>Configurações</button><div class="user-mini"><div class="avatar" id="side-avatar">V</div><div><b id="side-name">Vetra</b><small id="user-role-label">Treinador Vetra</small></div><button id="logout" aria-label="Sair">↪</button></div></div>
     </aside><button type="button" class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Fechar menu lateral" aria-hidden="true" tabindex="-1"></button>
     <main class="workspace">
-      <header class="topbar"><button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Ativar tema escuro" title="Tema escuro"><span aria-hidden="true">◐</span></button><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><div class="account-menu" id="account-menu">
+      <header class="topbar"><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><div class="account-menu" id="account-menu">
           <button class="avatar top-avatar profile-avatar-link" id="top-avatar" type="button" aria-label="Opções da conta" aria-controls="account-popover" aria-expanded="false">V</button>
           <div class="account-popover" id="account-popover" hidden>
             <a class="account-option" href="#profile">
@@ -127,13 +133,18 @@
             </button>
           </div>
         </div></div></header>
-      <section id="page-content" class="page-content"></section><div id="mobile-task-nav"></div>
+      <section id="page-content" class="page-content" aria-busy="false"></section><div id="mobile-task-nav"></div>
     </main>
   </div>
 </div>
+<div id="page-transition-loading" class="page-transition-loading" hidden aria-hidden="true">
+  <div class="pista-loader transition-loader-card"><div class="pista-art"><span class="pista-ring pista-ring-a"></span><span class="pista-ring pista-ring-b"></span><span class="pista-lane"></span><picture><source srcset="/assets/runner-loading-static.png" media="(prefers-reduced-motion: reduce)"><img class="runner-loading" src="/assets/runner-loading.gif" alt="" width="160" height="160"></picture></div><p class="pista-title">Carregando a página…</p><p class="pista-subtitle">Só um instante. Seu próximo passo está chegando.</p><div class="pista-progress" aria-hidden="true"><span></span></div></div>
+</div>
+<p id="page-transition-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+<p id="app-transition-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="modal-root"></div>
 <script src="assets/vetra-assistant.js?v=6"></script>
 <script src="/assets/devices.js?v=8"></script>
-<script src="app.js?v=theme-push-reset-1"></script>
+<script src="app.js?v=theme-loader-v2"></script>
 <script src="assets/running-planner-ui.js?v=running-flow-7"></script>
 </body></html>
