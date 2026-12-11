@@ -6,7 +6,7 @@ const optionalNumber = value => value == null || value === "" || !Number.isFinit
 
 async function encryptionKey(env) {
   if (!env.WEARABLES_ENCRYPTION_KEY) throw new Error("A chave de criptografia das integrações ainda não foi configurada.");
-  const raw = fromBase64(env.WEARABLES_ENCRYPTION_KEY.trim());
+  const raw = fromBase64(env.WEARABLES_ENCRYPTION_KEY.trim().replace(/-/g,"+").replace(/_/g,"/"));
   if (raw.length !== 32) throw new Error("A chave de criptografia das integrações precisa ter 32 bytes em Base64.");
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }

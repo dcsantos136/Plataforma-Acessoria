@@ -10,7 +10,7 @@ export async function tokens(env,fields){
   const res=await fetch("https://connectapi.garmin.com/di-oauth2-service/oauth/token",{
     method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
     body:new URLSearchParams({client_id:env.GARMIN_CLIENT_ID,client_secret:env.GARMIN_CLIENT_SECRET,...fields})
-  });
+  }).catch(()=>{throw Object.assign(new Error("Garmin indisponível"),{oauthError:"network"});});
   if(!res.ok){
     const response=await res.json().catch(()=>({}));
     const code=typeof response.error==="string"?response.error.toLowerCase():"";
@@ -18,9 +18,15 @@ export async function tokens(env,fields){
     if(res.status===401||code==="invalid_grant")throw Object.assign(expired(),{oauthError:safeCode,status:res.status});
     throw Object.assign(new Error("Garmin indisponível"),{oauthError:safeCode,status:res.status});
   }
-  const t=await res.json();
-  if(!t.access_token||!t.refresh_token||!(Number(t.expires_in)>0))throw new Error("Resposta inválida");
-  return {access:t.access_token,enc:await sealToken(env,t.access_token),refresh:await sealToken(env,t.refresh_token),expires:now()+Number(t.expires_in)};
+  const t=await res.json().catch(()=>null);
+  if(!t?.access_token||!t.refresh_token||!(Number(t.expires_in)>0))throw Object.assign(new Error("Resposta inválida"),{oauthError:"response"});
+  try{
+    const enc=await sealToken(env,t.access_token);
+    const refresh=await sealToken(env,t.refresh_token);
+    return {access:t.access_token,enc,refresh,expires:now()+Number(t.expires_in)};
+  }catch{
+    throw Object.assign(new Error("Falha ao proteger a conexão"),{oauthError:"storage"});
+  }
 }
 export async function garmin(access,path){
   const res=await fetch("https://apis.garmin.com/wellness-api/rest/user/"+path,{
