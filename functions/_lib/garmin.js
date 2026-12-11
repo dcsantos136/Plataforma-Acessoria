@@ -62,9 +62,13 @@ export async function requestRecentActivities(access){
   if(response.status===409)return;
   if(response.status===401)throw expired();
   if(!response.ok){
-    const body=await response.json().catch(()=>null);
-    const endpointDisabled=/endpoint not enabled/i.test(String(body?.errorMessage||""));
-    throw Object.assign(new Error("Falha ao solicitar atividades recentes."),{backfillStatus:response.status,endpointDisabled});
+    const body=await response.clone().json().catch(async()=>({errorMessage:await response.text().catch(()=>"")}));
+    const detail=String(body?.errorMessage||body?.message||"");
+    const endpointDisabled=/endpoint.{0,30}(not enabled|disabled)|not enabled.{0,30}endpoint/i.test(detail);
+    const permissionMissing=/permission|consent|authorization|not authorized/i.test(detail);
+    throw Object.assign(new Error("Falha ao solicitar atividades recentes."),{
+      backfillStatus:response.status,endpointDisabled,permissionMissing
+    });
   }
 }
 export async function accessToken(env,c){
