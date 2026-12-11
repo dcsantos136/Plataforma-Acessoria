@@ -19,10 +19,13 @@ export async function onRequestGet({ request, env }) {
     CASE WHEN w.status IN ('planned','released') THEN w.distance_km ELSE w.prescribed_distance_km END AS prescribed_distance,
     COALESCE(w.recorded_duration_minutes,ROUND(d.duration_seconds / 60.0,1)) AS recorded_duration,
     COALESCE(w.recorded_distance_km,ROUND(d.distance_meters / 1000.0,3)) AS recorded_distance,
-    d.provider AS activity_provider, file.format AS import_format, file.source AS import_source,
+    CASE WHEN gl.workout_id IS NOT NULL THEN 'garmin' ELSE d.provider END AS activity_provider,
+    gt.sent_at AS garmin_sent_at, file.format AS import_format, file.source AS import_source,
     f.id AS feedback_id,f.body AS athlete_comment,COALESCE(f.execution_effort,f.effort) AS effort,
     r.body AS coach_reply
     FROM workouts w JOIN users a ON a.id=w.athlete_id JOIN users t ON t.id=w.trainer_id
+    LEFT JOIN garmin_workout_links gl ON gl.workout_id=w.id
+    LEFT JOIN garmin_training_exports gt ON gt.workout_id=w.id
     LEFT JOIN athlete_profiles ap ON ap.user_id=w.athlete_id
     LEFT JOIN device_activities d ON d.id=(SELECT item.id FROM device_activities item
       WHERE item.linked_workout_id=w.id AND item.user_id=w.athlete_id

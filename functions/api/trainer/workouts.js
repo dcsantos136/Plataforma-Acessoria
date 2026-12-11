@@ -1,5 +1,6 @@
 import { reply, parseJson, requireUser, sameOrigin } from "../../_lib/auth.js";
 import { panelPeriods } from "../../_lib/panel.js";
+import { sendGarminTraining } from "../../_lib/garmin-training.js";
 import { notifyWorkoutPublished } from "../../_lib/notifications.js";
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env, "treinador(a)"); if (error) return error;
@@ -76,6 +77,12 @@ export async function onRequestPatch({ request, env }) {
       .bind(user.user_id,periods.week.start,periods.week.end,JSON.stringify(d.ids),d.athleteId ?? null,d.athleteId ?? null).run();
     if (result.meta?.changes) await Promise.all((candidates.results || []).map(workout => notifyWorkoutPublished(env,workout.id,user.user_id)));
     return reply({ ok: true, published: result.meta.changes });
+  }
+  if (d?.action === "send-garmin" && /^[0-9a-f-]{36}$/i.test(id)) {
+    try { return reply(await sendGarminTraining(env,id,user.user_id)); }
+    catch (failure) {
+      return reply({error:failure.status ? failure.message : "A Garmin não confirmou o envio do treino."},failure.status || 502);
+    }
   }
   if(!/^[0-9a-f-]{36}$/i.test(id)||d?.action!=="release")return reply({error:"Ação inválida."},400);
   const result=await env.DB.prepare("UPDATE workouts SET status='released' WHERE id=? AND trainer_id=? AND status='planned'").bind(id,user.user_id).run();

@@ -6,6 +6,7 @@ import {sha256} from "../functions/_lib/auth.js";
 import {onRequestGet as list,onRequestPost as post} from "../functions/api/athlete/integrations/garmin.js";
 import {onRequestGet as callback} from "../functions/api/athlete/integrations/garmin/callback.js";
 import {onRequestPost as receive} from "../functions/api/webhooks/garmin/[key].js";
+import {onRequestPatch as sendWorkout} from "../functions/api/trainer/workouts.js";
 import {onRequestPatch as completeWorkout} from "../functions/api/athlete/workouts.js";
 import {onRequestGet as strava} from "../functions/api/athlete/integrations.js";
 import {onRequestGet as zepp} from "../functions/api/athlete/integrations/zepp.js";
@@ -49,10 +50,20 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     method:body?"POST":"GET",body:JSON.stringify(body)})});
   assert.equal((await call(list,"carlos")).status,403);
   assert.equal((await call(list,"none")).status,401);
-  let backfillCalls=0,permissionResponse;
+  let backfillCalls=0,permissionResponse, exportedWorkout, scheduledWorkout;
   let allowed=false,tokenFailure=null;
   t.mock.method(globalThis,"fetch",async (url,options)=>{
     assert.equal(options.redirect,"manual","Garmin credentials must not follow redirects");
+    if(url.endsWith("/workoutportal/workout/v2")){
+      assert.equal(options.method,"POST");
+      assert.equal(exportedWorkout,undefined,"duplicate sends must not recreate the Garmin workout");
+      exportedWorkout=JSON.parse(options.body);
+      return Response.json({workoutId:314});
+    }
+    if(url.endsWith("/training-api/schedule/")){
+      scheduledWorkout=JSON.parse(options.body);
+      return Response.json({scheduleId:271});
+    }
     if(url.includes("oauth/token"))assert.ok(url.startsWith("https://diauth.garmin.com/"),"OAuth code and refresh exchanges must use Garmin's current auth host");
     if(url.endsWith("/permissions")&&permissionResponse)return permissionResponse.clone();
     if(url.includes("/backfill/activities?")){
@@ -139,6 +150,30 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   assert.ok(!(await choices(secondWorkout)).some(activity=>activity.id==="manual-1"));
   const record=db.prepare("SELECT execution_outcome,recorded_duration_minutes,recorded_distance_km FROM workouts WHERE id=?").get(firstWorkout);
   assert.deepEqual(Object.values(record),["completed",30,5]);
+  const plannedId=crypto.randomUUID();
+  db.exec("INSERT INTO trainer_athletes(trainer_id,athlete_id,status) VALUES ('carlos','ana','active')");
+  db.prepare("INSERT INTO workouts(id,trainer_id,athlete_id,workout_date,title,modality,status,distance_km) VALUES (?,'carlos','ana','2023-11-14','Corrida prescrita','Corrida','released',6)").run(plannedId);
+  const exportWorkout=actor=>sendWorkout({env,request:new Request(origin,{method:"PATCH",
+    headers:{cookie:"__Host-vetra_session="+actor,origin,"content-type":"application/json"},
+    body:JSON.stringify({id:plannedId,action:"send-garmin"})})});
+  assert.equal((await exportWorkout("elisa")).status,409);
+  assert.equal((await exportWorkout("carlos")).status,200);
+  assert.equal((await exportWorkout("carlos")).status,200);
+  assert.match(exportedWorkout.workoutName,/^\[VT-[0-9a-f]{12}\] Corrida prescrita$/);
+  assert.deepEqual(scheduledWorkout,{workoutId:314,date:"2023-11-14"});
+  assert.equal(exportedWorkout.segments[0].steps[0].durationValue,6000);
+  const pushExecution=(summaryId,properties,kind="activities")=>receive({env,params:{key},request:new Request(origin,{method:"POST",body:JSON.stringify({[kind]:[{
+    userId:"account",summaryId,activityName:exportedWorkout.workoutName,startTimeInSeconds:1700000030,distanceInMeters:6100,durationInSeconds:1920,manual:false,...properties
+  }]})})});
+  for(const [summaryId,properties,kind] of [
+    ["manual-export",{manual:true},"manuallyUpdatedActivities"],
+    ["unrelated",{activityName:"Corrida"}],
+    ["other-account",{userId:"other"}],
+  ]) assert.equal((await pushExecution(summaryId,properties,kind)).status,200);
+  assert.equal(db.prepare("SELECT status FROM workouts WHERE id=?").get(plannedId).status,"released");
+  for(let i=0;i<2;i++)assert.equal((await pushExecution("watch-export",{})).status,200);
+  assert.deepEqual(Object.values(db.prepare("SELECT status,recorded_duration_minutes,recorded_distance_km,execution_revision FROM workouts WHERE id=?").get(plannedId)),["completed",32,6.1,1]);
+  assert.equal(db.prepare("SELECT activity_id FROM garmin_workout_links WHERE workout_id=?").get(plannedId).activity_id,"watch-export");
   allowed=false;
   assert.equal((await call(post,"ana","/","",{action:"sync"})).status,409);
   assert.equal((await (await call(list)).json()).expired,true);
