@@ -3,7 +3,7 @@ import { reply, requireUser, sameOrigin, parseJson } from "../../_lib/auth.js";
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env);
   if (error) return error;
-  const contextEnabled = env.ASSISTANT_PERSONAL_CONTEXT_ENABLED === "true";
+  const contextEnabled = env.ASSISTANT_PERSONAL_CONTEXT_ENABLED === "true" && env.GEMINI_DATA_TIER === "paid";
   if (user.role === "atleta") {
     if (!contextEnabled) return reply({ role: user.role, contextConsent: false, contextEnabled: false });
     const profile = await env.DB.prepare("SELECT assistant_context_consent_at FROM athlete_profiles WHERE user_id=?")
@@ -27,7 +27,7 @@ export async function onRequestPost({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);
   const { user, error } = await requireUser(request, env, "atleta");
   if (error) return error;
-  if (env.ASSISTANT_PERSONAL_CONTEXT_ENABLED !== "true") return reply({ error: "O contexto pessoal ainda não está habilitado neste ambiente." }, 503);
+  if (env.ASSISTANT_PERSONAL_CONTEXT_ENABLED !== "true" || env.GEMINI_DATA_TIER !== "paid") return reply({ error: "O contexto pessoal ainda não está habilitado neste ambiente." }, 503);
   const data = await parseJson(request);
   if (typeof data?.allowContext !== "boolean") return reply({ error: "Informe se autoriza o uso dos dados de treino pelo assistente." }, 400);
 

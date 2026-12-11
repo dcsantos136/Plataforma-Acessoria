@@ -10,7 +10,7 @@ As migrações migrations/0002_auth_and_trainer.sql e migrations/0003_role_profi
 
 Fotos de perfil são armazenadas em S3 privado e entregues pela API autenticada. Consulte [configuração do bucket, permissões mínimas e secrets do Pages](docs/aws-s3-profile-photos.md) antes de habilitar esse fluxo. A ativação requer `migrations/0023_profile_photo_s3.sql` no D1 de produção e a configuração do ambiente Pages.
 
-O chat do Assistente Vetra usa Qwen 3.8 27B pelo vínculo Workers AI no backend autenticado e envia somente a pergunta e os trechos/contexto permitidos. O plano gratuito tem uma cota diária limitada; detalhes de configuração, privacidade e limites estão em [docs/ASSISTENTE-QWEN-CLOUDFLARE.md](docs/ASSISTENTE-QWEN-CLOUDFLARE.md).
+O chat do Assistente Vetra usa a API Gemini do Google no backend autenticado. Configure `GEMINI_API_KEY` como secret do Cloudflare Pages; detalhes de configuração, privacidade e ativação do contexto pessoal estão em [docs/ASSISTENTE-GEMINI.md](docs/ASSISTENTE-GEMINI.md). Contexto pessoal permanece desativado por padrão e só pode ser habilitado no nível pago da Gemini API, com consentimento renovado.
 
 ## Recursos do treinador
 

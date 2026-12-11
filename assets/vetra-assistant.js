@@ -46,13 +46,13 @@
     <div class="vetra-chat-context" data-context-panel hidden>
       <div data-athlete-context hidden>
         <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-consent><span>Permitir que o assistente use meus dados de treino</span></label>
-        <p data-context-athlete-note>Quando ativado, seu nome, até 16 registros de histórico dos últimos 90 dias e até 8 sessões previstas para hoje e os próximos 14 dias, com esforço e comentários quando disponíveis, podem ser enviados à Cloudflare Workers AI (Qwen). Observações do perfil de saúde não são incluídas. Você pode revogar a autorização aqui.</p>
+        <p data-context-athlete-note>Quando ativado, seu nome, até 16 registros de histórico dos últimos 90 dias e até 8 sessões previstas para hoje e os próximos 14 dias, com esforço e comentários quando disponíveis, podem ser enviados à API Gemini do Google. Observações do perfil de saúde não são incluídas. Você pode revogar a autorização aqui.</p>
       </div>
       <div data-trainer-context hidden>
         <label for="vetra-chat-athlete">Atleta autorizado para esta análise</label>
         <select id="vetra-chat-athlete" data-context-athlete><option value="">Resposta geral, sem dados de atleta</option></select>
         <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-include disabled><span>Incluir histórico e comentários autorizados nesta pergunta</span></label>
-        <p data-context-coach-note>Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Até 16 registros de histórico dos últimos 90 dias e 8 sessões previstas nos próximos 14 dias podem ser enviados à Cloudflare Workers AI (Qwen) apenas quando você marcar a opção para a pergunta.</p>
+        <p data-context-coach-note>Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Até 16 registros de histórico dos últimos 90 dias e 8 sessões previstas nos próximos 14 dias podem ser enviados à API Gemini do Google apenas quando você marcar a opção para a pergunta.</p>
       </div>
     </div>
     <div class="vetra-chat-section" data-suggestions><p class="vetra-chat-section-label">Sugestões para começar</p>
@@ -66,7 +66,7 @@
     <div class="vetra-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
     <p class="vetra-chat-status" role="status" aria-live="polite"></p>
     <div class="vetra-chat-composer"><form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="2" maxlength="1200" placeholder="Pergunte sobre treinos ou recursos..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
-      <p class="vetra-chat-disclaimer">A Cloudflare Workers AI processa a pergunta e as fontes usadas. Dados pessoais de treino só entram conforme as autorizações acima. Não use a resposta como diagnóstico nem como alteração automática do treino.</p></div>
+      <p class="vetra-chat-disclaimer">A API Gemini do Google processa a pergunta e as fontes usadas. Dados pessoais de treino só entram com o plano Paid configurado e conforme as autorizações acima. Não use a resposta como diagnóstico nem como alteração automática do treino.</p></div>
     <div class="vetra-chat-history" hidden><strong>Conversas desta sessão</strong><div data-history-list></div></div>`;
   document.body.append(launcher, widget);
   const input = widget.querySelector(".vetra-chat-input");
@@ -117,7 +117,7 @@
           contextAthlete.append(option);
         }
         contextCoachNote.textContent = (data.athletes || []).length
-          ? "Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Até 16 registros de histórico (máximo de 8 por tipo), dos últimos 90 dias, e até 8 sessões previstas para hoje e os próximos 14 dias serão enviados à Cloudflare Workers AI (Qwen) apenas quando você marcar a opção para a pergunta. Rascunhos aparecem somente para o treinador."
+          ? "Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Até 16 registros de histórico (máximo de 8 por tipo), dos últimos 90 dias, e até 8 sessões previstas para hoje e os próximos 14 dias serão enviados à API Gemini do Google apenas quando você marcar a opção para a pergunta. Rascunhos aparecem somente para o treinador."
           : data.contextEnabled
             ? "Nenhum atleta vinculado autorizou o uso de contexto no assistente. Você ainda pode fazer perguntas gerais sem dados pessoais."
             : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";

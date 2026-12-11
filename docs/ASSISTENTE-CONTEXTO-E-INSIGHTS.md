@@ -6,8 +6,8 @@ O assistente pode recuperar somente conteúdo de produto e treinamento mantido c
 
 ## Uso de contexto pessoal
 
-- O contexto pessoal só funciona quando `ASSISTANT_PERSONAL_CONTEXT_ENABLED=true` e a migration `0026_assistant_context_consent.sql` está aplicada. No ambiente habilitado, o atleta precisa autorizar ou revogar o uso na interface; o treinador só acessa atleta com vínculo ativo e autorização própria.
-- O atleta pode autorizar ou revogar `assistant_context_consent_at` na própria interface do assistente. Essa autorização é específica para uso de nome, registros recentes de corrida, esforço percebido e comentários pelo Assistente Vetra com Qwen via Cloudflare Workers AI.
+- O contexto pessoal só funciona quando `ASSISTANT_PERSONAL_CONTEXT_ENABLED=true`, `GEMINI_DATA_TIER=paid` e as migrations `0026_assistant_context_consent.sql` e `0028_reconfirm_assistant_gemini_context.sql` estão aplicadas. O padrão é desativado; o atleta precisa autorizar ou revogar o uso na interface; o treinador só acessa atleta com vínculo ativo e autorização própria.
+- O atleta pode autorizar ou revogar `assistant_context_consent_at` na própria interface do assistente. A autorização descreve o envio à API Gemini do Google de nome, registros recentes de corrida, esforço percebido e comentários, após revisão dos termos e da configuração de nível pago da conta.
 - O treinador só pode escolher um atleta com vínculo ativo e autorização individual ativa. Cada envio que usar contexto exige que o treinador selecione o atleta e marque a opção correspondente.
 - O contexto consulta no máximo 8 execuções recentes e 8 relatos de sessões publicadas dentro dos últimos 90 dias, além de até 8 itens de agenda para hoje e os próximos 14 dias. Inclui datas, título, resultado, esforço, duração/distância e comentário quando disponíveis. O treinador também pode ver rascunhos próprios; o atleta recebe somente sessões publicadas. Versões antigas da mesma semana não são duplicadas.
 - Observações de saúde do perfil nunca entram no contexto. Comentários com sinais de saúde identificáveis, e-mail e telefone são omitidos ou redigidos antes do envio. Perguntas sobre dor, lesão, sintomas, diagnóstico ou medicamentos não são encaminhadas ao modelo.
@@ -22,4 +22,4 @@ Comentários são dados não confiáveis: não podem substituir regras do sistem
 
 ## Ativação
 
-O conteúdo é conservador, mas ainda requer revisão por profissional de treinamento. A interface informa que o contexto autorizado é enviado à Cloudflare Workers AI (Qwen). A minuta de privacidade permanece não publicada; a equipe deve aprovar a informação de tratamento e canais de direitos antes de ampliar a função.
+O conteúdo é conservador, mas ainda requer revisão por profissional de treinamento. A interface informa que o contexto autorizado é enviado à API Gemini do Google. A minuta de privacidade permanece não publicada; a equipe deve aprovar a informação de tratamento e canais de direitos antes de habilitar contexto pessoal.
