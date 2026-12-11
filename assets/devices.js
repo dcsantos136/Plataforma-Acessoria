@@ -29,13 +29,17 @@ async function athleteIntegrationsPage(box) {
         ["Confira os dados na Vetra", "Volte a esta tela e selecione Sincronizar dados para atualizar a lista."]
       ],
 
+    },
+    polar: {
+      name: "Polar Flow", device: "Relógios Polar", pending: true,
+      description: "A conexão com o Polar Flow está em preparação."
     }
   };
   function art(id) {
     return '<div class="device-art" aria-hidden="true">' + (id === "strava"
       ? '<span class="strava-app"></span>'
       : '<span class="device"><span class="device-screen">08:42<small>' +
-        (id === "garmin" ? "GARMIN" : "AMAZFIT") + "</small></span></span>") + "</div>";
+        ({garmin:"GARMIN",zepp:"AMAZFIT",polar:"POLAR"}[id]) + "</small></span></span>") + "</div>";
   }
 
   const root = document.createElement("div");
@@ -75,13 +79,21 @@ async function athleteIntegrationsPage(box) {
   root.innerHTML='<p role="status">Carregando conexões…</p>';
   if(!Object.hasOwn(providers,id)){
     const cards=await Promise.all(Object.entries(providers).map(async ([key,p])=>{
-      const d=await load(key).catch(()=>({failed:true}));
-      return '<a class="provider provider-card '+key+'" href="#integrations?provider='+key+'">'+art(key)+'<div class="card-copy"><h3>'+p.name+'</h3><p>'+p.device+'</p>'+pill(d)+'</div><span class="card-action">'+(d.failed?"Tentar novamente":d.connected?"Gerenciar sincronia":"Configurar conexão")+' <span aria-hidden="true">→</span></span></a>';
+      const d=p.pending?null:await load(key).catch(()=>({failed:true}));
+      const status=p.pending?'<span class="pill">Em preparação</span>':pill(d);
+      const action=p.pending?"Ver integração":d.failed?"Tentar novamente":d.connected?"Gerenciar sincronia":"Configurar conexão";
+      return '<a class="provider provider-card '+key+'" href="#integrations?provider='+key+'">'+art(key)+'<div class="card-copy"><h3>'+p.name+'</h3><p>'+p.device+'</p>'+status+'</div><span class="card-action">'+action+' <span aria-hidden="true">→</span></span></a>';
     }));
     root.innerHTML='<header class="page-title"><p class="eyebrow">MEU ESPAÇO</p><h1>Relógios e apps</h1><p>Escolha a origem das suas atividades para conectar, sincronizar e conferir os últimos registros.</p></header><header class="variant-intro"><h2>Escolha seu relógio ou app</h2><p>Cada ícone abre a página de instruções e atividades daquela conexão.</p></header><div class="provider-grid">'+cards.join("")+'</div>';
     return;
   }
   const p=providers[id];
+  if(p.pending){
+    root.innerHTML=back+'<header class="integration-hero panel provider '+id+'">'+art(id)+
+      '<div class="detail-identity"><h1 tabindex="-1">'+p.name+'</h1><p>'+p.description+'</p></div></header>';
+    root.querySelector("h1").focus({preventScroll:true});
+    return;
+  }
   let data;
   async function render(){
     try{data=await load(id);}
