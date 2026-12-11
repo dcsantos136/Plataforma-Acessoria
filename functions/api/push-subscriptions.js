@@ -22,10 +22,11 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestDelete({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);
   const { user, error } = await requireUser(request, env); if (error) return error;
-  const data = await parseJson(request), endpoint = String(data?.endpoint || "");
-  if (endpoint.length > 2048) return reply({ error: "Endereço de notificação inválido." }, 400);
-  if (endpoint) {
-    try { endpoint = new URL(endpoint).toString(); } catch { return reply({ error: "Endereço de notificação inválido." }, 400); }
+  const data = await parseJson(request), endpointInput = String(data?.endpoint || "");
+  if (endpointInput.length > 2048) return reply({ error: "Endereço de notificação inválido." }, 400);
+  if (endpointInput) {
+    let endpoint;
+    try { endpoint = new URL(endpointInput).toString(); } catch { return reply({ error: "Endereço de notificação inválido." }, 400); }
     await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint_hash=? AND user_id=?").bind(await sha256(endpoint),user.user_id).run();
   }
   else await env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id=?").bind(user.user_id).run();
