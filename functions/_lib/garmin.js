@@ -7,7 +7,9 @@ export const now = ()=>Math.floor(Date.now()/1000);
 const expired = ()=>Object.assign(new Error("Autorização expirada."),{expired:true});
 
 export async function tokens(env,fields){
-  const res=await fetch("https://connectapi.garmin.com/di-oauth2-service/oauth/token",{
+  // Garmin's current OAuth2 PKCE guide specifies diauth.garmin.com. Keep token
+  // issuance/refresh on that host while Wellness requests use apis.garmin.com.
+  const res=await fetch("https://diauth.garmin.com/di-oauth2-service/oauth/token",{
     method:"POST",redirect:"manual",signal:AbortSignal.timeout(12000),
     body:new URLSearchParams({client_id:env.GARMIN_CLIENT_ID,client_secret:env.GARMIN_CLIENT_SECRET,...fields})
   }).catch(()=>{throw Object.assign(new Error("Garmin indisponível"),{oauthError:"network"});});
@@ -23,7 +25,8 @@ export async function tokens(env,fields){
   try{
     const enc=await sealToken(env,t.access_token);
     const refresh=await sealToken(env,t.refresh_token);
-    return {access:t.access_token,enc,refresh,expires:now()+Number(t.expires_in)};
+    // Garmin recommends refreshing at least 10 minutes before expiration.
+    return {access:t.access_token,enc,refresh,expires:now()+Math.max(0,Number(t.expires_in)-600)};
   }catch{
     throw Object.assign(new Error("Falha ao proteger a conexão"),{oauthError:"storage"});
   }
@@ -48,28 +51,6 @@ export async function garmin(access,path){
     if(!grants.includes("ACTIVITY_EXPORT"))throw Object.assign(expired(),{permissionMissing:true});
   }
   return value;
-}
-// Garmin returns activity summaries asynchronously through the configured PUSH endpoint.
-export async function requestRecentActivities(access){
-  const end=now();
-  const query=new URLSearchParams({
-    summaryStartTimeInSeconds:String(end-7*86400),
-    summaryEndTimeInSeconds:String(end)
-  });
-  const response=await fetch("https://apis.garmin.com/wellness-api/rest/backfill/activities?"+query,{
-    headers:{Authorization:"Bearer "+access},redirect:"manual",signal:AbortSignal.timeout(12000)
-  });
-  if(response.status===409)return;
-  if(response.status===401)throw expired();
-  if(!response.ok){
-    const body=await response.clone().json().catch(async()=>({errorMessage:await response.text().catch(()=>"")}));
-    const detail=String(body?.errorMessage||body?.message||"");
-    const endpointDisabled=/endpoint.{0,30}(not enabled|disabled)|not enabled.{0,30}endpoint/i.test(detail);
-    const permissionMissing=/permission|consent|authorization|not authorized/i.test(detail);
-    throw Object.assign(new Error("Falha ao solicitar atividades recentes."),{
-      backfillStatus:response.status,endpointDisabled,permissionMissing
-    });
-  }
 }
 export async function accessToken(env,c){
   if(c.expires>now()+60)return openToken(env,c.access_enc);

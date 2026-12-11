@@ -1,5 +1,5 @@
 import {requireUser,reply,sameOrigin,parseJson,randomToken,sha256,setOAuthStateCookie} from "../../../_lib/auth.js";
-import {configured,redirectUri,now,garmin,requestRecentActivities,accessToken} from "../../../_lib/garmin.js";
+import {configured,redirectUri,now,garmin,accessToken} from "../../../_lib/garmin.js";
 
 export async function onRequestGet({request,env}){
   const {user,error}=await requireUser(request,env,"atleta");
@@ -32,12 +32,7 @@ export async function onRequestPost({request,env}){
   try{
     const access=await accessToken(env,c);
     await garmin(access,action==="sync"?"permissions":"registration");
-    if(action==="sync")await requestRecentActivities(access);
   }catch(e){
-    if(e.backfillStatus){
-      const reason=e.endpointDisabled?"A Garmin confirmou que o endpoint de atividades não está habilitado para a Vetra. A configuração de Activity Summary precisa ser ativada no portal do desenvolvedor.":e.backfillStatus===412&&e.permissionMissing?"A Garmin recusou o histórico por autorização. Como Atividades já está habilitado, desconecte e conecte novamente a Garmin para renovar o consentimento. Se persistir, a Garmin precisa confirmar a permissão de Activity Summary para esta conta e aplicativo.":e.backfillStatus===412?"A Garmin não aceitou a solicitação de histórico (412). O escopo Atividades foi confirmado; verifique no portal Garmin se Activity Summary está habilitado para o aplicativo e, depois, reconecte a conta.":e.backfillStatus===403?"A Garmin recusou o acesso ao histórico.":e.backfillStatus===429?"A Garmin limitou as consultas. Aguarde antes de repetir.":"A Garmin recusou a consulta ao histórico.";
-      return reply({error:reason+" (GARMIN-HIST-"+e.backfillStatus+")"},424);
-    }
     if(!e.expired)return reply({error:"Falha ao consultar a Garmin. Tente novamente."},424);
     if(action==="sync"){
       await env.DB.prepare("UPDATE garmin_connections SET expired=1 WHERE user_id=? AND account=?").bind(user.user_id,c.account).run();

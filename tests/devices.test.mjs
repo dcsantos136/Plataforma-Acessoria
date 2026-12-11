@@ -48,17 +48,17 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     method:body?"POST":"GET",body:JSON.stringify(body)})});
   assert.equal((await call(list,"carlos")).status,403);
   assert.equal((await call(list,"none")).status,401);
-  let backfillCalls=0,permissionResponse,backfillFailure=null;
+  let backfillCalls=0,permissionResponse;
   let allowed=false,tokenFailure=null;
   t.mock.method(globalThis,"fetch",async (url,options)=>{
     assert.equal(options.redirect,"manual","Garmin credentials must not follow redirects");
+    if(url.includes("oauth/token"))assert.ok(url.startsWith("https://diauth.garmin.com/"),"OAuth code and refresh exchanges must use Garmin's current auth host");
     if(url.endsWith("/permissions")&&permissionResponse)return permissionResponse.clone();
     if(url.includes("/backfill/activities?")){
       backfillCalls++;
       const q=new URL(url).searchParams;
       assert.equal(q.get("summaryEndTimeInSeconds")-q.get("summaryStartTimeInSeconds"),7*86400);
-      if(backfillFailure)return backfillFailure.clone();
-      return new Response(null,{status:backfillCalls===1?202:409});
+      return new Response(null,{status:202});
     }
     if(url.includes("oauth/token")&&tokenFailure)return Response.json({error:tokenFailure},{status:401});
     return Response.json(url.includes("oauth/token")?
@@ -92,15 +92,7 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   assert.match(connected.headers.get("set-cookie"),/__Host-vetra_session=/);
   assert.equal(db.prepare("SELECT user_id FROM garmin_connections WHERE account='account'").get().user_id,"ana");
   for(let i=0;i<2;i++)assert.equal((await (await call(post,"ana","/","",{action:"sync"})).json()).pending,true);
-  assert.equal(backfillCalls,2);
-  backfillFailure=Response.json({errorMessage:"User has not given permission for activity summary"},{status:412});
-  const consentFailure=await call(post,"ana","/","",{action:"sync"});
-  assert.equal(consentFailure.status,424);
-  assert.match((await consentFailure.json()).error,/desconecte e conecte novamente/i);
-  backfillFailure=Response.json({errorMessage:"endpoint not enabled"},{status:412});
-  const endpointFailure=await call(post,"ana","/","",{action:"sync"});
-  assert.match((await endpointFailure.json()).error,/Activity Summary precisa ser ativada/i);
-  backfillFailure=null;
+  assert.equal(backfillCalls,0,"Starter access is push-only; sync must not request historical data");
   const send=k=>receive({env,params:{key:k},request:new Request(origin,{method:"POST",body:JSON.stringify({
     activities:[3,1,7,5,2,4,6].map(i=>({userId:"account",summaryId:String(i),activityName:"g"+i,startTimeInSeconds:1700000000+i}))
   })})});
