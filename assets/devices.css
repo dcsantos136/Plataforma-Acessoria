@@ -23,6 +23,7 @@
 .watch-hub .provider { --tile: #fff1e9; --accent: #a53911; }
 .watch-hub .provider.garmin { --tile: #e9effc; --accent: #244ca8; }
 .watch-hub .provider.zepp { --tile: #e7f2ee; --accent: #286653; }
+.watch-hub .provider.polar { --tile: #faeaed; --accent: #a51e39; }
 .watch-hub .device-art { background: var(--tile); color: var(--accent); display: grid; place-items: center; min-height: 132px; border-radius: 12px; }
 .watch-hub .device { display: grid; position: relative; place-items: center; width: 76px; height: 116px; isolation: isolate; }
 .watch-hub .device::before { content: ""; position: absolute; inset: 0 22px; background: #263a54; border-radius: 9px; }
@@ -31,6 +32,8 @@
 .watch-hub .zepp .device::before { background: #9aac9f; }
 .watch-hub .zepp .device-screen { border-radius: 18px; width: 62px; border-color: #70877b; color: #e5fff2; }
 .watch-hub .zepp .device-screen small { color: #a0e3c4; }
+.watch-hub .polar .device-screen { border-color: #793344; }
+.watch-hub .polar .device-screen small { color: #ff9bad; }
 .watch-hub .strava-app { width: 72px; height: 72px; border-radius: 19px; background: #da4212; box-shadow: 0 6px 16px #ad3c2638; position: relative; }
 .watch-hub .strava-app::before, .watch-hub .strava-app::after { content: ""; position: absolute; background: white; clip-path: polygon(50% 0, 100% 100%, 72% 100%, 50% 53%, 28% 100%, 0 100%); }
 .watch-hub .strava-app::before { width: 34px; height: 32px; top: 15px; left: 13px; }
