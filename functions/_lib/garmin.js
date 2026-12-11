@@ -61,7 +61,7 @@ export async function requestRecentActivities(access){
   });
   if(response.status===409)return;
   if(response.status===401)throw expired();
-  if(!response.ok)throw new Error("Falha ao solicitar atividades recentes.");
+  if(!response.ok)throw Object.assign(new Error("Falha ao solicitar atividades recentes."),{backfillStatus:response.status});
 }
 export async function accessToken(env,c){
   if(c.expires>now()+60)return openToken(env,c.access_enc);

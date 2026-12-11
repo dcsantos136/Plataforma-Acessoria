@@ -34,7 +34,11 @@ export async function onRequestPost({request,env}){
     await garmin(access,action==="sync"?"permissions":"registration");
     if(action==="sync")await requestRecentActivities(access);
   }catch(e){
-    if(!e.expired)return reply({error:"Garmin indisponível. Tente novamente."},502);
+    if(e.backfillStatus){
+      const reason=e.backfillStatus===403?"A Garmin recusou o acesso ao histórico.":e.backfillStatus===429?"A Garmin limitou as consultas. Aguarde antes de repetir.":"A Garmin recusou a consulta ao histórico.";
+      return reply({error:reason+" (GARMIN-HIST-"+e.backfillStatus+")"},424);
+    }
+    if(!e.expired)return reply({error:"Falha ao consultar a Garmin. Tente novamente."},424);
     if(action==="sync"){
       await env.DB.prepare("UPDATE garmin_connections SET expired=1 WHERE user_id=? AND account=?").bind(user.user_id,c.account).run();
       return reply({error:"Renove a autorização de atividades da Garmin."},409);
