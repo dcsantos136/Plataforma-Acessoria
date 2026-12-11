@@ -12,5 +12,21 @@
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "vetra-users", "database_id": "40ce28ae-e41c-498e-a916-940d9975375b" }
-  ]
+  ],
+  "env": {
+    "production": {
+      "vars": {
+        "APP_BASE_URL": "https://vetrafit.com.br",
+        "APP_ALTERNATE_ORIGIN": "https://plataforma-acessoria.pages.dev",
+        "EMAIL_FROM": "Vetra <convites@vetrafit.com.br>",
+        "S3_BUCKET": "vetra-profile-images-637804394980",
+        "AWS_REGION": "us-east-2",
+        "ASSISTANT_PERSONAL_CONTEXT_ENABLED": "true",
+        "GEMINI_DATA_TIER": "paid"
+      },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "vetra-users", "database_id": "40ce28ae-e41c-498e-a916-940d9975375b" }
+      ]
+    }
+  }
 }
