@@ -3,6 +3,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { sha256, passwordHash } from "../functions/_lib/auth.js";
+import { renderTransactionalEmail } from "../functions/_lib/email-templates.js";
+import { onRequestPost as register } from "../functions/api/auth/register.js";
+import { onRequestPost as verifyEmail } from "../functions/api/auth/verify-email.js";
 import * as resetRequest from "../functions/api/auth/password-reset-request.js";
 import * as resetComplete from "../functions/api/auth/password-reset-complete.js";
 import { sendPushToUser } from "../functions/_lib/web-push.js";
@@ -29,6 +32,81 @@ async function hkdf(ikm, salt, info, length) {
 }
 function join(...items) { return Buffer.concat(items.map(item => Buffer.from(item))); }
 
+function assertEmailAction(mail, { subject, preheader, button, fragment }) {
+  assert.equal(mail.subject, subject);
+  assert.ok(mail.html.includes(`mso-hide:all;">${preheader}</div>`));
+  assert.match(mail.html, /bgcolor="#B7EF49"/);
+  assert.match(mail.html, /assets\/icon-192\.png/);
+  assert.match(mail.html, /Equipe Vetra/);
+  const url = mail.text.split("\n").find(line => line.startsWith("https://"));
+  assert.ok(url);
+  const links = [...mail.html.matchAll(/href="([^"]+)"[^>]*>([^<]+)<\/a>/g)];
+  assert.deepEqual(links.map(([, href, label]) => [href, label]), [[url, button], [url, url]]);
+  assert.ok(mail.text.includes(`${button}\n${url}`));
+  const action = new URL(url);
+  assert.equal(action.pathname, "/app.html");
+  assert.ok(action.hash.startsWith(`#${fragment}=`));
+  return action.hash.slice(fragment.length + 2);
+}
+
+test("cadastro envia a confirmação Azul-noite e o link confirma o endereço", async t => {
+  const { db, DB } = setupDb();
+  t.after(() => db.close());
+  const env = {
+    DB, APP_BASE_URL: "https://vetra.test", RESEND_API_KEY: "test-key",
+    EMAIL_FROM: "Vetra <convites@vetrafit.com.br>",
+  };
+  let mail, idempotencyKey;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(String(url), "https://api.resend.com/emails");
+    mail = JSON.parse(options.body);
+    idempotencyKey = options.headers["idempotency-key"];
+    return Response.json({ id: "activation-test" });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const before = Date.now();
+  const email = "new@example.test";
+  const created = await register({ env, request: request("/api/auth/register", "POST", {
+    email, password: "new-password", termsAccepted: true,
+  }) });
+  assert.equal(created.status, 202);
+  assert.equal(mail.from, env.EMAIL_FROM);
+  assert.deepEqual(mail.to, [email]);
+  const token = assertEmailAction(mail, {
+    subject: "Confirme seu e-mail e ative sua conta Vetra",
+    preheader: "Falta confirmar seu endereço para ativar sua conta Vetra.",
+    button: "Confirmar meu e-mail", fragment: "confirmar-email",
+  });
+  const { token_hash, expires_at } = db.prepare("SELECT token_hash, expires_at FROM email_verifications").get();
+  assert.equal(token_hash, await sha256(token));
+  assert.equal(idempotencyKey, "account-activation-" + token_hash);
+  assert.ok(Date.parse(expires_at) >= before + 86400000);
+  assert.ok(Date.parse(expires_at) <= Date.now() + 86400000);
+  assert.match(mail.html, /vence 24 horas/);
+  const verify = await verifyEmail({ env, request: request("/api/auth/verify-email", "POST", { token }) });
+  assert.equal(verify.status, 200);
+  assert.deepEqual(await verify.json(), { profileRequired: true, email });
+});
+
+test("renderizador escapa dados dinâmicos sem alterar o destino nem interpolar o nome duas vezes", () => {
+  const env = { APP_BASE_URL: "https://vetra.test", APP_ALTERNATE_ORIGIN: "https://preview.vetra.test" };
+  const actionUrl = "https://preview.vetra.test/app.html?a=1&b=2#convite=fixture";
+  const mail = renderTransactionalEmail(env, "convite", {
+    actionUrl, trainerName: "Ana & <Pace>\r\n\"Sul\" {{expires_at}}", expiresAt: "2026-12-19T00:07:00.000Z",
+  });
+  assert.equal(mail.subject, 'Ana & <Pace> "Sul" {{expires_at}} convidou você para a Vetra');
+  assert.match(mail.html, /Ana &amp; &lt;Pace&gt; &quot;Sul&quot; {{expires_at}}/);
+  assert.ok(mail.text.includes(actionUrl));
+  const encodedUrl = actionUrl.replace("&", "&amp;");
+  assert.deepEqual([...mail.html.matchAll(/href="([^"]+)"/g)].map(([, url]) => url), [encodedUrl, encodedUrl]);
+  assert.ok(mail.html.includes(`>${encodedUrl}</a>`));
+  assert.match(mail.text, /18 de dezembro de 2026.*21:07 GMT-3/);
+  for (const actionUrl of ["javascript:alert(1)", "https://outside.test/app.html", "http://vetra.test/app.html"]) {
+    assert.throws(() => renderTransactionalEmail(env, "senha", { actionUrl }), /endereço de ação.*inválido/);
+  }
+});
+
 test("redefinição de senha envia e-mail neutro, consome link e revoga sessões", async t => {
   const { db, DB } = setupDb(); t.after(() => db.close());
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -43,8 +121,18 @@ test("redefinição de senha envia e-mail neutro, consome link e revoga sessões
   assert.equal(response.status, 202);
   assert.match((await response.json()).message, /Se o endereço estiver cadastrado/);
   assert.equal(mail.from, "Vetra <noreply@vetrafit.com.br>");
-  const token = /#redefinir-senha=([A-Za-z0-9_-]+)/.exec(mail.text)?.[1];
-  assert.ok(token);
+  const token = assertEmailAction(mail, {
+    subject: "Redefina sua senha da Vetra",
+    preheader: "O link para redefinir sua senha é de uso único e vence em 1 hora.",
+    button: "Redefinir minha senha", fragment: "redefinir-senha",
+  });
+  assert.match(mail.html, /Sua senha atual continua válida/);
+  assert.match(mail.text, /Sua senha atual continua válida/);
+  const sent = mail;
+  const unknown = await resetRequest.onRequestPost({ request: request("/api/auth/password-reset-request", "POST", { email: "unknown@example.test" }), env });
+  assert.equal(unknown.status, 202);
+  assert.match((await unknown.json()).message, /Se o endereço estiver cadastrado/);
+  assert.equal(mail, sent);
   const changed = await resetComplete.onRequestPost({ request: request("/api/auth/password-reset-complete", "POST", { token, password: "new-password" }), env });
   assert.equal(changed.status, 200);
   assert.equal(db.prepare("SELECT COUNT(*) count FROM sessions WHERE user_id='u1'").get().count, 0);
