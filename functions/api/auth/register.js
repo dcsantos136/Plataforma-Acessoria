@@ -47,7 +47,7 @@ export async function onRequestPost({ request, env }) {
       VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(email_normalized) DO UPDATE SET id=excluded.id,email=excluded.email,password_salt=excluded.password_salt,password_hash=excluded.password_hash,password_algorithm=excluded.password_algorithm,terms_accepted_at=excluded.terms_accepted_at,token_hash=excluded.token_hash,expires_at=excluded.expires_at,created_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
       .bind(id, email, normalized, btoa(String.fromCharCode(...salt)), passwordDigest, PASSWORD_HASH_ALGORITHM, now, tokenHash, expiresAt).run();
     const activationUrl = new URL("/app.html", env.APP_BASE_URL); activationUrl.hash = "confirmar-email=" + encodeURIComponent(token);
-    await sendAccountActivation(env, { to: email, activationUrl: activationUrl.toString(), expiresAt, registrationId: tokenHash });
+    await sendAccountActivation(env, { to: email, activationUrl: activationUrl.toString(), registrationId: tokenHash });
     return reply({ verificationRequired: true, message: "Enviamos um link de confirmação. Confira sua caixa de entrada e o spam." }, 202);
   } catch (error) {
     console.error("auth.register.verification_failed", { errorName: String(error?.name || "Error"), status: Number(error?.status || 0) });
