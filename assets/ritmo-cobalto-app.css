@@ -410,3 +410,75 @@ button:disabled { opacity: .58; }
 .conversation-item:focus-visible,.conversation-back:focus-visible,.conversation-composer button:focus-visible,.conversation-dialog :focus-visible{outline:3px solid #51a6c2;outline-offset:2px}
 .athlete-workout-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 @media(max-width:760px){.conversation-toolbar{align-items:flex-start;flex-direction:column}.conversation-toolbar .primary-button{width:100%}.conversation-layout{display:block;min-height:calc(100dvh - 290px);max-height:none;border-radius:13px}.conversation-list{display:none;max-height:calc(100dvh - 300px);border:0}.conversation-layout.show-list .conversation-list{display:block}.conversation-layout.show-list .conversation-panel{display:none}.conversation-layout:not(.show-list) .conversation-list{display:none}.conversation-layout:not(.show-list) .conversation-panel{display:grid;min-height:calc(100dvh - 290px)}.conversation-back{display:grid;place-items:center}.conversation-thread-header{padding:10px}.conversation-messages{padding:12px}.conversation-message{max-width:90%}.conversation-context{padding:9px 12px}.conversation-composer-wrap{padding-inline:9px}.conversation-composer button{min-width:72px}}
+/* Tema escuro, indicadores de carregamento e controles de conta. */
+html[data-theme="dark"] { color-scheme:dark; --page:#0c1b2a; --surface:#14283b; --card:#14283b; --ink:#e5edf7; --muted:#afc0d2; --line:#2c4560; --soft:#203a53; }
+#app-loading { min-height:55vh; display:grid; align-content:center; justify-items:center; gap:8px; color:#50647c; }
+.runner-loading { display:block; width:128px; height:78px; object-fit:contain; }
+.page-loading { min-height:38vh; display:grid; align-content:center; justify-items:center; gap:5px; color:#50647c; font-size:14px; }
+.page-loading img { width:112px; height:72px; object-fit:contain; }
+.settings-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:14px 0; }
+.settings-actions small { color:#50647c; font-size:13px; }
+.settings-actions small:empty { display:none; }
+.settings-list hr { border:0; border-top:1px solid #d2ddec; margin:22px 0; }
+.settings-list>h2 { color:#102a43; font-size:17px; }
+.settings-list>p { color:#50647c; font-size:14px; }
+.theme-toggle { flex:none; width:38px; height:38px; font-size:19px; }
+.theme-toggle:focus-visible,.settings-list button:focus-visible { outline:3px solid #2856c8; outline-offset:2px; }
+.password-reset-view { min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at 80% 10%,#1b4261,transparent 42%),#102a43; }
+.password-reset-card { width:min(100%,460px); padding:34px; border:1px solid #ffffff24; border-radius:18px; background:#173751; color:#f6f9ff; box-shadow:0 20px 60px #081c2b66; }
+.password-reset-logo { display:block; width:106px; margin-bottom:25px; }
+.password-reset-card h1 { margin:8px 0; font:800 30px/1.15 Manrope,Inter,sans-serif; letter-spacing:-.04em; }
+.password-reset-card>p { margin:0 0 22px; color:#bfd0df; font-size:14px; }
+.password-reset-card form { display:grid; gap:10px; }
+.password-reset-card label { font-size:13px; font-weight:650; }
+.password-reset-card input { min-height:46px; width:100%; padding:10px 12px; border:1px solid #bacbe0; border-radius:8px; background:#fff; color:#182e47; }
+.password-reset-card input:focus-visible { outline:3px solid #b7ef49; outline-offset:2px; }
+.password-reset-card .submit { margin-top:8px; min-height:46px; background:#b7ef49; color:#102a43; }
+html[data-theme="dark"] body { background:#0c1b2a; color:#e5edf7; }
+html[data-theme="dark"] .workspace,html[data-theme="dark"] .page-content { background:#0c1b2a; }
+html[data-theme="dark"] .topbar,html[data-theme="dark"] .surface-card,html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .athlete-card,html[data-theme="dark"] .day-column,html[data-theme="dark"] .modal,
+html[data-theme="dark"] .notification-popover,html[data-theme="dark"] .account-popover {
+  background:#14283b; color:#e5edf7; border-color:#2c4560; box-shadow:0 5px 20px #0003;
+}
+html[data-theme="dark"] .topbar { border-bottom-color:#2c4560; }
+html[data-theme="dark"] .crumb,html[data-theme="dark"] .crumb b,html[data-theme="dark"] .page-head h1,
+html[data-theme="dark"] .surface-head h2,html[data-theme="dark"] .stat-value,html[data-theme="dark"] .settings-list>h2,
+html[data-theme="dark"] .workout-info b,html[data-theme="dark"] .athlete-card-top h3 { color:#e5edf7; }
+html[data-theme="dark"] .page-head p,html[data-theme="dark"] .settings-row span,html[data-theme="dark"] .settings-actions small,
+html[data-theme="dark"] .settings-list>p,html[data-theme="dark"] .stat-top,html[data-theme="dark"] .workout-info small,
+html[data-theme="dark"] .modal-field label,html[data-theme="dark"] .today-label { color:#afc0d2; }
+html[data-theme="dark"] .icon-button,html[data-theme="dark"] .secondary-button,html[data-theme="dark"] .search-input,
+html[data-theme="dark"] .filter-select,html[data-theme="dark"] .modal-field input,html[data-theme="dark"] .modal-field select,
+html[data-theme="dark"] .modal-field textarea { background:#1c344b; color:#e5edf7; border-color:#38536e; }
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder { color:#9aafc3; }
+html[data-theme="dark"] .settings-row,html[data-theme="dark"] .settings-list hr,
+html[data-theme="dark"] .workout-row,html[data-theme="dark"] .athlete-metrics { border-color:#2c4560; }
+html[data-theme="dark"] .empty-state,html[data-theme="dark"] .notification-empty,
+html[data-theme="dark"] .page-loading,html[data-theme="dark"] #app-loading { color:#b7c7d7; }
+html[data-theme="dark"] .notification-item,html[data-theme="dark"] .notification-popover-head { color:#e5edf7; border-color:#2c4560; }
+html[data-theme="dark"] .notification-item:hover { background:#1c344b; }
+html[data-theme="dark"] .theme-toggle { background:#1c344b; color:#b7ef49; }
+html[data-theme="dark"] #mobile-menu { color:#e5edf7; }
+html[data-theme="dark"] .account-option,html[data-theme="dark"] .account-option svg,
+html[data-theme="dark"] .notification-item-copy strong,html[data-theme="dark"] .notification-item-copy b { color:#e5edf7; }
+html[data-theme="dark"] .workout-row,html[data-theme="dark"] .focus-item,html[data-theme="dark"] .athlete-metrics,
+html[data-theme="dark"] .settings-actions,html[data-theme="dark"] .filter-bar { color:#e5edf7; }
+html[data-theme="dark"] .calendar-workout,html[data-theme="dark"] .calendar-empty,
+html[data-theme="dark"] .date-chip,html[data-theme="dark"] .week-calendar,
+html[data-theme="dark"] .week-nav button,html[data-theme="dark"] .tabs { background:#1c344b; color:#d7e3f0; border-color:#2c4560; }
+html[data-theme="dark"] .tab-button { color:#afc0d2; }
+html[data-theme="dark"] .tab-button.active { color:#b7ef49; border-bottom-color:#b7ef49; }
+html[data-theme="dark"] .profile-editor-card,html[data-theme="dark"] .athlete-workout,
+html[data-theme="dark"] .notification-center,html[data-theme="dark"] .conversation-layout,
+html[data-theme="dark"] .conversation-panel,html[data-theme="dark"] .conversation-composer-wrap,
+html[data-theme="dark"] .conversation-list,html[data-theme="dark"] .conversation-thread-header,
+html[data-theme="dark"] .conversation-context,html[data-theme="dark"] .conversation-message,
+html[data-theme="dark"] .integration-provider,html[data-theme="dark"] .integration-activities,
+html[data-theme="dark"] .athlete-profile-card,html[data-theme="dark"] .detail-card { background:#14283b; color:#e5edf7; border-color:#2c4560; }
+html[data-theme="dark"] .conversation-context,html[data-theme="dark"] .conversation-message { background:#1c344b; }
+html[data-theme="dark"] .conversation-composer textarea,html[data-theme="dark"] .conversation-search-label input,
+html[data-theme="dark"] .conversation-dialog select { background:#1c344b; color:#e5edf7; border-color:#38536e; }
+html[data-theme="dark"] .focus-item small,html[data-theme="dark"] .athlete-metrics small,
+html[data-theme="dark"] .date-chip small,html[data-theme="dark"] .calendar-workout small { color:#afc0d2; }
+@media(max-width:640px){.password-reset-card{padding:25px 21px}.password-reset-card h1{font-size:26px}.settings-actions{align-items:stretch;flex-direction:column}.settings-actions button{width:100%}}

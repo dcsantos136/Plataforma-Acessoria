@@ -1,5 +1,6 @@
 import { reply, parseJson, requireUser, sameOrigin } from "../../_lib/auth.js";
 import { runningPlanPublishedNotification } from "../../_lib/notifications.js";
+import { sendPushToUser } from "../../_lib/web-push.js";
 
 const idOk = value => /^[0-9a-f-]{36}$/i.test(String(value || ""));
 const dateOk = value => { if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||"")))return false;const d=new Date(value+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value; };
@@ -160,6 +161,7 @@ export async function onRequestPost({request,env}) {
     statements.push(runningPlanPublishedNotification(env,{athleteId,trainerId:user.user_id,trainerName:user.name,sessionId:firstSession.id,sessionDate:firstSession.date,weekStart:week,sessionCount:publishedSessions.length}));
     statements.push(env.DB.prepare("UPDATE running_week_drafts SET status='published',published_at=?,updated_at=? WHERE id=? AND trainer_id=? AND athlete_id=? AND status='draft'").bind(now,now,draft.id,user.user_id,athleteId));
     try{await env.DB.batch(statements);}catch{return reply({error:"Não foi possível publicar. Confira se os dias não coincidem com outro planejamento."},409);}
+    await sendPushToUser(env,athleteId,{title:"Treinos da semana disponíveis",body:"Seu treinador publicou a semana. Abra a Vetra para consultar.",url:"/app.html#running-week",tag:"running-week-"+week});
     return reply({published:true,publication:{id:pubId,version,weekStart:week,publishedAt:now,zoneStatus}},201);
   }
   return reply({error:"Ação inválida."},400);

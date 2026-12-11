@@ -1,15 +1,16 @@
-const CACHE_NAME = "vetra-app-v50";
+const CACHE_NAME = "vetra-app-v51";
 const APP_SHELL = [
   "/app.html",
   "/assets/devices.js?v=5",
   "/assets/devices.css?v=1",
-  "/app.js?v=devices-1",
+  "/app.js?v=theme-push-reset-1",
+  "/assets/runner-loading.gif",
   "/assets/running-planner-ui.js?v=running-flow-7",
-  "/styles.css?v=vetra-assistant-1",
+  "/styles.css?v=theme-push-reset-1",
   "/assets/vetra-assistant.js?v=6",
   "/assets/vetra-assistant-widget.css?v=4",
   "/assets/login-central.css",
-  "/assets/ritmo-cobalto-app.css?v=11",
+  "/assets/ritmo-cobalto-app.css?v=12",
   "/marketing/assets/fonts.css?v=ritmo-cobalto-1",
   "/marketing/assets/fonte-1.woff2",
   "/marketing/assets/fonte-2.woff2",
@@ -62,4 +63,38 @@ self.addEventListener("fetch", event => {
     const cached = await cache.match(request);
     return cached || (appNavigation && await cache.match("/app.html")) || Response.error();
   }));
+});
+
+self.addEventListener("push", event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch {}
+  const title = String(payload.title || "Atualização na Vetra").slice(0, 80);
+  const body = String(payload.body || "Abra o app para consultar.").slice(0, 140);
+  let url = "/app.html";
+  try {
+    const candidate = new URL(payload.url || "/app.html", self.location.origin);
+    if (candidate.origin === self.location.origin) url = candidate.pathname + candidate.search + candidate.hash;
+  } catch {}
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: "/assets/icon-192.png",
+    badge: "/assets/icon-192.png",
+    tag: "vetra-" + (payload.tag || title.toLowerCase().replace(/[^a-z0-9]+/g, "-")),
+    data: { url },
+    renotify: false,
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = event.notification.data?.url || "/app.html";
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      if ("navigate" in client) await client.navigate(target);
+      return client.focus();
+    }
+    return self.clients.openWindow(target);
+  })());
 });

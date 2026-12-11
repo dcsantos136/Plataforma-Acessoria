@@ -26,3 +26,13 @@ export async function sendAthleteInvitation(env, { to, trainerName, inviteUrl, e
   if (!response.ok) throw new Error(response.status === 403 ? "O remetente ainda não foi verificado no serviço de e-mail." : "Não foi possível enviar o convite por e-mail. Confira a configuração do serviço de e-mail.");
   return result.id || null;
 }
+
+export async function sendPasswordReset(env, { to, resetUrl, resetId }) {
+  if (!env.RESEND_API_KEY || !env.APP_BASE_URL) throw new Error("E-mail de recuperação não configurado.");
+  const safeUrl = escapeHtml(resetUrl);
+  const text = `Recebemos uma solicitação para redefinir a senha da sua conta Vetra.\n\nUse este link para criar uma nova senha: ${resetUrl}\n\nO link vence em 1 hora e pode ser usado uma única vez. Se você não solicitou a redefinição, ignore esta mensagem.`;
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f2f6fc;font-family:Arial,sans-serif;color:#182e47"><div style="max-width:560px;margin:30px auto;padding:28px;background:#fff;border:1px solid #d2ddec;border-radius:14px"><p style="margin:0 0 18px;color:#2856c8;font-weight:bold;letter-spacing:2px">VETRA</p><h1 style="font-size:22px;margin:0 0 12px">Redefina sua senha</h1><p style="font-size:15px;line-height:1.6">Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão abaixo para escolher uma nova senha.</p><p style="margin:24px 0"><a href="${safeUrl}" style="display:inline-block;background:#2856c8;color:#fff;text-decoration:none;padding:13px 20px;border-radius:8px;font-weight:bold">Criar nova senha</a></p><p style="font-size:13px;color:#68788b;line-height:1.6">O link vence em 1 hora e só pode ser usado uma vez. Se você não pediu a redefinição, ignore esta mensagem; sua senha não será alterada.</p><p style="font-size:12px;color:#68788b;word-break:break-all">Se o botão não abrir, copie este endereço: ${safeUrl}</p><hr style="border:0;border-top:1px solid #edf0f4;margin:24px 0"><p style="margin:0;font-size:12px;color:#8491a0">Vetra — Treino com direção</p></div></body></html>`;
+  const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json", "idempotency-key": "password-reset-" + resetId }, body: JSON.stringify({ from: "Vetra <noreply@vetrafit.com.br>", to: [to], subject: "Redefina sua senha da Vetra", text, html }) });
+  if (!response.ok) throw new Error("Não foi possível enviar a redefinição de senha.");
+  return (await response.json().catch(() => ({}))).id || null;
+}

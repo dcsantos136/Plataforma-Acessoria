@@ -1,3 +1,4 @@
+import { sendPushToUser } from "./web-push.js";
 const notificationId = () => crypto.randomUUID();
 
 export function runningPlanPublishedNotification(env, { athleteId, trainerId, trainerName, sessionId, sessionDate, weekStart, sessionCount }) {
@@ -30,6 +31,7 @@ export async function notifyWorkoutPublished(env, workoutId, trainerId) {
     WHERE notifications.body IS NOT excluded.body`)
     .bind(notificationId(),workout.athlete_id,trainerId,"workout_published","Novo treino publicado",
       workout.trainer_name+" publicou “"+workout.title+"” para você.",workout.id,workout.workout_date,now).run();
+  await sendPushToUser(env,workout.athlete_id,{title:"Novo treino publicado",body:"Seu treinador publicou um treino. Abra a Vetra para consultar.",url:"/app.html#workouts"});
 }
 
 export async function notifyWorkoutActivity(env, workoutId, athleteId, outcome, feedbackSent = false, corrected = false) {
@@ -51,6 +53,7 @@ export async function notifyWorkoutActivity(env, workoutId, athleteId, outcome, 
     WHERE notifications.body IS NOT excluded.body OR notifications.title IS NOT excluded.title`)
     .bind(notificationId(),workout.trainer_id,athleteId,corrected ? "Registro corrigido · revisão " + workout.execution_revision : "Atualização de treino",body,
       workout.id,workout.workout_date,now).run();
+  await sendPushToUser(env,workout.trainer_id,{title:"Execução de treino atualizada",body:"Um atleta registrou ou atualizou uma sessão. Abra a Vetra para acompanhar.",url:"/app.html#records"});
 }
 
 export async function notifyWorkoutFeedbackReply(env, feedbackId, trainerId, body) {

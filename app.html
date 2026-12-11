@@ -7,20 +7,34 @@
   <title>Vetra — Treino com direção</title>
   <link rel="stylesheet" href="/marketing/assets/fonts.css?v=ritmo-cobalto-1">
   <style>
-    #auth-view[hidden], #coach-view[hidden], #app-loading[hidden], #app-loading-retry[hidden] { display: none !important; }
+    #auth-view[hidden], #coach-view[hidden], #app-loading[hidden], #app-loading-retry[hidden], #password-reset-view[hidden] { display: none !important; }
     #app-loading { margin: 2rem 1rem; text-align: center; }
   </style>
-  <link rel="stylesheet" href="styles.css?v=vetra-assistant-1">
+  <link rel="stylesheet" href="styles.css?v=theme-push-reset-1">
   <link rel="stylesheet" href="assets/login-central.css">
-  <link rel="stylesheet" href="assets/ritmo-cobalto-app.css?v=11">
+  <link rel="stylesheet" href="assets/ritmo-cobalto-app.css?v=12">
   <link rel="stylesheet" href="assets/vetra-assistant-widget.css?v=4">
 <link rel="stylesheet" href="/assets/devices.css?v=2">
 </head>
 <body>
 <section id="app-loading">
+  <img class="runner-loading" src="/assets/runner-loading.gif" alt="" aria-hidden="true">
   <p id="app-loading-message" role="status">Carregando a Vetra…</p>
   <button id="app-loading-retry" class="secondary-button" type="button" hidden>Tentar novamente</button>
 </section>
+<main id="password-reset-view" class="password-reset-view" hidden>
+  <section class="password-reset-card">
+    <img src="assets/vetra-logo-branco.svg" alt="Vetra" class="password-reset-logo">
+    <span class="step">ACESSO À PLATAFORMA</span><h1>Crie uma nova senha</h1>
+    <p>Escolha uma senha com pelo menos 8 caracteres.</p>
+    <form id="password-reset-form">
+      <label for="reset-password">Nova senha</label><input id="reset-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <label for="reset-password-confirm">Confirme a nova senha</label><input id="reset-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <button class="submit" id="password-reset-submit" type="submit">Redefinir senha</button>
+      <p id="password-reset-feedback" class="feedback" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+</main>
 <div id="auth-view" hidden>
   <button type="button" class="login-skip">Ir para o formulário</button>
   <main class="auth-shell">
@@ -96,7 +110,7 @@
       <div class="sidebar-bottom"><button class="nav-item" data-page="profile" id="profile-nav"><span>♙</span>Meu perfil</button><button class="nav-item" data-page="settings"><span>⚙</span>Configurações</button><div class="user-mini"><div class="avatar" id="side-avatar">V</div><div><b id="side-name">Vetra</b><small id="user-role-label">Treinador Vetra</small></div><button id="logout" aria-label="Sair">↪</button></div></div>
     </aside><button type="button" class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Fechar menu lateral" aria-hidden="true" tabindex="-1"></button>
     <main class="workspace">
-      <header class="topbar"><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><div class="account-menu" id="account-menu">
+      <header class="topbar"><button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Ativar tema escuro" title="Tema escuro"><span aria-hidden="true">◐</span></button><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><div class="account-menu" id="account-menu">
           <button class="avatar top-avatar profile-avatar-link" id="top-avatar" type="button" aria-label="Opções da conta" aria-controls="account-popover" aria-expanded="false">V</button>
           <div class="account-popover" id="account-popover" hidden>
             <a class="account-option" href="#profile">
@@ -120,6 +134,6 @@
 <div id="modal-root"></div>
 <script src="assets/vetra-assistant.js?v=6"></script>
 <script src="/assets/devices.js?v=8"></script>
-<script src="app.js?v=garmin-training-1"></script>
+<script src="app.js?v=theme-push-reset-1"></script>
 <script src="assets/running-planner-ui.js?v=running-flow-7"></script>
 </body></html>
