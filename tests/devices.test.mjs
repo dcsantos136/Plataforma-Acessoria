@@ -6,6 +6,7 @@ import {sha256} from "../functions/_lib/auth.js";
 import {onRequestGet as list,onRequestPost as post} from "../functions/api/athlete/integrations/garmin.js";
 import {onRequestGet as callback} from "../functions/api/athlete/integrations/garmin/callback.js";
 import {onRequestPost as receive} from "../functions/api/webhooks/garmin/[key].js";
+import {onRequestPatch as completeWorkout} from "../functions/api/athlete/workouts.js";
 import {onRequestGet as strava} from "../functions/api/athlete/integrations.js";
 import {onRequestGet as zepp} from "../functions/api/athlete/integrations/zepp.js";
 
@@ -119,6 +120,25 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   assert.equal(manual.status,200);
   assert.equal(db.prepare("SELECT title FROM garmin_activities WHERE id='manual-1'").get().title,"RUNNING");
   assert.equal(db.prepare("SELECT count(*) n FROM garmin_activities").get().n,8);
+  const firstWorkout=crypto.randomUUID(), secondWorkout=crypto.randomUUID();
+  for(const workout of [firstWorkout,secondWorkout]){
+    db.prepare("INSERT INTO workouts(id,trainer_id,athlete_id,workout_date,title,status) VALUES (?,'carlos','ana','2023-11-14','Corrida','released')").run(workout);
+  }
+  // UTC midnight still belongs to the previous workout day in São Paulo.
+  db.prepare("UPDATE garmin_activities SET started_at=? WHERE id='manual-1'").run("2023-11-15T01:00:00.000Z");
+  const choices=async (workout,actor="ana")=>(await (await call(list,actor,"/?workoutId="+workout)).json()).activities;
+  assert.ok((await choices(firstWorkout)).some(activity=>activity.id==="manual-1"));
+  assert.deepEqual(await choices(firstWorkout,"bia"),[]);
+  const submissionId=crypto.randomUUID();
+  const complete=async id=>completeWorkout({env,request:new Request(origin,{method:"PATCH",
+    headers:{cookie:"__Host-vetra_session=ana",origin,"content-type":"application/json"},
+    body:JSON.stringify({id,submissionId,action:"complete",garminActivityId:"manual-1",durationMinutes:1,distanceKm:1})})});
+  assert.equal((await complete(firstWorkout)).status,200);
+  assert.equal((await (await complete(firstWorkout)).json()).replayed,true);
+  assert.equal((await complete(secondWorkout)).status,409);
+  assert.ok(!(await choices(secondWorkout)).some(activity=>activity.id==="manual-1"));
+  const record=db.prepare("SELECT execution_outcome,recorded_duration_minutes,recorded_distance_km FROM workouts WHERE id=?").get(firstWorkout);
+  assert.deepEqual(Object.values(record),["completed",30,5]);
   allowed=false;
   assert.equal((await call(post,"ana","/","",{action:"sync"})).status,409);
   assert.equal((await (await call(list)).json()).expired,true);

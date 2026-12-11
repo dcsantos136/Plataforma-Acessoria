@@ -127,8 +127,23 @@ export async function onRequestPatch({ request, env }) {
 
   const outcome = data.outcome ?? "completed";
   if (!["completed","partial","missed"].includes(outcome)) return reply({ error: "Escolha um resultado válido." }, 400);
-  const duration = outcome === "missed" || data.durationMinutes === "" || data.durationMinutes == null ? null : Number(data.durationMinutes);
-  const distance = outcome === "missed" || data.distanceKm === "" || data.distanceKm == null ? null : Number(data.distanceKm);
+  let duration = outcome === "missed" || data.durationMinutes === "" || data.durationMinutes == null ? null : Number(data.durationMinutes);
+  let distance = outcome === "missed" || data.distanceKm === "" || data.distanceKm == null ? null : Number(data.distanceKm);
+  const garminActivityId = data.garminActivityId;
+  let garminActivity;
+  if (garminActivityId != null && garminActivityId !== "") {
+    if (correcting || outcome !== "completed" || typeof garminActivityId !== "string" || garminActivityId.length > 256) {
+      return reply({ error: "Selecione uma atividade Garmin válida para concluir o treino." }, 400);
+    }
+    garminActivity = await env.DB.prepare(`SELECT a.account,a.started_at,a.duration_seconds,a.distance_meters
+      FROM garmin_activities a JOIN garmin_connections c ON c.account=a.account
+      JOIN workouts w ON w.athlete_id=c.user_id AND w.id=?
+      WHERE c.user_id=? AND c.expired=0 AND a.id=? AND date(a.started_at,'-03:00')=w.workout_date`)
+      .bind(id,user.user_id,garminActivityId).first();
+    if (!garminActivity) return reply({ error: "Atividade Garmin indisponível para este treino." }, 404);
+    duration = garminActivity.duration_seconds > 0 ? Math.max(1, Math.round(garminActivity.duration_seconds / 60)) : null;
+    distance = garminActivity.distance_meters == null ? null : garminActivity.distance_meters / 1000;
+  }
   if (duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 1440)) {
     return reply({ error: "Informe uma duração entre 1 e 1.440 minutos." }, 400);
   }
@@ -149,21 +164,37 @@ export async function onRequestPatch({ request, env }) {
   if (typeof submissionId !== "string" || !/^[0-9a-f-]{36}$/i.test(submissionId)) {
     return reply({ error: "Não foi possível identificar o envio do registro." }, 400);
   }
-  const receipt = await sha256(JSON.stringify([submissionId,id,user.user_id,outcome,duration,distance,effort,comment,correcting ? revision : null]));
+  const receipt = await sha256(JSON.stringify([submissionId,id,user.user_id,outcome,duration,distance,effort,comment,correcting ? revision : null, ...(garminActivity ? [garminActivity.account,garminActivityId] : [])]));
   const dataAccess = env.DB;
   const scope = correcting ? "status IN ('completed','missed') AND execution_submission_hash IS NOT NULL AND execution_revision=?" : "status='released'";
   const bindings = [outcome === "missed" ? "missed" : "completed",outcome,duration,distance,duration,distance,receipt,id,user.user_id];
   if (correcting) bindings.push(revision);
+  const garminScope = garminActivity ? ` AND EXISTS (
+    SELECT 1 FROM garmin_activities a JOIN garmin_connections c ON c.account=a.account
+    WHERE a.account=? AND a.id=? AND c.user_id=workouts.athlete_id AND c.expired=0
+      AND a.started_at=? AND date(a.started_at,'-03:00')=workouts.workout_date
+      AND a.duration_seconds IS ? AND a.distance_meters IS ?
+      AND NOT EXISTS (SELECT 1 FROM garmin_workout_links l WHERE l.account=a.account AND l.activity_id=a.id)
+  )` : "";
+  if (garminActivity) bindings.push(garminActivity.account,garminActivityId,garminActivity.started_at,
+    garminActivity.duration_seconds,garminActivity.distance_meters);
   const update = dataAccess.prepare(`UPDATE workouts SET status=?,execution_outcome=?,duration_minutes=COALESCE(?,duration_minutes),
     distance_km=COALESCE(?,distance_km),recorded_duration_minutes=?,recorded_distance_km=?,execution_submission_hash=?,
-    execution_revision=execution_revision+1 WHERE id=? AND athlete_id=? AND cancelled_at IS NULL AND ${scope}`).bind(...bindings);
+    execution_revision=execution_revision+1 WHERE id=? AND athlete_id=? AND cancelled_at IS NULL AND ${scope}${garminScope}`).bind(...bindings);
   const report = dataAccess.prepare(`INSERT INTO workout_feedback (id,workout_id,athlete_id,body,effort,execution_effort,
     revision,execution_result,execution_duration,execution_distance)
     SELECT ?,w.id,w.athlete_id,?,NULL,?,w.execution_revision,w.execution_outcome,w.recorded_duration_minutes,w.recorded_distance_km
     FROM workouts w WHERE w.id=? AND w.athlete_id=? AND w.execution_submission_hash=?
     AND NOT EXISTS (SELECT 1 FROM workout_feedback f WHERE f.workout_id=w.id AND f.revision=w.execution_revision)`)
     .bind(crypto.randomUUID(),comment,effort,id,user.user_id,receipt);
-  const [result] = await dataAccess.batch([update,report]);
+  const statements = [update,report];
+  if (garminActivity) {
+    statements.push(dataAccess.prepare(`INSERT INTO garmin_workout_links(account,activity_id,workout_id)
+      SELECT ?,?,id FROM workouts WHERE id=? AND athlete_id=? AND execution_submission_hash=?
+      ON CONFLICT(account,activity_id) DO NOTHING`)
+      .bind(garminActivity.account,garminActivityId,id,user.user_id,receipt));
+  }
+  const [result] = await dataAccess.batch(statements);
   const replayed = !result.meta?.changes;
   if (replayed) {
     const existing = await dataAccess.prepare("SELECT execution_submission_hash FROM workouts WHERE id=? AND athlete_id=?")
@@ -172,6 +203,7 @@ export async function onRequestPatch({ request, env }) {
       if (correcting && existing?.execution_submission_hash) {
         return reply({ error: "O registro mudou. Reabra os detalhes do treino para consultar a versão atual." }, 409);
       }
+      if (garminActivity) return reply({ error: "O treino ou a atividade Garmin já foi usado ou mudou. Atualize a lista e tente novamente." }, 409);
       return reply({ error: "Treino não encontrado ou já registrado." }, 404);
     }
   }
