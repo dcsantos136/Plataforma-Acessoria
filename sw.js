@@ -1,4 +1,4 @@
-const CACHE_NAME = "vetra-app-v55";
+const CACHE_NAME = "vetra-app-v56";
 const APP_SHELL = [
   "/app.html",
   "/assets/devices.js?v=5",
@@ -8,7 +8,7 @@ const APP_SHELL = [
   "/assets/runner-loading-static.png",
   "/assets/running-planner-ui.js?v=running-flow-7",
   "/styles.css?v=dark-layout-v1",
-  "/assets/vetra-assistant.js?v=6",
+  "/assets/vetra-assistant.js?v=7",
   "/assets/vetra-assistant-widget.css?v=4",
   "/assets/login-central.css",
   "/assets/ritmo-cobalto-app.css?v=dark-layout-v1",
