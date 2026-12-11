@@ -34,6 +34,20 @@ export async function garmin(access,path){
   if(path==="permissions"&&(!Array.isArray(value)||!value.includes("ACTIVITY_EXPORT")))throw expired();
   return value;
 }
+// Garmin returns activity summaries asynchronously through the configured PUSH endpoint.
+export async function requestRecentActivities(access){
+  const end=now();
+  const query=new URLSearchParams({
+    summaryStartTimeInSeconds:String(end-7*86400),
+    summaryEndTimeInSeconds:String(end)
+  });
+  const response=await fetch("https://apis.garmin.com/wellness-api/rest/backfill/activities?"+query,{
+    headers:{Authorization:"Bearer "+access},redirect:"error",signal:AbortSignal.timeout(12000)
+  });
+  if(response.status===409)return;
+  if(response.status===401)throw expired();
+  if(!response.ok)throw new Error("Falha ao solicitar atividades recentes.");
+}
 export async function accessToken(env,c){
   if(c.expires>now()+60)return openToken(env,c.access_enc);
   const t=await tokens(env,{grant_type:"refresh_token",refresh_token:await openToken(env,c.refresh_enc)});

@@ -48,8 +48,15 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     method:body?"POST":"GET",body:JSON.stringify(body)})});
   assert.equal((await call(list,"carlos")).status,403);
   assert.equal((await call(list,"none")).status,401);
+  let backfillCalls=0;
   let allowed=false,tokenFailure=null;
   t.mock.method(globalThis,"fetch",async url=>{
+    if(url.includes("/backfill/activities?")){
+      backfillCalls++;
+      const q=new URL(url).searchParams;
+      assert.equal(q.get("summaryEndTimeInSeconds")-q.get("summaryStartTimeInSeconds"),7*86400);
+      return new Response(null,{status:backfillCalls===1?202:409});
+    }
     if(url.includes("oauth/token")&&tokenFailure)return Response.json({error:tokenFailure},{status:401});
     return Response.json(url.includes("oauth/token")?
       {access_token:"secret-access",refresh_token:"secret-refresh",expires_in:3600}:
@@ -74,6 +81,8 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   assert.match(connected.headers.get("location"),/connected/);
   assert.match(connected.headers.get("set-cookie"),/__Host-vetra_session=/);
   assert.equal(db.prepare("SELECT user_id FROM garmin_connections WHERE account='account'").get().user_id,"ana");
+  for(let i=0;i<2;i++)assert.equal((await (await call(post,"ana","/","",{action:"sync"})).json()).pending,true);
+  assert.equal(backfillCalls,2);
   const send=k=>receive({env,params:{key:k},request:new Request(origin,{method:"POST",body:JSON.stringify({
     activities:[3,1,7,5,2,4,6].map(i=>({userId:"account",summaryId:String(i),activityName:"g"+i,startTimeInSeconds:1700000000+i}))
   })})});

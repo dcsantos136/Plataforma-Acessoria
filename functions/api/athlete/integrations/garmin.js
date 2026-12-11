@@ -1,5 +1,5 @@
 import {requireUser,reply,sameOrigin,parseJson,randomToken,sha256,setOAuthStateCookie} from "../../../_lib/auth.js";
-import {configured,redirectUri,now,garmin,accessToken} from "../../../_lib/garmin.js";
+import {configured,redirectUri,now,garmin,requestRecentActivities,accessToken} from "../../../_lib/garmin.js";
 
 export async function onRequestGet({request,env}){
   const {user,error}=await requireUser(request,env,"atleta");
@@ -32,6 +32,7 @@ export async function onRequestPost({request,env}){
   try{
     const access=await accessToken(env,c);
     await garmin(access,action==="sync"?"permissions":"registration");
+    if(action==="sync")await requestRecentActivities(access);
   }catch(e){
     if(!e.expired)return reply({error:"Garmin indisponível. Tente novamente."},502);
     if(action==="sync"){
@@ -43,5 +44,5 @@ export async function onRequestPost({request,env}){
     await env.DB.batch([env.DB.prepare("DELETE FROM garmin_connections WHERE user_id=? AND account=?").bind(user.user_id,c.account),
       env.DB.prepare("DELETE FROM garmin_states WHERE user_id=?").bind(user.user_id)]);
   }
-  return reply({ok:true,pending:action==="sync"&&!c.last_sync_at});
+  return reply({ok:true,pending:action==="sync"});
 }
