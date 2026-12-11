@@ -8,6 +8,8 @@ import {onRequestGet as callback} from "../functions/api/athlete/integrations/ga
 import {onRequestPost as receive} from "../functions/api/webhooks/garmin/[key].js";
 import {onRequestPatch as sendWorkout} from "../functions/api/trainer/workouts.js";
 import {onRequestPatch as completeWorkout} from "../functions/api/athlete/workouts.js";
+import {onRequestGet as listPolar,onRequestPost as postPolar} from "../functions/api/athlete/integrations/polar.js";
+import {onRequestGet as callbackPolar} from "../functions/api/athlete/integrations/polar/callback.js";
 import {onRequestGet as strava} from "../functions/api/athlete/integrations.js";
 import {onRequestGet as zepp} from "../functions/api/athlete/integrations/zepp.js";
 
@@ -51,8 +53,30 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   assert.equal((await call(list,"carlos")).status,403);
   assert.equal((await call(list,"none")).status,401);
   let backfillCalls=0,permissionResponse, exportedWorkout, scheduledWorkout;
+  let polarMember, polarExpired=false;
+  Object.assign(env,{POLAR_CLIENT_ID:"polar-client",POLAR_CLIENT_SECRET:"polar-secret"});
   let allowed=false,tokenFailure=null;
   t.mock.method(globalThis,"fetch",async (url,options)=>{
+    if (url.startsWith("https://polarremote.com/")) {
+      assert.equal(options.redirect,"error");
+      assert.equal(options.headers.authorization,"Basic "+btoa("polar-client:polar-secret"));
+      assert.equal(options.body.get("redirect_uri"),origin+"/api/athlete/integrations/polar/callback");
+      return Response.json({access_token:"polar-access",x_user_id:123,expires_in:3600});
+    }
+    if (url.startsWith("https://www.polaraccesslink.com/")) {
+      assert.equal(options.headers.authorization,"Bearer polar-access");
+      assert.equal(options.redirect,"error");
+      if (url.endsWith("/users") && options.method==="POST") {
+        const member = JSON.parse(options.body)["member-id"];
+        if(polarMember)return new Response(null,{status:409});
+        polarMember=member;
+        return Response.json({"polar-user-id":123,"member-id":member},{status:201});
+      }
+      if (url.endsWith("/users/123")) return options.method==="DELETE"?new Response(null,{status:204}):
+        Response.json({"polar-user-id":123,"member-id":polarMember});
+      if (url.endsWith("/exercises")) return polarExpired?new Response(null,{status:401}):
+        Response.json([{id:"P1",sport:"RUNNING",start_time:"2026-11-01T21:15:00",start_time_utc_offset:-180,duration:"PT31M30.5S",distance:5500}]);
+    }
     assert.equal(options.redirect,"manual","Garmin credentials must not follow redirects");
     if(url.endsWith("/workoutportal/workout/v2")){
       assert.equal(options.method,"POST");
@@ -83,6 +107,29 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
     const url="/?code=ok";
     return call(callback,"none",url,cookie);
   }
+  assert.equal((await call(listPolar,"carlos")).status,403);
+  async function connectPolar(actor="ana", invalid=false) {
+    const start=await call(listPolar,actor,"/?connect=1");
+    const auth=new URL(start.headers.get("location"));
+    assert.equal(auth.origin,"https://flow.polar.com");
+    assert.equal(auth.searchParams.get("scope"),"accesslink.read_all");
+    const cookie=start.headers.get("set-cookie").split(";")[0];
+    return call(callbackPolar,actor,"/?code=ok&state="+(invalid?"wrong":auth.searchParams.get("state")),cookie);
+  }
+  assert.match((await connectPolar("ana",true)).headers.get("location"),/polar=invalid/);
+  assert.match((await connectPolar()).headers.get("location"),/polar=connected/);
+  assert.match((await connectPolar()).headers.get("location"),/polar=connected/);
+  assert.match((await connectPolar("bia")).headers.get("location"),/polar=different/);
+  for(let i=0;i<2;i++) assert.equal((await call(postPolar,"ana","/","",{action:"sync"})).status,200);
+  const polar=await (await call(listPolar)).json();
+  assert.deepEqual(polar.activities,[{provider:"polar",id:"P1",title:"RUNNING",started_at:"2026-11-02T00:15:00.000Z",duration_seconds:1890.5,distance_meters:5500}]);
+  assert.deepEqual((await (await call(listPolar,"bia")).json()).activities,[]);
+  assert.doesNotMatch(JSON.stringify(polar),/polar-access|access_enc/);
+  polarExpired=true;
+  assert.equal((await call(postPolar,"ana","/","",{action:"sync"})).status,409);
+  assert.equal((await (await call(listPolar)).json()).expired,true);
+  assert.equal((await call(postPolar,"ana","/","",{action:"disconnect"})).status,200);
+  assert.equal(db.prepare("SELECT count(*) n FROM polar_activities").get().n,0);
   const staleStart=await call(list,"ana","/?connect=1");
   const staleCookie=staleStart.headers.get("set-cookie").split(";")[0];
   const stale=await call(callback,"none","/?state=not-the-request-state&code=ok",staleCookie);
