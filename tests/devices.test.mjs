@@ -53,20 +53,21 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   assert.equal((await call(list,"carlos")).status,403);
   assert.equal((await call(list,"none")).status,401);
   let backfillCalls=0,permissionResponse, exportedWorkout, scheduledWorkout;
-  let polarMember, polarExpired=false, polarTokenError, polarRegistrationStatus;
+  let polarMember, polarExpired=false, polarTokenError, polarTokenRedirect, polarRegistrationStatus;
   Object.assign(env,{POLAR_CLIENT_ID:"polar-client",POLAR_CLIENT_SECRET:"polar-secret"});
   let allowed=false,tokenFailure=null;
   t.mock.method(globalThis,"fetch",async (url,options)=>{
     if (url.startsWith("https://polarremote.com/")) {
-      assert.equal(options.redirect,"error");
+      assert.equal(options.redirect,"manual","Polar credentials must not follow redirects");
       assert.equal(options.headers.authorization,"Basic "+btoa("polar-client:polar-secret"));
       assert.equal(options.body.get("redirect_uri"),origin+"/api/athlete/integrations/polar/callback");
+      if(polarTokenRedirect)return Response.redirect("https://redirect.invalid/token",307);
       if(polarTokenError)return Response.json({error:polarTokenError},{status:401});
       return Response.json({access_token:"polar-access",x_user_id:123,expires_in:3600});
     }
     if (url.startsWith("https://www.polaraccesslink.com/")) {
       assert.equal(options.headers.authorization,"Bearer polar-access");
-      assert.equal(options.redirect,"error");
+      assert.equal(options.redirect,"manual","Polar credentials must not follow redirects");
       if (url.endsWith("/users") && options.method==="POST") {
         if(polarRegistrationStatus)return new Response(null,{status:polarRegistrationStatus});
         const member = JSON.parse(options.body)["member-id"];
@@ -124,6 +125,9 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   polarTokenError="untrusted detail https://example.com/";
   assert.match((await connectPolar()).headers.get("location"),/polar=failed-token-http-401/);
   polarTokenError=null;
+  polarTokenRedirect=true;
+  assert.match((await connectPolar()).headers.get("location"),/polar=failed-token-http-307/);
+  polarTokenRedirect=false;
   polarRegistrationStatus=403;
   assert.match((await connectPolar()).headers.get("location"),/polar=failed-registration-http-403/);
   polarRegistrationStatus=null;

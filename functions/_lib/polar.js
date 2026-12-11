@@ -7,7 +7,7 @@ export const polarNow = () => Math.floor(Date.now() / 1000);
 
 export function polarFetch(path, access, method = "GET", body) {
   return fetch("https://www.polaraccesslink.com/v3/" + path, {
-    method, redirect: "error", signal: AbortSignal.timeout(10000),
+    method, redirect: "manual", signal: AbortSignal.timeout(10000),
     headers: { accept: "application/json", authorization: "Bearer " + access,
       ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -16,7 +16,7 @@ export function polarFetch(path, access, method = "GET", body) {
 
 export async function polarExchange(env, code) {
   const response = await fetch("https://polarremote.com/v2/oauth2/token", {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000),
     headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded",
       authorization: "Basic " + btoa(env.POLAR_CLIENT_ID + ":" + env.POLAR_CLIENT_SECRET) },
     body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: polarRedirect(env) }),
