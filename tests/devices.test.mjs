@@ -50,7 +50,8 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   assert.equal((await call(list,"none")).status,401);
   let backfillCalls=0;
   let allowed=false,tokenFailure=null;
-  t.mock.method(globalThis,"fetch",async url=>{
+  t.mock.method(globalThis,"fetch",async (url,options)=>{
+    assert.equal(options.redirect,"manual","Garmin credentials must not follow redirects");
     if(url.includes("/backfill/activities?")){
       backfillCalls++;
       const q=new URL(url).searchParams;

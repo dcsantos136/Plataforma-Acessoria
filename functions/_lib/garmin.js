@@ -8,7 +8,7 @@ const expired = ()=>Object.assign(new Error("Autorização expirada."),{expired:
 
 export async function tokens(env,fields){
   const res=await fetch("https://connectapi.garmin.com/di-oauth2-service/oauth/token",{
-    method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
+    method:"POST",redirect:"manual",signal:AbortSignal.timeout(12000),
     body:new URLSearchParams({client_id:env.GARMIN_CLIENT_ID,client_secret:env.GARMIN_CLIENT_SECRET,...fields})
   }).catch(()=>{throw Object.assign(new Error("Garmin indisponível"),{oauthError:"network"});});
   if(!res.ok){
@@ -31,7 +31,7 @@ export async function tokens(env,fields){
 export async function garmin(access,path){
   const res=await fetch("https://apis.garmin.com/wellness-api/rest/user/"+path,{
     method:path==="registration"?"DELETE":"GET",headers:{Authorization:"Bearer "+access},
-    redirect:"error",signal:AbortSignal.timeout(12000)
+    redirect:"manual",signal:AbortSignal.timeout(12000)
   });
   if(path==="registration"&&(res.ok||res.status===404))return;
   if([401,403].includes(res.status))throw expired();
@@ -48,7 +48,7 @@ export async function requestRecentActivities(access){
     summaryEndTimeInSeconds:String(end)
   });
   const response=await fetch("https://apis.garmin.com/wellness-api/rest/backfill/activities?"+query,{
-    headers:{Authorization:"Bearer "+access},redirect:"error",signal:AbortSignal.timeout(12000)
+    headers:{Authorization:"Bearer "+access},redirect:"manual",signal:AbortSignal.timeout(12000)
   });
   if(response.status===409)return;
   if(response.status===401)throw expired();
