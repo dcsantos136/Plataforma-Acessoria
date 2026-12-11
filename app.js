@@ -1554,10 +1554,14 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null,optio
   try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
   const outcomes=options.outcomes||[{value:"completed",label:"Concluído"},{value:"partial",label:"Parcial"},{value:"missed",label:"Não realizado"}];
   const measures=options.measurements!==false;
+  const canUseGarmin=measures&&!current&&!options.submit&&outcomes.some(option=>option.value==="completed");
   modal(options.title||(current ? "Corrigir registro" : "Registrar treino"),options.description||(current ? "A correção abre uma nova revisão para o treinador." : "Informe o resultado. Medidas, esforço e comentário são opcionais."+(options.trainerName?" O registro será encaminhado a "+options.trainerName+".":"")),
     '<form class="modal-form" id="completion-form">' +
     '<div class="modal-field"><label for="completed-outcome">Resultado</label><select id="completed-outcome">' +
     outcomes.map(option=>'<option value="'+esc(option.value)+'">'+esc(option.label)+'</option>').join("")+'</select></div>' +
+    (canUseGarmin?'<div id="completion-garmin" class="modal-field"><button type="button" class="secondary-button" id="load-garmin">Usar atividade do Garmin</button>' +
+      '<div id="garmin-picker" hidden><label for="garmin-activity">Atividade do Garmin Connect</label><select id="garmin-activity"></select></div>' +
+      '<p id="garmin-status" role="status"></p></div>':'') +
     (measures?'<div id="completion-measures"><div class="modal-field"><label for="completed-duration">Duração real (minutos)</label>' +
     '<input id="completed-duration" inputmode="numeric" type="number" min="1" max="1440"></div>' +
     '<div class="modal-field"><label for="completed-distance">Distância realizada (km)</label>' +
@@ -1571,6 +1575,8 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null,optio
   const form = $("#completion-form");
   const fields = {outcome:$("#completed-outcome"),...(measures?{durationMinutes:$("#completed-duration"),distanceKm:$("#completed-distance")}:{ }),effort:$("#completed-effort"),comment:$("#completed-comment")};
   const message = $("#completion-message");
+  const garmin = canUseGarmin ? $("#garmin-activity") : null;
+  let selectedGarminId=draft?.garminActivityId||"";
   const submissionId = draft?.submissionId || crypto.randomUUID();
   const original = current ? { outcome: current.execution_outcome || (current.status === "missed" ? "missed" : "completed"),
     durationMinutes: current.recorded_duration, distanceKm: current.recorded_distance,
@@ -1582,13 +1588,47 @@ function openCompletion(id,afterSave=()=>navigate("workouts"),current=null,optio
   }
   bindEffortSelector(fields.effort);
   function adjustResult() {
-    if(measures){const missed = fields.outcome.value === "missed";$("#completion-measures").hidden = missed;fields.durationMinutes.disabled = missed;fields.distanceKm.disabled = missed;}
+    if(garmin) $("#completion-garmin").hidden = fields.outcome.value !== "completed";
+    if(measures){
+      const missed=fields.outcome.value==="missed";
+      const imported=fields.outcome.value==="completed"&&Boolean(garmin?.value);
+      $("#completion-measures").hidden=missed||imported;
+      fields.durationMinutes.disabled=missed||imported;
+      fields.distanceKm.disabled=missed||imported;
+    }
   }
   function saveDraft() {
     const values = Object.fromEntries(Object.entries(fields).map(([name,field]) => [name,field.value]));
-    const data = { ...values, submissionId };
+    const data = { ...values, submissionId, ...(fields.outcome.value==="completed"&&garmin?.value?{garminActivityId:garmin.value}:{}) };
     try { sessionStorage.setItem(key, JSON.stringify(data)); } catch {}
     return data;
+  }
+  if(garmin){
+    const load=$("#load-garmin"), status=$("#garmin-status"), picker=$("#garmin-picker");
+    load.onclick=async()=>{
+      load.disabled=true;
+      status.textContent="Consultando atividades do Garmin…";
+      try{
+        const {activities}=await api("/api/athlete/integrations/garmin?workoutId="+encodeURIComponent(id));
+        if(!form.isConnected)return;
+        garmin.replaceChildren(new Option("Registrar medidas manualmente",""),...activities.map(activity=>{
+          const time=new Date(activity.started_at).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
+          const metrics=[activity.duration_seconds>0?Math.max(1,Math.round(activity.duration_seconds/60))+" min":"",
+            activity.distance_meters==null?"":(activity.distance_meters/1000).toLocaleString("pt-BR")+" km"].filter(Boolean);
+          return new Option([activity.title||"Atividade Garmin",time,...metrics].join(" · "),activity.id);
+        }));
+        garmin.value=activities.some(activity=>activity.id===selectedGarminId)?selectedGarminId:"";
+        picker.hidden=!activities.length;
+        status.textContent=activities.length?"Escolha uma atividade do dia do treino.":"Nenhuma atividade Garmin disponível para este dia.";
+        adjustResult();
+      }catch(error){
+        status.textContent=error.message;
+      }finally{
+        load.disabled=false;
+      }
+    };
+    garmin.addEventListener("change",()=>{selectedGarminId=garmin.value;});
+    if(selectedGarminId) load.click();
   }
   adjustResult();
   form.oninput = () => { adjustResult(); saveDraft(); };

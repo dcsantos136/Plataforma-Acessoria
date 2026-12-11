@@ -16,6 +16,17 @@ export async function onRequestGet({request,env}){
     return new Response(null,{status:303,headers:{location:"https://connect.garmin.com/oauth2Confirm?"+query,
       "set-cookie":setOAuthStateCookie(request,state),"cache-control":"no-store"}});
   }
+  const workoutId=url.searchParams.get("workoutId");
+  if(workoutId!==null){
+    const rows=await env.DB.prepare(`SELECT a.id,a.title,a.started_at,a.distance_meters,a.duration_seconds
+      FROM garmin_connections c JOIN garmin_activities a ON a.account=c.account
+      JOIN workouts w ON w.athlete_id=c.user_id AND w.id=?
+      WHERE c.user_id=? AND c.expired=0 AND w.status='released' AND w.cancelled_at IS NULL
+        AND date(a.started_at,'-03:00')=w.workout_date
+        AND NOT EXISTS (SELECT 1 FROM garmin_workout_links l WHERE l.account=a.account AND l.activity_id=a.id)
+      ORDER BY a.started_at DESC,a.id DESC`).bind(workoutId,user.user_id).all();
+    return reply({activities:rows.results||[]});
+  }
   const c=await env.DB.prepare("SELECT account,expired,last_sync_at FROM garmin_connections WHERE user_id=?").bind(user.user_id).first();
   const rows=c&&!c.expired?await env.DB.prepare("SELECT 'garmin' AS provider,title,started_at,distance_meters,duration_seconds FROM garmin_activities WHERE account=? ORDER BY started_at DESC,id DESC LIMIT 5").bind(c.account).all():null;
   return reply({configured:true,connected:!!c,expired:!!c?.expired,lastSyncAt:c?.last_sync_at,activities:rows?.results||[]});
