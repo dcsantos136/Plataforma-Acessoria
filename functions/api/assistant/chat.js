@@ -141,6 +141,7 @@ export async function onRequestPost({ request, env }) {
   if (!env.GEMINI_API_KEY) return reply({ error: "O assistente ainda não está configurado neste ambiente." }, 503);
   const model = String(env.GEMINI_MODEL || "gemini-3.8-flash").trim().replace(/^models\//, "");
   if (!/^[a-zA-Z0-9._-]{1,80}$/.test(model)) return reply({ error: "Modelo do assistente inválido. Avise o suporte da Vetra." }, 503);
+  console.info("[assistant] Gemini request", { model, sourceCount: selectedSources.length, contextIncluded: Boolean(personalContext) });
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 22000);
@@ -161,7 +162,9 @@ export async function onRequestPost({ request, env }) {
     });
     if (response.status === 429) return reply({ error: "O limite temporário do assistente foi atingido. Tente novamente mais tarde." }, 429, { "retry-after": "3600" });
     const result = await response.json();
+    console.info("[assistant] Gemini response", { status: response.status });
     if (!response.ok) {
+      console.warn("[assistant] Gemini rejected request", { status: response.status, code: result.error?.code || null, statusName: result.error?.status || null });
       if ([401, 403].includes(response.status) || result.error?.details?.some(detail => detail.reason === "API_KEY_INVALID"))
         return reply({ error: "O Gemini recusou o acesso da Vetra. Avise o suporte." }, 503);
       if (response.status === 404) return reply({ error: "O modelo de IA configurado não está disponível. Avise o suporte." }, 503);
@@ -172,7 +175,8 @@ export async function onRequestPost({ request, env }) {
     const answer = String(result.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text || "").join("") || "").trim();
     if (!answer) return reply({ error: "Não consegui formular uma resposta agora. Tente novamente." }, 502);
     return reply({ answer, sources: selectedSources.map(({ id, title }) => ({ id, title })), answeredFromKnowledge: true });
-  } catch {
+  } catch (error) {
+    console.error("[assistant] Gemini call failed", { name: error?.name || "Error", timedOut: controller.signal.aborted });
     if (controller.signal.aborted) return reply({ error: "O assistente demorou para responder. Tente novamente." }, 504);
     return reply({ error: "Não consegui conectar ao Gemini agora. Tente novamente." }, 502);
   } finally {
