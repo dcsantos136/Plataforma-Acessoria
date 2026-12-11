@@ -989,7 +989,8 @@ function workoutDetailBody(workout, today, previousRevisions = []) {
     measure(duration, "min") + '</strong></span><span>Distância <strong>' + measure(distance, "km") + '</strong></span></div>';
   const record = ["completed","missed"].includes(workout.status) ?
     '<section class="workout-detail-block"><h4>Registro do aluno</h4>' +
-      (workout.activity_provider === "strava" ? '<p class="workout-origin">Atividade vinculada do Strava</p>' : '') +
+      (workout.activity_provider === "strava" ? '<p class="workout-origin">Atividade vinculada do Strava</p>' :
+        workout.activity_provider === "garmin" ? '<p class="workout-origin">Atividade vinculada do Garmin Connect</p>' : '') +
       (workout.import_source === "zepp" ? '<p class="workout-origin">Atividade sincronizada do Zepp</p>' : workout.import_format ? '<p class="workout-origin">Arquivo associado: '+esc(workout.import_format.toUpperCase())+'</p>' : '') +
       (workout.status === "missed" ? "<p>Treino não realizado.</p>" : measurements(workout.recorded_duration, workout.recorded_distance)) +
       (workout.effort != null ? '<p>Esforço percebido <strong>' + workout.effort + '/10</strong></p>' : '') +
@@ -1018,6 +1019,11 @@ function workoutDetailBody(workout, today, previousRevisions = []) {
     (workout.replacement_id ? "Treino substituído. Consulte a nova sessão na agenda." : "Treino cancelado pelo treinador.") +
     '</p>' : (!athlete && workout.status === "released" ?
       '<button type="button" class="secondary-button workout-detail-action" data-workout-change>Cancelar ou substituir</button>' : "");
+  const sendGarmin = workout.garmin_sent_at && workout.status === "released" && !workout.cancelled_at
+    ? '<p class="workout-origin">Agendado no Garmin Connect</p>'
+    : !athlete && workout.status === "released" && !workout.cancelled_at &&
+    ["Corrida","Ciclismo","Musculação"].includes(workout.modality)
+    ? '<button type="button" class="secondary-button workout-detail-action" data-send-garmin>Enviar ao Garmin Connect</button><p data-garmin-send-status role="status"></p>' : "";
   const conversation = !workout.cancelled_at && ["released","completed","missed"].includes(workout.status)
     ? '<button type="button" class="secondary-button workout-detail-action" data-conversation-workout="'+esc(workout.id)+'">Conversar sobre este treino</button>' : "";
   return '<article class="workout-full-detail"><header><div><p>' +
@@ -1026,11 +1032,24 @@ function workoutDetailBody(workout, today, previousRevisions = []) {
     workoutBadge(workout) + '</header><section class="workout-detail-block prescription"><h4>Prescrição do treinador</h4>' +
     measurements(workout.prescribed_duration, workout.prescribed_distance) +
     '<p class="workout-message">' + esc(workout.prescription?.trim() || "Nenhuma instrução registrada para este treino.") +
-    '</p></section>' + record + feedback + history + changes + conversation +
+    '</p></section>' + record + feedback + history + changes + sendGarmin + conversation +
     (action ? '<button type="button" class="primary-button workout-detail-action" data-workout-action>' + action + '</button>' : "") + '</article>';
 }
 
 function bindWorkoutDetailActions(root, workout, refresh, dismiss = () => {}, replacements = []) {
+  const sendGarmin = $("[data-send-garmin]", root);
+  if (sendGarmin) sendGarmin.onclick = async () => {
+    const status = $("[data-garmin-send-status]", root);
+    sendGarmin.disabled = true;
+    status.textContent = "Enviando treino ao Garmin Connect…";
+    try {
+      await api("/api/trainer/workouts", {method:"PATCH",body:JSON.stringify({id:workout.id,action:"send-garmin"})});
+      status.textContent = "Treino agendado no Garmin Connect. O aluno pode sincronizá-lo com o relógio.";
+    } catch (error) {
+      status.textContent = error.message;
+      sendGarmin.disabled = false;
+    }
+  };
   const change = $("[data-workout-change]", root);
   if (change) change.onclick = async () => {
     await dismiss();
