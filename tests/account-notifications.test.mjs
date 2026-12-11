@@ -113,7 +113,7 @@ test("o app oferece tema, animação, redefinição e gerenciamento de push sem 
   assert.ok(readFileSync(new URL("../assets/runner-loading-static.png", import.meta.url)).length > 0);
   assert.match(sw, /addEventListener\("push"/);
   assert.match(sw, /notificationclick/);
-  assert.match(sw, /vetra-app-v53/);
+  assert.match(sw, /vetra-app-v54/);
   assert.match(sw, /runner-loading-static\.png/);
   assert.doesNotMatch(sw, /comments|feedback text/i);
 });

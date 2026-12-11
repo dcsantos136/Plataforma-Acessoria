@@ -11,8 +11,8 @@ test("tema escuro cobre acesso e os componentes reais dos dois painéis", () => 
   const dashboardStyles = read("../styles.css");
 
   assert.match(html, /id="theme-toggle"/);
-  assert.match(html, /styles\.css\?v=dark-dashboards-v1/);
-  assert.match(html, /ritmo-cobalto-app\.css\?v=dark-dashboards-v1/);
+  assert.match(html, /styles\.css\?v=dark-layout-v1/);
+  assert.match(html, /ritmo-cobalto-app\.css\?v=dark-layout-v1/);
   assert.match(html, /id="auth-form"/);
   assert.match(html, /id="forgot-password"/);
   assert.match(html, /data-provider="google"/);
@@ -20,6 +20,12 @@ test("tema escuro cobre acesso e os componentes reais dos dois painéis", () => 
   assert.match(app, /api\("\/api\/athlete\/overview"\)/);
   assert.match(app, /api\("\/api\/trainer\/overview"\)/);
   assert.match(app, /function panelCards\(data\)/);
+  assert.match(app, /function athleteDarkDashboard\(/);
+  assert.match(app, /trainer-recent-activity/);
+  assert.match(app, /document\.body\.dataset\.page = which/);
+  assert.match(styles, /#auth-view\.central \.auth-shell\s*\{[\s\S]*grid-template-columns:minmax\(0,1fr\) minmax\(420px,1fr\)/);
+  assert.match(styles, /athlete-primary-grid/);
+  assert.match(styles, /trainer-activity-row/);
 
   for (const selector of [
     '#auth-view .input',

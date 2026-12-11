@@ -699,3 +699,96 @@ html[data-theme="dark"] .empty-state strong { color: #e5edf7; }
   html[data-theme="dark"] .task-navigation-inline { max-width: 100%; }
   html[data-theme="dark"] .panel-context .panel-head-tools { width: 100%; }
 }
+
+/* Composição das telas escuras alinhada ao protótipo, mantendo os dados e fluxos reais. */
+@media(min-width:901px) {
+  html[data-theme="dark"] #auth-view.central .auth-shell {
+    grid-template-columns:minmax(0,1fr) minmax(420px,1fr);
+    place-content:stretch;
+    align-items:stretch;
+    gap:clamp(32px,6vw,92px);
+    padding:clamp(34px,5vw,72px) clamp(36px,7vw,112px);
+    background:radial-gradient(ellipse at 18% 80%,#183a54 0%,#0c1b2a 62%);
+  }
+  html[data-theme="dark"] #auth-view.central .brand {
+    display:flex;
+    min-width:0;
+    padding:clamp(10px,2vw,28px) 0;
+    background:transparent;
+  }
+  html[data-theme="dark"] #auth-view.central .brand::after { display:none; }
+  html[data-theme="dark"] #auth-view.central .brand-copy { max-width:560px; }
+  html[data-theme="dark"] #auth-view.central .brand h1 { color:#e5edf7; }
+  html[data-theme="dark"] #auth-view.central .brand h1 em { color:#b7ef49; }
+  html[data-theme="dark"] #auth-view.central .brand-copy>p { color:#afc0d2; }
+  html[data-theme="dark"] #auth-view.central .quote { border-color:#2c4560; background:#14283b; }
+  html[data-theme="dark"] #auth-view.central .quote strong { color:#e5edf7; }
+  html[data-theme="dark"] #auth-view.central .quote small,
+  html[data-theme="dark"] #auth-view.central .brand-foot { color:#afc0d2; }
+  html[data-theme="dark"] #auth-view.central .brand-foot { display:flex; border-color:#2c4560; }
+  html[data-theme="dark"] #auth-view.central .auth-panel {
+    min-width:0;
+    padding:0;
+    background:transparent;
+    border:0;
+    border-radius:0;
+    box-shadow:none;
+  }
+  html[data-theme="dark"] #auth-view.central .auth-wrap {
+    width:min(100%,560px);
+    padding:clamp(28px,4vw,48px);
+    border:1px solid #2c4560;
+    border-radius:18px;
+    background:linear-gradient(145deg,#14283b,#11263a);
+    box-shadow:0 24px 60px #06132155;
+  }
+  html[data-theme="dark"] #auth-view.central .mobile-logo-link { display:none; }
+}
+
+html[data-theme="dark"] body[data-page="dashboard"] .task-navigation-inline { display:none; }
+html[data-theme="dark"] .athlete-primary-grid { margin-top:0; }
+html[data-theme="dark"] .athlete-primary-grid>.surface-card { min-height:210px; }
+html[data-theme="dark"] .athlete-trainer-card .surface-head { align-items:flex-start; }
+html[data-theme="dark"] .athlete-trainer-card .surface-head p { margin:5px 0 0; color:#afc0d2; font-size:12px; }
+html[data-theme="dark"] .trainer-status-label { padding:6px 10px; border-radius:999px; background:#203f3b; color:#9de2c9; font-size:11px; font-weight:700; }
+html[data-theme="dark"] .athlete-trainer-person { display:flex; align-items:center; gap:13px; min-height:82px; padding:16px; border:1px solid #2c4560; border-radius:12px; background:#203a53; color:#e5edf7; text-decoration:none; }
+html[data-theme="dark"] .athlete-trainer-person:hover { border-color:#7897ee; background:#263f58; }
+html[data-theme="dark"] .athlete-trainer-person .avatar { width:44px; height:44px; background:#2856c8; color:#fff; }
+html[data-theme="dark"] .athlete-trainer-person>span:nth-child(2) { display:grid; gap:5px; min-width:0; }
+html[data-theme="dark"] .athlete-trainer-person b { color:#e5edf7; font-size:14px; }
+html[data-theme="dark"] .athlete-trainer-person small { color:#afc0d2; font-size:12px; }
+html[data-theme="dark"] .trainer-card-arrow { margin-left:auto; color:#b7ef49; font-size:24px; }
+html[data-theme="dark"] .athlete-shortcuts-card { margin-top:16px; }
+html[data-theme="dark"] .athlete-shortcuts-card .shortcut-card { border-color:#2c4560; background:#203a53; color:#e5edf7; }
+html[data-theme="dark"] .athlete-shortcuts-card .shortcut-card:hover { border-color:#7897ee; background:#263f58; }
+html[data-theme="dark"] .athlete-shortcuts-card .shortcut-card small { color:#afc0d2; }
+html[data-theme="dark"] .trainer-recent-activity { margin-bottom:18px; }
+html[data-theme="dark"] .trainer-recent-activity .surface-head>div>p { margin:5px 0 0; color:#afc0d2; font-size:12px; }
+html[data-theme="dark"] .trainer-activity-list { display:grid; }
+html[data-theme="dark"] .trainer-activity-row { display:flex; align-items:center; gap:13px; min-height:70px; padding:11px 2px; border-bottom:1px solid #2c4560; color:#e5edf7; text-decoration:none; }
+html[data-theme="dark"] .trainer-activity-row:last-child { border-bottom:0; }
+html[data-theme="dark"] .trainer-activity-row:hover { background:#203a53; }
+html[data-theme="dark"] .trainer-activity-row:focus-visible,
+html[data-theme="dark"] .athlete-trainer-person:focus-visible { outline:3px solid #b7ef49; outline-offset:2px; }
+html[data-theme="dark"] .trainer-activity-row .avatar { background:#2856c8; color:#fff; }
+html[data-theme="dark"] .trainer-activity-copy { display:grid; flex:1; gap:5px; min-width:0; }
+html[data-theme="dark"] .trainer-activity-copy b { color:#e5edf7; font-size:13px; }
+html[data-theme="dark"] .trainer-activity-copy small { overflow:hidden; color:#afc0d2; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+html[data-theme="dark"] .trainer-activity-state { padding:6px 9px; border-radius:999px; background:#203f3b; color:#9de2c9; font-size:10px; font-weight:700; white-space:nowrap; }
+html[data-theme="dark"] .trainer-activity-arrow { color:#9bb3ff; font-size:21px; }
+
+@media(max-width:900px) {
+  html[data-theme="dark"] #auth-view.central .auth-shell { grid-template-columns:minmax(0,440px); place-content:center; }
+  html[data-theme="dark"] #auth-view.central .brand { display:none; }
+  html[data-theme="dark"] #auth-view.central .auth-panel { padding:clamp(24px,5vw,42px); border:1px solid #2c4560; border-radius:18px; background:linear-gradient(145deg,#14283b,#11263a); box-shadow:0 24px 60px #06132155; }
+  html[data-theme="dark"] #auth-view.central .auth-wrap { padding:0; border:0; background:transparent; box-shadow:none; }
+  html[data-theme="dark"] #auth-view.central .mobile-logo-link { display:block; }
+}
+@media(max-width:640px) {
+  html[data-theme="dark"] #auth-view.central .auth-shell { padding:20px 16px; }
+  html[data-theme="dark"] #auth-view.central .auth-panel { padding:24px 20px; }
+  html[data-theme="dark"] .athlete-primary-grid { grid-template-columns:minmax(0,1fr); }
+  html[data-theme="dark"] .athlete-primary-grid>.surface-card { min-height:0; }
+  html[data-theme="dark"] .trainer-activity-row { gap:9px; }
+  html[data-theme="dark"] .trainer-activity-state { padding:5px 7px; font-size:9px; }
+}
