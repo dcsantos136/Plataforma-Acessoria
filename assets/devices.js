@@ -31,8 +31,13 @@ async function athleteIntegrationsPage(box) {
 
     },
     polar: {
-      name: "Polar Flow", device: "Relógios Polar", pending: true,
-      description: "A conexão com o Polar Flow está em preparação."
+      name: "Polar Flow", device: "Relógios Polar", service: "Polar Flow",
+      description: "Importe os exercícios gravados no relógio e sincronizados com o Polar Flow.",
+      steps: [
+        ["Conecte sua conta Polar", "Entre no Polar Flow e autorize a Vetra a ler seus exercícios."],
+        ["Sincronize o relógio", "Confirme que o exercício aparece no Polar Flow."],
+        ["Atualize a Vetra", "Selecione Sincronizar dados para importar os exercícios disponíveis."]
+      ]
     }
   };
   function art(id) {
@@ -46,7 +51,7 @@ async function athleteIntegrationsPage(box) {
   root.className = "watch-hub";
   box.replaceChildren(root);
   const params = new URLSearchParams(location.search);
-  const callback = ["garmin","zepp","integration"].find(key=>params.has(key));
+  const callback = ["garmin","zepp","polar","integration"].find(key=>params.has(key));
   const id = callback ? (callback==="integration"?"strava":callback) : new URLSearchParams(location.hash.split("?")[1]).get("provider");
   const base = "/api/athlete/integrations";
   const endpoint = key => key==="strava"?base:base+"/"+key;
@@ -55,7 +60,14 @@ async function athleteIntegrationsPage(box) {
   if(callback){
     history.replaceState(history.state,"",location.pathname+"#integrations?provider="+id);
     const result=params.get(callback);
-    message=({connected:"Conta conectada.",strava_connected:"Conta conectada.",cancelled:"Autorização cancelada.",invalid:"O retorno da Garmin expirou ou não corresponde ao pedido. Inicie a conexão novamente.","invalid-config":"A integração Garmin está incompleta na Vetra. Fale com o suporte.","invalid-origin":"O retorno veio por um endereço diferente do aprovado para a Vetra.","invalid-state-missing":"O navegador não devolveu o estado da autorização. Tente novamente pelo Chrome.","invalid-state-expired":"O estado OAuth não foi encontrado ou expirou. Inicie a conexão novamente e conclua sem demora.","invalid-athlete":"A conta Vetra que iniciou a conexão não está disponível como atleta.","failed-token":"A Garmin não confirmou a autorização. Tente conectar novamente.","failed-token-storage":"A Vetra recebeu a autorização, mas não conseguiu proteger as credenciais. Informe o código GARMIN-STORAGE ao suporte.","failed-token-network":"A Vetra não conseguiu alcançar a Garmin. Tente novamente em alguns minutos (GARMIN-NETWORK).","failed-token-response":"A Garmin retornou uma resposta de autorização incompleta (GARMIN-RESPONSE).","failed-token-invalid_client":"A Garmin recusou as credenciais do app. Confira a configuração do cliente Garmin.","failed-token-invalid_grant":"O código temporário expirou ou não corresponde à autorização. Inicie a conexão novamente pela Vetra.","failed-token-invalid_request":"A Garmin recusou os parâmetros do pedido. Verifique callback e PKCE do app.","failed-token-unauthorized_client":"O cliente Garmin não está autorizado para esse fluxo OAuth.","failed-permission-missing":"Atividades não consta nas permissões concedidas. Conecte novamente e permita compartilhar atividades com a Vetra. Se essa opção não aparecer, informe ao suporte.","failed-permission":"A permissão Atividades não foi confirmada pela Garmin.","failed-identity":"A Garmin não retornou a identificação da conta.","failed-save":"A conta Garmin já está associada a outra conexão ou não pôde ser salva.","failed-session":"A autorização foi salva, mas a sessão da Vetra não pôde ser restabelecida."})[result]||(/^failed-permission-(http-[0-9]{3}|network|format)$/.test(result)?"Falha ao consultar as permissões na Garmin. Código para suporte: GARMIN-PERM-"+result.slice("failed-permission-".length).toUpperCase()+".":/failed-token-/.test(result)?"Falha na troca do token ("+result.slice("failed-token-".length)+"). Informe esse código ao suporte.":"Não foi possível autorizar a conta. Tente novamente.");
+    if(callback==="polar"){
+      message=({connected:"Conta Polar conectada.",cancelled:"Autorização Polar cancelada.",
+        origin:"Abra a integração Polar pelo endereço principal da Vetra.",
+        invalid:"A autorização expirou. Inicie a conexão novamente.",
+        different:"Esta conta Polar está vinculada a outro perfil, ou seu perfil já tem uma conta Polar.",
+        session:"Entre na Vetra e inicie a conexão Polar novamente.",
+        unavailable:"A conexão Polar ainda não está disponível."})[result]||"A Polar não confirmou a conexão. Tente novamente.";
+    }else message=({connected:"Conta conectada.",strava_connected:"Conta conectada.",cancelled:"Autorização cancelada.",invalid:"O retorno da Garmin expirou ou não corresponde ao pedido. Inicie a conexão novamente.","invalid-config":"A integração Garmin está incompleta na Vetra. Fale com o suporte.","invalid-origin":"O retorno veio por um endereço diferente do aprovado para a Vetra.","invalid-state-missing":"O navegador não devolveu o estado da autorização. Tente novamente pelo Chrome.","invalid-state-expired":"O estado OAuth não foi encontrado ou expirou. Inicie a conexão novamente e conclua sem demora.","invalid-athlete":"A conta Vetra que iniciou a conexão não está disponível como atleta.","failed-token":"A Garmin não confirmou a autorização. Tente conectar novamente.","failed-token-storage":"A Vetra recebeu a autorização, mas não conseguiu proteger as credenciais. Informe o código GARMIN-STORAGE ao suporte.","failed-token-network":"A Vetra não conseguiu alcançar a Garmin. Tente novamente em alguns minutos (GARMIN-NETWORK).","failed-token-response":"A Garmin retornou uma resposta de autorização incompleta (GARMIN-RESPONSE).","failed-token-invalid_client":"A Garmin recusou as credenciais do app. Confira a configuração do cliente Garmin.","failed-token-invalid_grant":"O código temporário expirou ou não corresponde à autorização. Inicie a conexão novamente pela Vetra.","failed-token-invalid_request":"A Garmin recusou os parâmetros do pedido. Verifique callback e PKCE do app.","failed-token-unauthorized_client":"O cliente Garmin não está autorizado para esse fluxo OAuth.","failed-permission-missing":"Atividades não consta nas permissões concedidas. Conecte novamente e permita compartilhar atividades com a Vetra. Se essa opção não aparecer, informe ao suporte.","failed-permission":"A permissão Atividades não foi confirmada pela Garmin.","failed-identity":"A Garmin não retornou a identificação da conta.","failed-save":"A conta Garmin já está associada a outra conexão ou não pôde ser salva.","failed-session":"A autorização foi salva, mas a sessão da Vetra não pôde ser restabelecida."})[result]||(/^failed-permission-(http-[0-9]{3}|network|format)$/.test(result)?"Falha ao consultar as permissões na Garmin. Código para suporte: GARMIN-PERM-"+result.slice("failed-permission-".length).toUpperCase()+".":/failed-token-/.test(result)?"Falha na troca do token ("+result.slice("failed-token-".length)+"). Informe esse código ao suporte.":"Não foi possível autorizar a conta. Tente novamente.");
   }
   const missing="Não informado";
   const pad=n=>String(n).padStart(2,"0");
@@ -66,7 +78,7 @@ async function athleteIntegrationsPage(box) {
     const duration=s==null?missing:Math.floor(Math.round(s)/3600)+":"+pad(Math.floor(Math.round(s)/60)%60)+":"+pad(Math.round(s)%60);
     const pace=m>0&&s!=null?clock(Math.round(s*1000/m))+" /km":missing;
     const date=a.started_at&&Number.isFinite(Date.parse(a.started_at))?new Date(a.started_at).toLocaleDateString("pt-BR",{timeZone:id==="strava"?"UTC":"America/Sao_Paulo"}):missing;
-    const link=id==="garmin"?"":a.linked_workout_id||a.workout_id?"Treino associado":'<button class="link-activity" data-link="'+i+'">Associar a treino</button>';
+    const link=["garmin","polar"].includes(id)?"":a.linked_workout_id||a.workout_id?"Treino associado":'<button class="link-activity" data-link="'+i+'">Associar a treino</button>';
     return '<li class="activity-row"><div><strong>'+esc(a.title||({running:"Corrida",cycling:"Ciclismo",swimming:"Natação",walking:"Caminhada"})[a.sport]||a.sport||missing)+'</strong><time>'+date+'</time>'+link+'</div><div class="activity-values">'+
       [distance,duration,pace].map((v,j)=>'<span><span class="metric-label">'+["Distância","Duração","Ritmo"][j]+' </span>'+v+'</span>').join("")+'</div></li>';
   }
@@ -79,21 +91,16 @@ async function athleteIntegrationsPage(box) {
   root.innerHTML='<p role="status">Carregando conexões…</p>';
   if(!Object.hasOwn(providers,id)){
     const cards=await Promise.all(Object.entries(providers).map(async ([key,p])=>{
-      const d=p.pending?null:await load(key).catch(()=>({failed:true}));
-      const status=p.pending?'<span class="pill">Em preparação</span>':pill(d);
-      const action=p.pending?"Ver integração":d.failed?"Tentar novamente":d.connected?"Gerenciar sincronia":"Configurar conexão";
+      const d=await load(key).catch(()=>({failed:true}));
+      const pending=key==="polar"&&d.configured===false;
+      const status=pending?'<span class="pill">Em preparação</span>':pill(d);
+      const action=pending?"Ver integração":d.failed?"Tentar novamente":d.connected?"Gerenciar sincronia":"Configurar conexão";
       return '<a class="provider provider-card '+key+'" href="#integrations?provider='+key+'">'+art(key)+'<div class="card-copy"><h3>'+p.name+'</h3><p>'+p.device+'</p>'+status+'</div><span class="card-action">'+action+' <span aria-hidden="true">→</span></span></a>';
     }));
     root.innerHTML='<header class="page-title"><p class="eyebrow">MEU ESPAÇO</p><h1>Relógios e apps</h1><p>Escolha a origem das suas atividades para conectar, sincronizar e conferir os últimos registros.</p></header><header class="variant-intro"><h2>Escolha seu relógio ou app</h2><p>Cada ícone abre a página de instruções e atividades daquela conexão.</p></header><div class="provider-grid">'+cards.join("")+'</div>';
     return;
   }
   const p=providers[id];
-  if(p.pending){
-    root.innerHTML=back+'<header class="integration-hero panel provider '+id+'">'+art(id)+
-      '<div class="detail-identity"><h1 tabindex="-1">'+p.name+'</h1><p>'+p.description+'</p></div></header>';
-    root.querySelector("h1").focus({preventScroll:true});
-    return;
-  }
   let data;
   async function render(){
     try{data=await load(id);}
@@ -107,7 +114,8 @@ async function athleteIntegrationsPage(box) {
     const action=(key,text)=>'<button type="button" class="'+(key==="disconnect"?"secondary":"primary")+'" data-action="'+key+'">'+text+'</button>';
     const actions=(configured?(connected&&!expired?action("sync","Sincronizar dados"):'<a class="primary" href="'+base+'/'+id+'?connect=1">'+(expired?"Renovar autorização":"Conectar "+p.service)+'</a>'):"")+
       (connected?action("disconnect","Desconectar"):"");
-    const empty=expired?"Renove a autorização para consultar as atividades.":!connected?"Conecte sua conta para ver as atividades.":id==="strava"?"Nenhuma atividade encontrada. Confira o Strava e sincronize novamente.":"Aguardando atividades";
+    const empty=expired?"Renove a autorização para consultar as atividades.":!connected?"Conecte sua conta para ver as atividades.":id==="strava"?"Nenhuma atividade encontrada. Confira o Strava e sincronize novamente.":id==="polar"?
+      "Nenhum exercício importado. Sincronize um novo exercício no Polar Flow e atualize a Vetra.":"Aguardando atividades";
     root.innerHTML=back+'<header class="integration-hero panel provider '+id+'">'+art(id)+'<div class="detail-identity"><p class="eyebrow">INTEGRAÇÃO POR API</p><h1 tabindex="-1">'+p.name+'</h1><p>'+p.description+'</p></div><div class="actions">'+actions+'</div></header>'+
       '<div class="detail-grid"><section class="panel"><h2>Como sincronizar</h2><ol class="steps">'+p.steps.map(([t,c])=>'<li><div><strong>'+t+'</strong>'+c+'</div></li>').join("")+'</ol><div class="connection-state">'+pill(data)+'<span>Última atualização · '+(lastSyncAt?new Date(lastSyncAt).toLocaleString("pt-BR"):missing)+'</span></div>'+
       (!configured?'<p>Conexão indisponível no momento. Tente novamente mais tarde.</p>':"")+
