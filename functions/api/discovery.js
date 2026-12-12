@@ -23,7 +23,7 @@ export async function onRequest({request,env}){
   const items=[];
   const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const add=(group,title,desc,route)=>{if(norm(title+" "+desc).includes(norm(q)))items.push({group,title,desc,route})};
-  const routes=athlete?{dashboard:"Meu espaço",coaches:"Meu treinador",integrations:"Relógios e apps","running-week":"Minha semana",reports:"Minha evolução"}:{dashboard:"Próximas ações",athletes:"Meus atletas",calculator:"Calculadora de corrida",administration:"Gestão da assessoria",reports:"Relatórios"};
+  const routes=athlete?{dashboard:"Meu espaço",coaches:"Meu treinador",integrations:"Relógios e apps","running-week":"Minha semana",reports:"Minha evolução"}:{dashboard:"Painel",athletes:"Meus atletas",calculator:"Calculadora de corrida",administration:"Gestão da assessoria",reports:"Relatórios"};
   Object.assign(routes,{calendar:"Agenda",workouts:athlete?"Meus treinos":"Planos e treinos",records:"Registros",profile:"Meu perfil",feedback:"Feedbacks",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"});
   const tutorials={
     "Primeiros passos":"Abra o painel e escolha Agenda para consultar a semana.",

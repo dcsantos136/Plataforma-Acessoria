@@ -35,8 +35,16 @@ test("períodos do painel seguem as datas locais da assessoria", () => {
 
 test("card Treinos na rotina usa hoje e os seis dias seguintes", () => {
   const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
-  assert.match(app,/panelStat\("routine", data\.routine\.length, panelRange\(data\.periods\.routine\)\)/);
+  assert.match(app,/panelStat\("routine", data\.routine\.length\)/);
   assert.match(app,/key === "routine" \? data\.routine : weekly \? data\.week/);
+});
+
+test("painéis simplificados preservam o acesso aos detalhes sem datas nos indicadores", () => {
+  const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+  const cards=app.slice(app.indexOf("function panelCards("),app.indexOf("\n}",app.indexOf("function panelCards(")));
+  assert.doesNotMatch(cards,/panelRange|data\.periods/);
+  assert.doesNotMatch(app,/athleteActionQueue|next-actions-card|<h2>(Próximas ações|Atalhos|Acessos rápidos)<\/h2>/);
+  assert.match(app,/panelLink\("indicator", \{ metric: key \}\)/);
 });
 
 test("protocolos de painel, conclusão e perfis usam registros de execução e vínculos ativos", async t => {
