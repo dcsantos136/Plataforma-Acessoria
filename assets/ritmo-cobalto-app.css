@@ -249,6 +249,11 @@ button:disabled { opacity: .58; }
 .modal h2, .modal h3 { color: var(--navy); font-family: var(--title-font); }
 .toast { border: 1px solid var(--line); background: var(--navy); color: #FFFFFF; }
 
+.shortcut-card { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.shortcut-card b { font-size: 14px; line-height: 1.35; }
+.shortcut-card small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.shortcut-card > span { color: var(--blue); }
+
 @media (max-width: 960px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-grid, .athlete-dashboard-grid { grid-template-columns: 1fr; }
@@ -442,6 +447,13 @@ html[data-theme="dark"] .notification-popover,html[data-theme="dark"] .account-p
   background:#14283b; color:#e5edf7; border-color:#2c4560; box-shadow:0 5px 20px #0003;
 }
 html[data-theme="dark"] .topbar { border-bottom-color:#2c4560; }
+html[data-theme="dark"] .sidebar { background:#102a43; border-color:var(--line); }
+html[data-theme="dark"] .sidebar .workspace-label,
+html[data-theme="dark"] .sidebar .user-mini small { color:var(--muted); }
+html[data-theme="dark"] .sidebar .nav-item { color:var(--ink); }
+html[data-theme="dark"] .sidebar .nav-item:hover,
+html[data-theme="dark"] .sidebar .nav-item.active { background:var(--soft); color:var(--ink); }
+html[data-theme="dark"] .sidebar .nav-item.active { box-shadow:inset 3px 0 #b7ef49; }
 html[data-theme="dark"] .crumb,html[data-theme="dark"] .crumb b,html[data-theme="dark"] .page-head h1,
 html[data-theme="dark"] .surface-head h2,html[data-theme="dark"] .stat-value,html[data-theme="dark"] .settings-list>h2,
 html[data-theme="dark"] .workout-info b,html[data-theme="dark"] .athlete-card-top h3 { color:#e5edf7; }
@@ -759,9 +771,13 @@ html[data-theme="dark"] .athlete-trainer-person b { color:#e5edf7; font-size:14p
 html[data-theme="dark"] .athlete-trainer-person small { color:#afc0d2; font-size:12px; }
 html[data-theme="dark"] .trainer-card-arrow { margin-left:auto; color:#b7ef49; font-size:24px; }
 html[data-theme="dark"] .athlete-shortcuts-card { margin-top:16px; }
-html[data-theme="dark"] .athlete-shortcuts-card .shortcut-card { border-color:#2c4560; background:#203a53; color:#e5edf7; }
-html[data-theme="dark"] .athlete-shortcuts-card .shortcut-card:hover { border-color:#7897ee; background:#263f58; }
-html[data-theme="dark"] .athlete-shortcuts-card .shortcut-card small { color:#afc0d2; }
+html[data-theme="dark"] .records-group > header h2,
+html[data-theme="dark"] .athlete-workout-title b { color:var(--ink); }
+html[data-theme="dark"] .athlete-workout :is(.workout-prescription,.workout-meta) { color:var(--muted); }
+html[data-theme="dark"] .shortcut-card { background:var(--soft); }
+html[data-theme="dark"] .shortcut-card:hover { border-color:#7897ee; background:#263f58; }
+html[data-theme="dark"] .shortcut-card > span,
+html[data-theme="dark"] body[data-page="dashboard"] .surface-head .text-action { color:#9bb3ff; }
 html[data-theme="dark"] .trainer-recent-activity { margin-bottom:18px; }
 html[data-theme="dark"] .trainer-recent-activity .surface-head>div>p { margin:5px 0 0; color:#afc0d2; font-size:12px; }
 html[data-theme="dark"] .trainer-activity-list { display:grid; }
