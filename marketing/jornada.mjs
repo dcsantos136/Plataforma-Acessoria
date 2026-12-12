@@ -1,12 +1,5 @@
 import {offer,plans,topics,benefits,quote} from './oferta.mjs'
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
-const mobile=matchMedia('(max-width:900px)');
-function positionChat(){
- const button=$('#launch');
- if(mobile.matches)$('#menu').before(button);
- else $('#offer').before(button);
-}
-mobile.addEventListener('change',positionChat);positionChat();
 function menu(open){
  $('#nav').classList.toggle('show',open);
  $('#menu').setAttribute('aria-expanded',String(open));

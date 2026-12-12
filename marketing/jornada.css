@@ -132,7 +132,7 @@ header .btn{display:none}
 header .row{min-height:62px}
 .hero,.race #inicio>.hero{padding:40px 0}
 .actions{gap:10px}.hero .btn{padding:12px 14px}
-#launch{right:14px;bottom:max(14px,env(safe-area-inset-bottom))}
+#launch{right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom))}
 #launch img{width:52px}
 #chat{right:10px;bottom:10px;height:94dvh;width:calc(100% - 20px)}
 .board{padding:18px}.over{width:103%}
@@ -151,8 +151,6 @@ h1,h2{text-wrap:balance;letter-spacing:-.048em}
 .ai h1{font-size:clamp(36px,9.8vw,60px)}
 }
 @media(max-width:560px){
-#launch{position:static;box-shadow:none;border:0;padding:3px}
-#launch img{width:38px}
 header .actions{gap:7px}
 header #menu{padding:7px}
 #intro small a{white-space:nowrap}
@@ -179,7 +177,6 @@ nav.show{max-height:75dvh;overflow:auto}
 #resources{margin-top:28px}
 #resources li{margin-bottom:8px}
 footer a{padding:6px 0}
-@media(max-width:900px){#launch{position:static;box-shadow:none;border:0;padding:3px}#launch img{width:38px}}
 @media(max-width:560px){
 #chat{max-width:none}
 .ai .brandV{width:54px}
