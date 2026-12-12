@@ -26,7 +26,9 @@ Nunca coloque a chave em `wrangler.jsonc`, no JavaScript do cliente, em commits 
 
 A troca de provedor invalida consentimentos dados quando o Assistente usava Qwen/Cloudflare Workers AI. A migration 0028 limpa os consentimentos existentes para que cada atleta autorize novamente após ver o aviso que identifica o Google Gemini. Treinadores só podem usar contexto de atleta com vínculo ativo, consentimento renovado e confirmação por pergunta.
 
-O contexto é consultado no D1 em tempo de resposta, limitado ao atleta selecionado: até 8 execuções e 8 relatos dos últimos 90 dias, além de até 8 sessões de agenda nos próximos 14 dias. Não é indexado nem persistido junto do histórico de conversa. Confira `docs/ASSISTENTE-CONTEXTO-E-INSIGHTS.md`.
+O contexto é consultado no D1 em tempo de resposta, limitado ao atleta autorizado. A Vetra calcula resumos de 90 dias e comparações de janelas encerradas de 7 e 28 dias. O Gemini recebe os resumos e até 8 exemplos de execução, 8 relatos e 8 sessões de agenda. O modelo não consulta o banco diretamente. A Vetra não indexa nem persiste o contexto junto do histórico do chat. Confira `docs/ASSISTENTE-CONTEXTO-E-INSIGHTS.md`.
+
+Os termos do Google vinculam a classificação Paid da Gemini API a um projeto com faturamento ativo. O Google descreve retenção limitada de perguntas e respostas para segurança e obrigações legais. [Termos da Gemini API](https://aistudio.google.com/docs/terms#paid-services).
 
 ## Limites e pendências
 
