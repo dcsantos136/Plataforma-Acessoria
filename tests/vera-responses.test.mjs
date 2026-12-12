@@ -56,7 +56,7 @@ test("Vera recebe papel e página permitida sem identificar a pessoa nas instru�
   assert.equal(assistantPageLabel("calculator", "treinador(a)"), "Calculadora de corrida");
   assert.equal(assistantPageLabel("workout-detail", "atleta"), "detalhe de treino");
   const instructions = buildVeraInstructions({ role: "atleta", page: assistantPageLabel("reports", "atleta"), hasPersonalContext: false });
-  assert.match(instructions, /Você é Vera/);
+  assert.match(instructions, /Você é Vito/);
   assert.doesNotMatch(instructions, /Primeiro nome autenticado|\bAna\b/);
   assert.match(instructions, /atleta/);
   assert.match(instructions, /Minha evolução/);

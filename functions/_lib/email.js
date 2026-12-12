@@ -6,7 +6,7 @@ export function emailIsConfigured(env) {
 
 const unverifiedSender = "O remetente ainda não foi verificado no serviço de e-mail.";
 
-async function sendEmail(env, { to, from, idempotencyKey, message, errorMessage, forbiddenMessage = errorMessage }) {
+export async function sendEmail(env, { to, from, idempotencyKey, message, errorMessage, forbiddenMessage = errorMessage }) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {

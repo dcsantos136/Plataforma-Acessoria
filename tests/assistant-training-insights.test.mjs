@@ -164,3 +164,26 @@ test("o chat só envia contexto ao Gemini para pedidos autorizados e mantém dad
   assert.equal((await ask("a3", { message: "Quem é minha treinadora?", includeContext: true })).status, 200);
   assert.match(JSON.stringify(calls.at(-1).contents), /Treinadora Norte/);
 });
+
+test("Busca e atendimento respeitam sessão, vínculo e confirmação de entrega", async t=>{
+  const {env,db}=await fixture(t);
+  const {onRequest}=await import("../functions/api/discovery.js");
+  const call=(id,q,body)=>onRequest({env,request:new Request(origin+"/api/discovery?q="+encodeURIComponent(q),{
+    headers:{origin,cookie:"__Host-vetra_session="+id,"content-type":"application/json"},
+    method:body?"POST":"GET",body:JSON.stringify(body)
+  })});
+  const search=async(id,q)=>(await (await call(id,q)).json()).items;
+  assert.equal((await call("missing","")).status,401);
+  assert.equal((await search("a1","Rascunho reservado")).length,0);
+  assert.equal((await search("c1","Atleta Beta")).length,0);
+  assert.equal((await search("c1","Atleta Alfa")).length,1);
+  assert.equal((await search("a1","Treinadora Norte")).length,1);
+  assert.equal((await search("c1","outro treinador")).length,0);
+  db.exec("UPDATE trainer_athletes SET status='inactive' WHERE trainer_id='c1' AND athlete_id='a1'");
+  assert.equal((await search("c1","Atleta Alfa")).length,0);
+  const form={kind:"Problema",title:"Teste",category:"Agenda",page:"Agenda",description:"Teste local"};
+  assert.equal((await call("a1","",form)).status,503);
+  Object.assign(env,{RESEND_API_KEY:"test",EMAIL_FROM:"test@example.test"});
+  t.mock.method(globalThis,"fetch",async()=>Response.json({id:"local"}));
+  assert.equal((await (await call("a1","",form)).json()).ok,true);
+});

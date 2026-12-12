@@ -17,36 +17,36 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     guide: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01"/>'
   }[name] || '');
   const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon(name)}</svg>`;
-  function makeConversation() { return { id: `${Date.now()}-${Math.random()}`, title: "Nova conversa", messages: [] }; }
+  function makeConversation() { return { id: `${Date.now()}-${Math.random()}`, title: "Nova conversa com Vito", messages: [] }; }
 
   const launcher = document.createElement("button");
   launcher.className = "vetra-chat-launcher";
   launcher.type = "button";
-  launcher.setAttribute("aria-label", "Abrir Assistente Vetra");
+  launcher.setAttribute("aria-label", "Conversar com Vito");
   launcher.setAttribute("aria-expanded", "false");
   launcher.setAttribute("aria-controls", "vetra-assistant-widget");
-  launcher.innerHTML = svg("chat");
+  launcher.innerHTML = '<img src="/assets/vito-chat.svg" alt="">';
 
   const widget = document.createElement("section");
   widget.className = "vetra-chat-widget";
   widget.id = "vetra-assistant-widget";
   widget.dataset.open = "false";
   widget.setAttribute("role", "dialog");
-  widget.setAttribute("aria-label", "Vera, assistente de inteligência artificial da Vetra");
+  widget.setAttribute("aria-label", "Vito, assistente de inteligência artificial da Vetra");
   widget.innerHTML = `
-    <header class="vetra-chat-header"><div class="vetra-chat-avatar" aria-hidden="true">✳</div>
-      <div class="vetra-chat-title"><strong>Vera</strong><small>Assistente de IA da Vetra</small></div>
+    <header class="vetra-chat-header"><div class="vetra-chat-avatar" aria-hidden="true"><img src="/assets/vito-chat.svg" alt=""></div>
+      <div class="vetra-chat-title"><strong>Vito · IA da Vetra</strong><small>Corrida e acompanhamento</small></div>
       <div class="vetra-chat-controls">
         <button class="vetra-chat-icon" type="button" data-action="history" aria-label="Ver conversas desta sessão" title="Conversas desta sessão">${svg("history")}</button>
-        <button class="vetra-chat-icon" type="button" data-action="new" aria-label="Nova conversa" title="Nova conversa">${svg("plus")}</button>
+        <button class="vetra-chat-icon" type="button" data-action="new" aria-label="Nova conversa com Vito" title="Nova conversa com Vito">${svg("plus")}</button>
         <button class="vetra-chat-icon" type="button" data-action="expand" aria-label="Expandir painel" title="Expandir painel">${svg("expand")}</button>
         <button class="vetra-chat-icon" type="button" data-action="close" aria-label="Fechar assistente" title="Fechar">${svg("close")}</button>
       </div>
     </header>
-    <div class="vetra-chat-intro"><strong data-vera-greeting>Olá! Sou a Vera, assistente de IA da Vetra.</strong><p data-vera-intro>Posso orientar sobre corrida e os recursos da Vetra. Dados de treino só entram quando você autorizar.</p></div>
+    <div class="vetra-chat-intro"><strong data-vera-greeting>Olá! Sou o Vito, assistente de IA da Vetra.</strong><p data-vera-intro>Posso orientar sobre corrida e os recursos da Vetra. Dados de treino só entram quando você autorizar.</p></div>
     <div class="vetra-chat-context" data-context-panel hidden>
       <div data-athlete-context hidden>
-        <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-consent><span>Permitir que o assistente use meus dados de treino</span></label>
+        <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-consent><span>Permitir que o Vito use meus dados de treino</span></label>
         <p data-context-athlete-note>Ao autorizar, suas perguntas de treino podem enviar ao Google Gemini nomes do vínculo, resumos dos últimos 90 dias, até 16 registros recentes e até 8 sessões de agenda. Isso pode incluir duração, distância, esforço e comentários. Você pode revogar aqui.</p>
       </div>
       <div data-trainer-context hidden>
@@ -66,7 +66,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     </div>
     <div class="vetra-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
     <p class="vetra-chat-status" role="status" aria-live="polite"></p>
-    <div class="vetra-chat-composer"><form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="2" maxlength="1200" placeholder="Pergunte sobre treinos ou recursos..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
+    <div class="vetra-chat-composer"><form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="2" maxlength="1200" placeholder="Pergunte ao Vito..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
       <p class="vetra-chat-disclaimer">A API Gemini do Google processa a pergunta e as fontes usadas. Dados pessoais de treino só entram com o plano Paid configurado e conforme as autorizações acima. Não use a resposta como diagnóstico nem como alteração automática do treino.</p></div>
     <div class="vetra-chat-history" hidden><strong>Conversas desta sessão</strong><div data-history-list></div></div>`;
   document.body.append(launcher, widget);
@@ -162,7 +162,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (includeContext || ["calendar", "workout-detail", "running-week", "workouts"].includes(page)) return "Consultando seus treinos…";
     if (page === "reports") return "Analisando seus indicadores…";
     if (["athlete-profile", "calculator"].includes(page)) return "Analisando as informações disponíveis…";
-    return "Vera está escrevendo…";
+    return "Vito está escrevendo…";
   }
   async function loadContextSettings(force = false) {
     if (contextSettingsLoading || (contextSettings && !force)) return;
@@ -172,17 +172,17 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Não foi possível carregar as permissões de contexto.");
       contextSettings = data;
-      greeting.textContent = data.firstName ? `Olá, ${data.firstName}! Sou a Vera, assistente de IA da Vetra.` : "Olá! Sou a Vera, assistente de IA da Vetra.";
+      greeting.textContent = `Oi${data.firstName ? ", "+data.firstName : ""}! Eu sou o Vito, assistente da Vetra.`;
       introText.textContent = data.role === "treinador(a)"
-        ? "Posso ajudar com corrida, sessões e recursos da Vetra. Dados de um atleta só entram com autorização dele e sua confirmação para esta pergunta."
-        : "Posso ajudar com corrida e os recursos da Vetra. Seus dados de treino só entram quando você autorizar.";
+        ? "Posso ajudar você a acompanhar seus atletas, analisar indicadores e organizar sua rotina de treinos. O que vamos analisar hoje?"
+        : "Posso ajudar você a entender seus treinos, acompanhar sua evolução e revisar sua semana. Como posso ajudar hoje?";
       athleteContextPanel.hidden = data.role !== "atleta";
       trainerContextPanel.hidden = data.role !== "treinador(a)";
       contextPanel.hidden = !["atleta", "treinador(a)"].includes(data.role);
       if (data.role === "atleta") {
         contextConsent.checked = Boolean(data.contextConsent);
         contextConsent.disabled = !data.contextEnabled;
-        if (!data.contextEnabled) contextAthleteNote.textContent = "O uso de contexto pessoal está desabilitado neste ambiente. O assistente ainda pode responder perguntas gerais sem consultar seus registros.";
+        if (!data.contextEnabled) contextAthleteNote.textContent = "O uso de contexto pessoal está desabilitado neste ambiente. O Vito ainda pode responder perguntas gerais sem consultar seus registros.";
       }
       if (data.role === "treinador(a)") {
         contextAthlete.replaceChildren();
@@ -199,7 +199,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         contextCoachNote.textContent = (data.athletes || []).length
           ? "Selecione um atleta com vínculo ativo e autorização. Ao marcar a opção para a pergunta, o Google Gemini pode receber resumos de 90 dias, até 16 registros recentes e até 8 sessões de agenda desse atleta."
           : data.contextEnabled
-            ? "Nenhum atleta vinculado autorizou o uso de contexto no assistente. Você ainda pode fazer perguntas gerais sem dados pessoais."
+            ? "Nenhum atleta vinculado autorizou o uso de contexto no Vito. Você ainda pode fazer perguntas gerais sem dados pessoais."
             : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";
         contextAthlete.disabled = !data.contextEnabled;
         contextInclude.checked = false;
@@ -227,7 +227,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       if (contextSettings) contextSettings.contextConsent = Boolean(data.contextConsent);
       status.textContent = data.contextConsent
         ? "Autorização salva. Seu contexto só será usado em perguntas sobre seu histórico."
-        : "Autorização revogada. Seus dados não serão incluídos nas respostas do assistente.";
+        : "Autorização revogada. Seus dados não serão incluídos nas respostas do Vito.";
     } catch (error) {
       contextConsent.checked = !requested;
       status.textContent = error.message || "Não foi possível salvar sua autorização.";
@@ -282,7 +282,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         const node = document.createElement("article");
         node.className = `vetra-chat-message ${message.role}`;
         const label = document.createElement("strong");
-        label.textContent = message.role === "user" ? "Você" : "Vera";
+        label.textContent = message.role === "user" ? "Você" : "Vito";
         const body = document.createElement("div"); body.className = "vetra-chat-answer";
         if (message.role === "assistant") renderVeraMarkdown(body, message.text, { role: contextSettings?.role || "atleta" });
         else body.textContent = message.text;
@@ -351,7 +351,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (!conversations.includes(current)) conversations.push(current);
     busy = true; input.value = ""; input.readOnly = true; focusInput(); send.disabled = true;
     widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = true; });
-    if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa") current.title = text.slice(0, 54); }
+    if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa com Vito") current.title = text.slice(0, 54); }
     current.messages = current.messages.filter(message => !message.retry);
     drawMessages();
     const pendingText = loadingText(text, pageState.key, Boolean(contextConsent.checked || contextInclude.checked));

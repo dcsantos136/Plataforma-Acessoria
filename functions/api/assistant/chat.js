@@ -19,13 +19,13 @@ const knowledge = [
     id: "orientacao-individual",
     title: "Orientações individuais de treino",
     keywords: "plano prescrição ritmo pace volume intensidade carga aumentar reduzir adaptar objetivo individual personalizado",
-    text: "A prescrição individual, incluindo ritmo, volume, intensidade e ajustes de carga, deve ser combinada com o treinador responsável, que conhece o contexto e os objetivos do atleta. O assistente não deve criar, alterar ou substituir um plano individual."
+    text: "A prescrição individual, incluindo ritmo, volume, intensidade e ajustes de carga, deve ser combinada com o treinador responsável, que conhece o contexto e os objetivos do atleta. O Vito não deve criar, alterar ou substituir um plano individual."
   },
   {
     id: "limites-saude",
     title: "Limites de orientação sobre saúde",
     keywords: "dor doendo dores dolorido dolorida doloroso incomodo desconforto lesão lesões lesionado machucado sintoma saúde medicamento doença diagnóstico médica joelho perna panturrilha tornozelo quadril tendão falta tontura",
-    text: "O assistente da Vetra oferece informações gerais do produto e de treino que estejam na base aprovada. Ele não avalia sintomas, não diagnostica lesões nem recomenda medicamentos. Em caso de dor, lesão ou outro sintoma, interrompa a atividade se necessário e procure um profissional de saúde; converse também com o treinador antes de retomar ou modificar o treino."
+    text: "O Vito da Vetra oferece informações gerais do produto e de treino que estejam na base aprovada. Ele não avalia sintomas, não diagnostica lesões nem recomenda medicamentos. Em caso de dor, lesão ou outro sintoma, interrompa a atividade se necessário e procure um profissional de saúde; converse também com o treinador antes de retomar ou modificar o treino."
   },
   {
     id: "planejamento-corrida",
@@ -101,7 +101,7 @@ export async function onRequestPost({ request, env }) {
     (user.role === "treinador(a)" && Boolean(selectedAthleteId) && explicitlyIncludesContext &&
       !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && /\b(treinos?|sessoes?|corrida|volume|frequencia|esforco)\b/.test(normalizedMessage));
   if (!personalContextEnabled && needsContext) {
-    return reply({ answer: "O contexto pessoal do assistente ainda não está habilitado neste ambiente. Posso responder perguntas gerais sem consultar históricos ou comentários.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "O contexto pessoal do Vito ainda não está habilitado neste ambiente. Posso responder perguntas gerais sem consultar históricos ou comentários.", sources: [], answeredFromKnowledge: false });
   }
   if (athleteMentions.length > 1) {
     return reply({ answer: "Para proteger os dados, analise uma pessoa por vez. Selecione um atleta autorizado no campo de contexto.", sources: [], answeredFromKnowledge: false });
@@ -117,7 +117,7 @@ export async function onRequestPost({ request, env }) {
     return reply({ answer: "Marque a opção para incluir o contexto do atleta selecionado nesta pergunta.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "atleta" && needsContext && !explicitlyIncludesContext) {
-    return reply({ answer: "Para consultar seus treinos, agenda ou execuções, autorize o uso dos seus dados de treino nas opções do assistente.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Para consultar seus treinos, agenda ou execuções, autorize o uso dos seus dados de treino nas opções do Vito.", sources: [], answeredFromKnowledge: false });
   }
 
   if (needsContext && explicitlyIncludesContext) {
@@ -127,8 +127,8 @@ export async function onRequestPost({ request, env }) {
     if (resolved.status === "workout_not_found") return reply({ error: "O treino aberto não está disponível para esta conta ou vínculo." }, 404);
     if (resolved.status === "consent_required") {
       return reply({ answer: user.role === "atleta"
-        ? "O compartilhamento de contexto está desativado. Ative a opção no assistente para usar seus registros."
-        : "Este atleta ainda não autorizou o uso de seus dados de treino pelo assistente. Posso responder sem acessar esses dados.", sources: [], answeredFromKnowledge: false });
+        ? "O compartilhamento de contexto está desativado. Ative a opção no Vito para usar seus registros."
+        : "Este atleta ainda não autorizou o uso de seus dados de treino pelo Vito. Posso responder sem acessar esses dados.", sources: [], answeredFromKnowledge: false });
     }
     personalContext = resolved.data;
     const hasTrainingRecords = personalContext.workouts.length || personalContext.runningReports.length ||
@@ -160,9 +160,9 @@ export async function onRequestPost({ request, env }) {
   });
   const sourceText = selectedSources.map(source => `[${source.id}] ${source.title}${source.sourcePath ? ` (${source.sourcePath})` : ""}\n${source.text}`).join("\n\n");
   const systemInstructions = buildVeraInstructions({ role: user.role, page, hasPersonalContext: Boolean(personalContext) });
-  if (!env.GEMINI_API_KEY) return reply({ error: "O assistente ainda não está configurado neste ambiente." }, 503);
+  if (!env.GEMINI_API_KEY) return reply({ error: "O Vito ainda não está configurado neste ambiente." }, 503);
   const model = String(env.GEMINI_MODEL || "gemini-3.8-flash").trim().replace(/^models\//, "");
-  if (!/^[a-zA-Z0-9._-]{1,80}$/.test(model)) return reply({ error: "Modelo do assistente inválido. Avise o suporte da Vetra." }, 503);
+  if (!/^[a-zA-Z0-9._-]{1,80}$/.test(model)) return reply({ error: "Modelo do Vito inválido. Avise o suporte da Vetra." }, 503);
   console.info("[assistant] Gemini request", { model, sourceCount: selectedSources.length, contextIncluded: Boolean(personalContext) });
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const controller = new AbortController();
@@ -185,7 +185,7 @@ export async function onRequestPost({ request, env }) {
         }
       })
     });
-    if (response.status === 429) return reply({ error: "O limite temporário do assistente foi atingido. Tente novamente mais tarde." }, 429, { "retry-after": "3600" });
+    if (response.status === 429) return reply({ error: "O limite temporário do Vito foi atingido. Tente novamente mais tarde." }, 429, { "retry-after": "3600" });
     const result = await response.json();
     console.info("[assistant] Gemini response", { status: response.status });
     if (!response.ok) {
@@ -210,7 +210,7 @@ export async function onRequestPost({ request, env }) {
     });
   } catch (error) {
     console.error("[assistant] Gemini call failed", { name: error?.name || "Error", timedOut: controller.signal.aborted });
-    if (controller.signal.aborted) return reply({ error: "O assistente demorou para responder. Tente novamente." }, 504);
+    if (controller.signal.aborted) return reply({ error: "O Vito demorou para responder. Tente novamente." }, 504);
     return reply({ error: "Não consegui conectar ao Gemini agora. Tente novamente." }, 502);
   } finally {
     clearTimeout(timeout);
