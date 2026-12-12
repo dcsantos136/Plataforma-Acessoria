@@ -80,8 +80,18 @@ body[data-page=dashboard] .panel-stat .stat-foot{grid-column:1/-1}
 @media(max-width:820px){.electric-grid{grid-template-columns:minmax(0,1fr);gap:10px}.return-banner{padding:14px}body[data-page=dashboard] .panel-indicators .stats-grid{gap:10px}body[data-page=dashboard] .panel-stat .stat-icon{width:26px;height:26px}body[data-page=dashboard] .panel-stat .stat-value{font-size:24px}}
 @media(max-width:360px){body[data-page=dashboard] .panel-stat .stat-icon{display:none}}
 
-@media(max-width:760px){
- body:has(.task-navigation-mobile) .vetra-chat-launcher{bottom:calc(10px + env(safe-area-inset-bottom));translate:none!important;z-index:26}
- #mobile-task-nav .task-navigation-mobile,body[data-role=trainer] #sidebar:not(.open){padding-right:72px!important;min-height:calc(72px + env(safe-area-inset-bottom))}
+@media(max-width:820px){
+ body[data-app-view=app]{--vito-nav:0px}
+ body[data-role=trainer]{--vito-nav:72px}
+ body[data-app-view=app] .vetra-chat-launcher{
+  position:fixed;right:calc(14px + env(safe-area-inset-right));
+  bottom:calc(var(--vito-nav) + 14px + env(safe-area-inset-bottom));
+  translate:none!important;transform:none;box-shadow:0 5px 18px #071d3966;border:2px solid white
+ }
+ body[data-app-view=app] #page-content{padding-bottom:calc(var(--vito-nav) + 80px + env(safe-area-inset-bottom))}
  body:has(#sidebar.open) .vetra-chat-launcher,body:has(dialog[open]) .vetra-chat-launcher{visibility:hidden}
+}
+@media(max-width:760px){
+ body:has(.task-navigation-mobile){--vito-nav:72px}
+ #mobile-task-nav .task-navigation-mobile,body[data-role=trainer] #sidebar:not(.open){min-height:calc(var(--vito-nav) + env(safe-area-inset-bottom))}
 }
