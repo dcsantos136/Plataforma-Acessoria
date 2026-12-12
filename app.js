@@ -34,6 +34,13 @@ function showAppView(view) {
   $("#auth-view").hidden = view !== "auth";
   $("#coach-view").hidden = view !== "app";
   $("#password-reset-view").hidden = view !== "reset";
+  const themeToggle = $("#theme-toggle");
+  if (themeToggle) themeToggle.hidden = view === "auth";
+  if (view === "auth") {
+    document.documentElement.dataset.theme = "dark";
+  } else if (view === "app") {
+    try { document.documentElement.dataset.theme = localStorage.getItem("vetra_theme") === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }
+  }
   document.body.dataset.appView = view;
   if (completingStartup) $("#app-transition-status").textContent = "Página carregada.";
 }

@@ -1,4 +1,5 @@
 :root{--electric:#1552E8;--hover:#103DBB;--highlight:#94B8FF;--night:#102A43;--success:#007656;--ai:#7134D4;--blue:var(--electric);--ink:var(--night);--soft:#E7EEFF;--mint:var(--highlight);--disabled:#DCE4EF}
+body[data-app-view=auth] #theme-toggle{display:none!important}
 html[data-theme=dark]{--page:#0C1B2A;--surface:#14283B;--card:var(--surface);--soft:#203A53;--ink:#E5EDF7;--muted:#AFC0D2;--line:#38536C;--blue:var(--highlight);--disabled:var(--soft)}
 body[data-app-view=app] .workspace .topbar{display:flex;align-items:center;gap:14px;padding:13px 3%;background:var(--surface);height:auto;overflow:visible;position:sticky;top:0;z-index:15}
 .topbar :is(.crumb,.today-label){display:none!important}
