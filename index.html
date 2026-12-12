@@ -2,23 +2,64 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102A43">
-<title>Vetra — Treino com direção</title><meta name="description" content="Organize os treinos da assessoria, acompanhe os registros dos atletas e responda no contexto da sessão."><link rel="icon" href="/marketing/assets/vetra-simbolo-salvia.svg">
+<title>Vetra — Treino com direção</title><meta name="description" content="Organize os treinos da assessoria, acompanhe os registros dos atletas e responda no contexto da sessão."><link rel="icon" href="/assets/vetra-pwa.svg">
 <style>#legacy-app-loading{display:none}.app-redirecting body>:not(#legacy-app-loading){display:none!important}.app-redirecting #legacy-app-loading{display:block;margin:2rem;text-align:center}</style>
-<script>(()=>{const f=location.hash.slice(1),r=f.split('?')[0],routes=['dashboard','administration','athletes','workouts','calendar','feedback','reports','integrations','profile','settings','indicator','coaches','athlete-profile','records','notifications','login','signup'];if(!f.startsWith('convite=')&&!f.startsWith('confirmar-email=')&&!routes.includes(r))return;document.documentElement.classList.add('app-redirecting');location.replace('/app.html'+location.search+location.hash)})();</script>
-<link rel="stylesheet" href="/marketing/assets/fonts.css"><link rel="stylesheet" href="/marketing/assets/identidade-vetra.css"><link rel="stylesheet" href="/marketing/landing-ritmo.css"><script defer src="/marketing/site.js"></script>
+<script>(()=>{const f=location.hash.slice(1),r=f.split('?')[0],routes=['dashboard','administration','athletes','workouts','calendar','feedback','reports','integrations','profile','settings','indicator','coaches','athlete-profile','records','notifications','login','signup'];if(!f.startsWith('redefinir-senha=')&&!f.startsWith('convite=')&&!f.startsWith('confirmar-email=')&&!routes.includes(r))return;document.documentElement.classList.add('app-redirecting');location.replace('/app.html'+location.search+location.hash)})();</script>
+<link rel="stylesheet" href="/marketing/jornada.css">
+<script type="module" src="/marketing/jornada.mjs"></script>
 </head>
-<body><p id="legacy-app-loading" role="status">Carregando a Vetra…</p><a class="skip" href="#conteudo">Ir para o conteúdo</a>
-<header class="header"><div class="wrap nav"><a href="/" aria-label="Vetra, início"><img src="/marketing/assets/vetra-logo-salvia.svg" width="150" height="38" alt="Vetra"></a><nav aria-label="Navegação principal"><a href="#plataforma">Plataforma</a><a href="#como-funciona">Como funciona</a><a href="#duvidas">Dúvidas</a></nav><a class="login" href="/app.html#login">Entrar</a><a class="button nav-cta" href="#plataforma">Conhecer a plataforma</a></div></header>
-<main id="conteudo">
-<section class="hero"><div class="wrap hero-grid"><div class="hero-copy"><p class="eyebrow">GESTÃO DE TREINOS PARA ASSESSORIAS</p><h1>Sua assessoria<br>no ritmo de <em>cada atleta.</em></h1><p class="lead">Organize a semana, acompanhe os registros e devolva contexto ao treino.</p><div class="actions"><button class="button primary" type="button" data-open-demo>Conhecer o fluxo</button><a class="button outline" href="#plataforma">Ver recursos</a></div><p class="hero-note">Para treinadores e atletas, no mesmo ciclo.</p></div>
-<figure class="agenda" aria-labelledby="agenda-title"><figcaption class="sample-label">PRÉVIA ILUSTRATIVA · SEM DADOS REAIS</figcaption><div class="agenda-top"><span>Visão da semana</span><span class="tag">Agenda</span></div><h2 id="agenda-title">Treinos da semana</h2><p class="muted">Exemplo de organização da agenda</p><div class="agenda-row"><span class="day">SEG</span><span><b>Treino publicado</b><small>Corrida · detalhes do treino</small></span><span class="state">Aguardando registro</span></div><div class="agenda-row"><span class="day">QUA</span><span><b>Registro recebido</b><small>Execução vinculada à sessão</small></span><span class="state done">Concluído</span></div><div class="agenda-row"><span class="day">SÁB</span><span><b>Retorno do treinador</b><small>Feedback no contexto do treino</small></span><span class="state">Disponível</span></div><p class="agenda-caption">Ilustração de interface. Não representa uma assessoria ou atleta real.</p></figure></div></section>
-<section class="cycle wrap" aria-label="Ciclo da assessoria"><p>O ciclo da assessoria, conectado</p><span>Prescrever</span><i aria-hidden="true">→</i><span>Acompanhar registros</span><i aria-hidden="true">→</i><span>Responder</span></section>
-<section class="section wrap" id="plataforma"><div class="section-head"><p class="eyebrow">PLATAFORMA</p><h2>Da agenda à devolutiva, no contexto do treino.</h2><p>Recursos para acompanhar o trabalho da assessoria e os registros da semana.</p></div><div class="cards three"><article><span class="icon" aria-hidden="true">↗</span><h3>Planejar</h3><p>Organize a agenda e publique treinos para atletas vinculados.</p></article><article><span class="icon" aria-hidden="true">◷</span><h3>Acompanhar</h3><p>Consulte os registros enviados e veja o que aguarda revisão.</p></article><article><span class="icon" aria-hidden="true">↳</span><h3>Responder</h3><p>Envie feedback ligado à sessão registrada pelo atleta.</p></article></div></section>
-<section class="product"><div class="wrap product-grid"><div><p class="eyebrow">UMA VISÃO COMPARTILHADA</p><h2>A semana vista por quem orienta e por quem treina.</h2><p>A agenda aproxima prescrição, execução e retorno. As informações disponíveis dependem do vínculo e dos registros da conta.</p></div><div class="mini-agenda" role="img" aria-label="Exemplo ilustrativo da agenda: treino publicado, registro recebido e retorno do treinador"><div><b>Agenda de treinos</b><span>Exemplo ilustrativo</span></div><p><b>Treino publicado</b><span>Na agenda do atleta</span></p><p><b>Execução registrada</b><span>Vinculada à sessão</span></p><p><b>Feedback enviado</b><span>Disponível no treino</span></p></div></div></section>
-<section class="section wrap" id="para-quem"><div class="section-head"><p class="eyebrow">PARA CADA PAPEL</p><h2>O mesmo ciclo, com recursos para cada pessoa.</h2></div><div class="cards two"><article><h3>Para treinadores</h3><p>Organize prescrições, consulte atletas vinculados e acompanhe os registros e as devolutivas da turma.</p><a href="/app.html#login">Acessar a Vetra <span aria-hidden="true">→</span></a></article><article><h3>Para atletas</h3><p>Consulte os treinos publicados, registre a execução e veja o retorno do treinador.</p><a href="/app.html#login">Acessar a Vetra <span aria-hidden="true">→</span></a></article></div></section>
-<section class="how"><div class="wrap section"><div class="section-head"><p class="eyebrow">COMO FUNCIONA</p><h2>Comece pelo treino. Continue pelo acompanhamento.</h2></div><div class="cards three"><article><b class="number">01</b><h3>Acesse seu espaço</h3><p>Entre com seu perfil e consulte o ambiente disponível.</p></article><article><b class="number">02</b><h3>Organize a semana</h3><p>O treinador publica e o atleta encontra os treinos na agenda.</p></article><article><b class="number">03</b><h3>Acompanhe os retornos</h3><p>Os registros ficam disponíveis para revisão e resposta.</p></article></div></div></section>
-<section class="section wrap faq" id="duvidas"><div class="section-head"><p class="eyebrow">DÚVIDAS</p><h2>Antes de começar.</h2></div><details><summary>Para quem é a Vetra?</summary><p>Para assessorias esportivas que acompanham treinos e querem aproximar prescrição, registro do atleta e retorno do treinador.</p></details><details><summary>O atleta precisa instalar um aplicativo?</summary><p>A Vetra pode ser acessada pela experiência web. A disponibilidade de instalação depende do dispositivo e navegador.</p></details><details><summary>Como o atleta chega à assessoria?</summary><p>O treinador pode convidar o atleta. O vínculo depende do aceite e das opções de compartilhamento do perfil.</p></details><details><summary>Como conhecer a plataforma?</summary><p>Use “Conhecer o fluxo” para percorrer a demonstração ilustrativa nesta página ou acesse a plataforma pela tela de login.</p></details></section>
-<section class="closing"><div class="wrap closing-inner"><div><p class="eyebrow">VETRA · TREINO COM DIREÇÃO</p><h2>Acompanhe com direção.</h2><p>Conheça o ciclo de prescrição, registro e feedback da Vetra.</p></div><a class="button primary" href="/app.html#login">Acessar a Vetra</a></div></section>
-</main><footer class="footer"><div class="wrap footer-inner"><a href="/" aria-label="Vetra, voltar ao início"><img src="/marketing/assets/vetra-logo-salvia.svg" width="135" height="34" alt="Vetra"></a><p>Plataforma para assessorias esportivas em validação.</p><a href="/app.html#login">Entrar</a><a href="/privacidade">Privacidade</a><a href="#conteudo">Voltar ao topo ↑</a></div></footer>
-<dialog class="demo-dialog" id="demo" aria-labelledby="demo-title"><div class="demo-content"><button type="button" class="close" data-close-demo aria-label="Fechar demonstração">×</button><p class="eyebrow">Demonstração · Dados fictícios</p><h2 id="demo-title" tabindex="-1">Da publicação ao feedback</h2><div id="demo-stage"></div><p id="demo-announcement" class="visually-hidden" role="status"></p></div></dialog>
+<body class="ai"><p id="legacy-app-loading" role="status">Carregando a Vetra…</p>
+<header><div class="wrap row">
+<a class="brand" href="#inicio"><img src="/assets/icon-192.png" alt="">vetra</a>
+<nav id="nav"><a href="#vito">Conheça o Vito</a><a href="#plataforma">Plataforma</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav>
+<div class="actions"><a href="/app.html#login">Entrar</a><a class="btn" href="#planos">Ver planos</a><button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu">☰</button></div>
+</div></header>
+<main id="inicio">
+<section class="hero dark"><div id="intro" class="wrap split">
+<img class="brandV" alt="" src="/assets/vito-chat.svg"><span class="kicker">Vito · A IA da Vetra</span>
+<h1>O que você quer saber <em>antes do próximo treino?</em></h1>
+<p>Na Vetra, você prescreve, acompanha e dá retorno aos atletas. O Vito reúne os registros da semana para ajudar na conversa. Escolha uma pergunta para ver a demonstração.</p>
+<button class="ask" data-chat aria-label="Ver exemplo de conversa com o Vito"><span>Como a Vetra pode ajudar minha assessoria?</span><strong aria-hidden="true">↑</strong></button>
+<div class="chips"><button data-question>O que o Vito faz?</button>
+<button data-question>Como prescrever?</button>
+<button data-question>Quanto custam 30 atletas?</button>
+</div>
+<small>Conversa de demonstração · <a href="#vito"><u>Ver exemplo de uma semana ↓</u></a></small>
+</div></section>
+<section class="vito dark block" id="vito"><div class="wrap split">
+<div class="copy"><span class="kicker">Vito · Inteligência artificial da Vetra</span><h2>Veja o Vito <em>em ação.</em></h2>
+<p>O Vito ajuda a entender os blocos do treino e a resumir os registros disponíveis. Com a autorização do atleta, o treinador pode consultar o histórico antes de dar um retorno.</p>
+<button class="btn" data-chat><img src="/assets/vito-chat.svg" alt="">Ver conversa de exemplo</button>
+</div>
+<div class="box conversation"><div class="tiny"><img src="/assets/vito-chat.svg" alt=""><b>Vito</b><small>Exemplo no app</small></div><div class="reply mine">Como foi a semana da Ana?</div>
+<div class="reply">Ana concluiu <b>2 dos 3 treinos</b>. Foram 12 km em 1h18.<div class="line row">Terça · Corrida leve <b>5 km · 34 min</b></div><div class="line row">Quinta · Intervalado <b>7 km · 44 min</b></div>Domingo tem uma corrida leve de 30 minutos na agenda.</div>
+<small>Dados fictícios · Agenda e registros de 7 a 13 de dezembro</small></div>
+</div></section>
+<section id="plataforma" class="block"><div class="wrap split">
+<div class="copy"><span class="kicker">Por dentro da Vetra</span><h2 id="headline">Uma semana de treinos, do plano ao retorno.</h2>
+<p>Selecione uma etapa para ver o que o treinador e o atleta encontram na plataforma.</p>
+<div class="tabs"><button>Planejar a semana <span>→</span></button><button>Registrar a corrida <span>→</span></button><button>Responder ao atleta <span>→</span></button></div></div>
+<div class="demo"><div class="box shadow" aria-live="polite" id="step"></div></div>
+</div><details class="wrap" id="resources"><summary>Conheça os recursos da plataforma</summary><ul id="features"></ul></details></section>
+
+<section id="planos" class="block"><div class="wrap">
+<div class="center"><span class="kicker">Assinaturas mensais · Proposta de lançamento</span><h2>Quanto custa acompanhar sua turma?</h2>
+<p id="benefits"></p></div>
+<div class="calculator"><label for="count">Quantos atletas ativos você tem?</label><input id="count" type="number" min="1" step="1" value="20" inputmode="numeric"></div>
+<div id="estimate" role="status"></div>
+<div class="grid">
+</div></div></section>
+<section id="duvidas" class="block"><div class="wrap faq"><span class="kicker">Dúvidas frequentes</span><h2>Antes do primeiro treino</h2>
+</div></section></main>
+<footer class="dark"><div class="wrap row">
+<a class="brand" href="#inicio"><img src="/assets/icon-192.png" alt="">vetra</a><a href="/app.html#login">Entrar</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a>
+<a href="mailto:administracao@vetrafit.com.br?subject=Termos%20de%20uso">Solicitar termos de uso</a>
+<a href="/privacidade.html">Política de privacidade</a><a href="mailto:administracao@vetrafit.com.br">Suporte</a><small>© 2026 Vetra</small></div></footer>
+<button id="launch" data-chat title="Ver exemplo do Vito" aria-label="Abrir demonstração do Vito" aria-haspopup="dialog"><img alt="" src="/assets/vito-chat.svg"></button>
+<dialog id="offer" aria-labelledby="planTitle"><div class="row"><b id="planTitle">Revisar plano</b><button aria-label="Fechar" data-close>×</button></div><div id="summary"></div></dialog>
+<dialog id="chat" aria-labelledby="chatTitle">
+<div class="row"><div class="tiny"><img src="/assets/vito-chat.svg" alt=""><div><b id="chatTitle">Vito · IA da Vetra</b><br><small>Demonstração · Dados fictícios</small></div></div><button data-close aria-label="Minimizar conversa">−</button><button data-close aria-label="Fechar conversa">×</button></div>
+<div id="messages"></div>
+<div class="chips extra"><button data-question>Como funciona o período de teste?</button><button data-question>Como acompanhar a evolução dos atletas?</button></div>
+<div class="ask"><input disabled aria-label="Demonstração visual" placeholder="Conversa disponível no app"><span aria-hidden="true">↑</span></div></dialog>
 </body></html>
