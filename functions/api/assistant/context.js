@@ -4,14 +4,15 @@ export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env);
   if (error) return error;
   const contextEnabled = env.ASSISTANT_PERSONAL_CONTEXT_ENABLED === "true" && env.GEMINI_DATA_TIER === "paid";
+  const firstName = String(user.name || "").trim().split(/\s+/)[0] || "";
   if (user.role === "atleta") {
-    if (!contextEnabled) return reply({ role: user.role, contextConsent: false, contextEnabled: false });
+    if (!contextEnabled) return reply({ role: user.role, firstName, contextConsent: false, contextEnabled: false });
     const profile = await env.DB.prepare("SELECT assistant_context_consent_at FROM athlete_profiles WHERE user_id=?")
       .bind(user.user_id).first();
-    return reply({ role: user.role, contextConsent: Boolean(profile?.assistant_context_consent_at), contextEnabled: true });
+    return reply({ role: user.role, firstName, contextConsent: Boolean(profile?.assistant_context_consent_at), contextEnabled: true });
   }
   if (user.role !== "treinador(a)") return reply({ error: "Acesso não autorizado." }, 403);
-  if (!contextEnabled) return reply({ role: user.role, athletes: [], contextEnabled: false });
+  if (!contextEnabled) return reply({ role: user.role, firstName, athletes: [], contextEnabled: false });
 
   const athletes = await env.DB.prepare(`SELECT u.id,u.name
     FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id
@@ -20,7 +21,7 @@ export async function onRequestGet({ request, env }) {
       AND EXISTS (SELECT 1 FROM assessment_trainers member
         WHERE member.trainer_id=ta.trainer_id AND member.status='active')
     ORDER BY u.name COLLATE NOCASE LIMIT 200`).bind(user.user_id).all();
-  return reply({ role: user.role, athletes: athletes.results || [], contextEnabled: true });
+  return reply({ role: user.role, firstName, athletes: athletes.results || [], contextEnabled: true });
 }
 
 export async function onRequestPost({ request, env }) {
