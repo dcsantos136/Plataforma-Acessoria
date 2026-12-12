@@ -9,10 +9,13 @@ test("tema escuro cobre acesso e os componentes reais dos dois painéis", () => 
   const app = read("../app.js");
   const styles = read("../assets/ritmo-cobalto-app.css");
   const dashboardStyles = read("../styles.css");
+  const serviceWorker = read("../sw.js");
 
   assert.match(html, /id="theme-toggle"/);
   assert.match(html, /styles\.css\?v=dark-layout-v1/);
-  assert.match(html, /ritmo-cobalto-app\.css\?v=dark-layout-v1/);
+  const themeAsset = html.match(/href="(assets\/ritmo-cobalto-app\.css\?v=[^"]+)"/)?.[1];
+  assert.ok(themeAsset);
+  assert.ok(serviceWorker.includes(`"/${themeAsset}"`));
   assert.match(html, /id="auth-form"/);
   assert.match(html, /id="forgot-password"/);
   assert.match(html, /data-provider="google"/);
@@ -35,6 +38,9 @@ test("tema escuro cobre acesso e os componentes reais dos dois painéis", () => 
     '.panel-context',
     '.panel-person',
     '.panel-quick-nav',
+    '.sidebar',
+    '.records-group > header h2',
+    '.shortcut-card',
     '.trainer-week-banner',
     '.next-action.feedback-action',
     '.focus-item',
