@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import { sha256 } from "../functions/_lib/auth.js";
+import { loadAuthorizedAssistantContext } from "../functions/_lib/assistant-context.js";
+import { panelToday, shiftPanelDate } from "../functions/_lib/panel.js";
+import { onRequestPost } from "../functions/api/assistant/chat.js";
+
+const root = new URL("../", import.meta.url);
+const origin = "https://vetra.test";
+const today = panelToday();
+const day = offset => shiftPanelDate(today, offset);
+
+async function fixture(t) {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec("PRAGMA foreign_keys=ON");
+  const migrations = readdirSync(new URL("migrations/", root)).filter(name => name.endsWith(".sql")).sort();
+  for (const file of ["api/migrations/0001_create_users.sql", ...migrations.map(name => "migrations/" + name)]) {
+    db.exec(readFileSync(new URL(file, root), "utf8"));
+  }
+
+  const addUser = db.prepare("INSERT INTO users(id,name,email,email_normalized,role,password_salt,password_hash,terms_accepted_at) VALUES (?,?,?,?,?,'','','')");
+  for (const [id, name, role] of [
+    ["c1", "Treinadora Norte", "treinador(a)"], ["c2", "Treinador Sul", "treinador(a)"],
+    ["a1", "Atleta Alfa", "atleta"], ["a2", "Atleta Beta", "atleta"], ["a3", "Atleta Gama", "atleta"],
+  ]) {
+    addUser.run(id, name, id + "@example.test", id + "@example.test", role);
+    db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,'2099-01-01')").run(await sha256(id), id);
+  }
+  db.exec(`
+    INSERT INTO assessments(id,name,owner_user_id) VALUES('team-a','Equipe A','c1'),('team-b','Equipe B','c2');
+    INSERT INTO assessment_trainers(assessment_id,trainer_id) VALUES('team-a','c1'),('team-b','c2');
+    INSERT INTO trainer_athletes(trainer_id,athlete_id,is_primary) VALUES('c1','a1',1),('c2','a1',0),('c2','a2',1),('c1','a3',1);
+    UPDATE athlete_profiles SET assistant_context_consent_at='yes',health_notes='CAMPOSENSIVEL' WHERE user_id IN ('a1','a2');
+  `);
+  const addWorkout = db.prepare(`INSERT INTO workouts(id,trainer_id,athlete_id,workout_date,title,status,execution_outcome,
+    prescription,prescribed_duration_minutes,prescribed_distance_km,recorded_duration_minutes,recorded_distance_km)
+    VALUES(?,?,?,?,?,?,?,'Bloco de corrida',60,10,?,?)`);
+  for (let i = 1; i <= 10; i += 1) {
+    addWorkout.run("run"+i,"c1","a1",day(-i),"Corrida "+i,"completed",i === 2 ? "partial" : "completed",i === 1 ? null : 30,i === 1 ? null : 5);
+  }
+  addWorkout.run("missed","c1","a1",day(-3),"Sem execução","missed","missed",null,null);
+  addWorkout.run("draft","c1","a1",day(2),"Rascunho reservado","planned",null,null,null);
+  addWorkout.run("future","c1","a1",day(2),"Treino de amanhã","released",null,null,null);
+  addWorkout.run("canceled","c1","a1",day(-1),"Treino cancelado","completed","completed",30,999);
+  db.exec(`UPDATE workouts SET cancelled_at='yes' WHERE id='canceled';
+    INSERT INTO device_activities(id,user_id,provider,provider_activity_id,title,started_at,duration_seconds,distance_meters,linked_workout_id)
+    VALUES('watch','a1','strava','one','Atividade ligada','2026-01-01',1860,6000,'run1');
+    INSERT INTO workout_feedback(id,workout_id,athlete_id,body,effort)
+    VALUES('private-feedback','run1','a1','Senti dor. contato pessoa@example.test',8);
+  `);
+  addWorkout.run("other-coach","c2","a1",day(-2),"Treino de outro treinador","completed","completed",40,7);
+  addWorkout.run("other-athlete","c2","a2",day(-2),"PAINELDEOUTROATLETA","completed","completed",90,17);
+
+  const week = day(-10);
+  db.prepare(`INSERT INTO running_assessments(id,trainer_id,athlete_id,test_type,test_date,distance_meters,
+    elapsed_seconds,average_pace_seconds_per_km) VALUES('assessment','c1','a1','teste',?,5000,1800,360)`).run(week);
+  db.exec(`INSERT INTO running_week_drafts(id,trainer_id,athlete_id,assessment_id,payload_json)
+    VALUES('week-draft','c1','a1','assessment','{}')`);
+  for (const [version, outcome] of [[1,"missed"],[2,"completed"]]) {
+    db.prepare(`INSERT INTO running_publications(id,trainer_id,athlete_id,draft_id,assessment_id,version,week_start,objective,weekly_frequency,
+      available_days_json,snapshot_json,review_confirmed_by,review_confirmed_at,published_at)
+      VALUES(?,'c1','a1','week-draft','assessment',?,?,'Treino semanal',1,'[]','{}','c1','yes','yes')`).run("pub"+version,version,week);
+    db.prepare(`INSERT INTO running_publication_sessions(id,publication_id,trainer_id,athlete_id,workout_date,position,
+      session_type,title,duration_minutes,intensity_type,intensity_text)
+      VALUES(?,?,'c1','a1',?,0,'easy','Sessão da Calculadora',60,'text','leve')`).run("session"+version,"pub"+version,week);
+    db.prepare(`INSERT INTO running_session_reports(id,session_id,athlete_id,outcome,effort)
+      VALUES(?,?,'a1',?,6)`).run("report"+version,"session"+version,outcome);
+  }
+
+  const DB = {
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      return { bind(...params) { return {
+        first: () => statement.get(...params),
+        all: () => ({ results: statement.all(...params) }),
+        run: () => ({ meta: statement.run(...params) })
+      }; } };
+    }
+  };
+  return { db, env: { DB, APP_BASE_URL: origin, GEMINI_API_KEY: "test", ASSISTANT_PERSONAL_CONTEXT_ENABLED: "true", GEMINI_DATA_TIER: "paid" } };
+}
+
+test("resumos usam todo o histórico autorizado e distinguem prescrição, execução e ausência de medida", async t => {
+  const { env } = await fixture(t);
+  const trainer = { user_id: "c1", name: "Treinadora Norte", role: "treinador(a)" };
+  const { status, data } = await loadAuthorizedAssistantContext(env, trainer, "a1", "run2");
+  assert.equal(status, "ok");
+  assert.equal(data.workouts.length, 8);
+  assert.equal(data.runningReports.length, 1);
+  assert.equal(data.runningReports[0].prescribedDurationMinutes, 60);
+  assert.equal(data.runningReports[0].actualDurationMinutes, null);
+  assert.equal(data.focusedWorkout.prescribedDurationMinutes, 60);
+  assert.equal(data.focusedWorkout.actualDurationMinutes, 30);
+  assert.equal(data.focusedWorkout.outcome, "partial");
+  assert.equal(data.workouts[0].trainerName, trainer.name);
+  assert.equal(data.workouts[0].comment, "[comentário omitido por segurança]");
+  assert.deepEqual(data.history.fullPeriod, {
+    start: day(-89), end: today, completed: 10, partial: 1, missed: 1, replaced: 0,
+    actualDurationMinutes: { total: 301, measured: 10 }, actualDistanceKm: { total: 51, measured: 10 },
+    effort: { mean: 7, measured: 2 },
+  });
+  assert.equal(data.history.lastSevenCompletedDays.completed, 6);
+  assert.equal(data.history.previousSevenDays.completed, 4);
+  assert.ok(data.agenda.some(item => item.status === "rascunho do treinador"));
+
+  const athlete = { user_id: "a1", role: "atleta" };
+  const own = await loadAuthorizedAssistantContext(env, athlete, "a1");
+  assert.equal(own.data.history.fullPeriod.completed, 11);
+  assert.ok(own.data.agenda.every(item => item.status === "publicado"));
+  assert.equal((await loadAuthorizedAssistantContext(env, athlete, "a1", "draft")).status, "workout_not_found");
+  assert.equal((await loadAuthorizedAssistantContext(env, trainer, "a1", "other-coach")).status, "workout_not_found");
+});
+
+test("o chat só envia contexto ao Gemini para pedidos autorizados e mantém dados separados das instruções", async t => {
+  const { db, env } = await fixture(t);
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.match(String(url), /^https:\/\/generativelanguage\.googleapis\.com\//);
+    calls.push(JSON.parse(options.body));
+    return Response.json({ candidates: [{ content: { parts: [{ text: "Resposta simulada" }] } }] });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const ask = (id, data, overrides) => onRequestPost({
+    env: { ...env, ...overrides },
+    request: new Request(origin + "/api/assistant/chat", {
+      method: "POST", headers: { origin, cookie: "__Host-vetra_session=" + id, "content-type": "application/json" },
+      body: JSON.stringify(data)
+    })
+  });
+  const question = { message: "Quantos km corri? Compare meus registros de 01/12/2026 a 07/12/2026.", includeContext: true };
+  const response = await ask("a1", question);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.match(result.analysisPeriod, /Histórico: \d{2}\/\d{2}\/\d{4} a \d{2}\/\d{2}\/\d{4}\. Agenda:/);
+  assert.equal(result.contextWasTruncated, true);
+  const payload = JSON.stringify(calls[0].contents);
+  assert.match(payload, /actualDistanceKm/);
+  assert.match(payload, /Treinadora Norte/);
+  assert.doesNotMatch(payload, /PAINELDEOUTROATLETA|CAMPOSENSIVEL|pessoa@example.test/);
+  assert.doesNotMatch(JSON.stringify(calls[0].systemInstruction), /Atleta Alfa|Treinadora Norte/);
+
+  assert.equal((await ask("c1", { message: "Compare as execuções", includeContext: true, athleteId: "a1" })).status, 200);
+  assert.doesNotMatch(JSON.stringify(calls[1].contents), /Treinador Sul|PAINELDEOUTROATLETA/);
+  assert.equal((await ask("c1", { message: "Compare as execuções", includeContext: true, athleteId: "a2" })).status, 404);
+  assert.equal((await ask("a1", { ...question, athleteId: "a2" })).status, 403);
+  assert.match((await (await ask("c1", { message: "Compare as execuções", athleteId: "a1" })).json()).answer, /Marque a opção/);
+  assert.match((await (await ask("c1", { message: "Compare as execuções", includeContext: true, athleteId: "a3" })).json()).answer, /ainda não autorizou/);
+  assert.match((await (await ask("a1", question, { GEMINI_DATA_TIER: "free" })).json()).answer, /ainda não está habilitado/);
+  db.exec("UPDATE trainer_athletes SET status='inactive' WHERE trainer_id='c1' AND athlete_id='a1'");
+  assert.equal((await ask("c1", { message: "Compare as execuções", includeContext: true, athleteId: "a1" })).status, 404);
+  assert.equal((await ask("a1", { ...question, focusedWorkoutId: "run2" })).status, 404);
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL WHERE user_id='a1'");
+  assert.match((await (await ask("a1", question)).json()).answer, /compartilhamento de contexto está desativado/);
+  assert.equal(calls.length, 2);
+
+  assert.equal((await ask("c1", { message: "Como consulto a agenda de treinos?" })).status, 200);
+  assert.doesNotMatch(JSON.stringify(calls.at(-1)), /Treinadora Norte|Atleta Alfa|actualDistanceKm/);
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at='yes' WHERE user_id='a3'");
+  assert.equal((await ask("a3", { message: "Quem é minha treinadora?", includeContext: true })).status, 200);
+  assert.match(JSON.stringify(calls.at(-1).contents), /Treinadora Norte/);
+});
