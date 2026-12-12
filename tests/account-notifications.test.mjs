@@ -193,7 +193,8 @@ test("o app oferece tema, animação, redefinição e gerenciamento de push sem 
   assert.match(app, /password-reset-request/);
   assert.match(app, /pushManager\.subscribe/);
   assert.match(app, /vetra_theme/);
-  assert.match(app, /setTimeout\(\(\)=>\{if\(sequence===pageTransitionSequence\)overlay\.hidden=false;\},180\)/);
+  assert.match(app, /setTimeout\(\(\)=>\{if\(sequence===pageTransitionSequence\)overlay\.hidden=false;\},500\)/);
+  assert.match(html, /animation: reveal-loader .* 500ms backwards/);
   assert.match(app, /renderedPageName!==which/);
   assert.match(app, /aria-busy/);
   assert.match(app, /setAttribute\("aria-pressed",String\(dark\)\)/);

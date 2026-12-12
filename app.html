@@ -10,6 +10,9 @@
   <style>
     #auth-view[hidden], #coach-view[hidden], #app-loading[hidden], #app-loading-retry[hidden], #password-reset-view[hidden] { display: none !important; }
     #app-loading { margin: 2rem 1rem; text-align: center; }
+    @keyframes reveal-loader { from { visibility: hidden; } to { visibility: visible; } }
+    #app-loading:not([hidden]):not([data-error]) { animation: reveal-loader 1ms steps(1) 500ms backwards; }
+    #app-loading[data-error] :is(.pista-art, .pista-progress, .pista-subtitle) { display: none; }
   </style>
   <link rel="stylesheet" href="styles.css?v=dark-layout-v1">
   <link rel="stylesheet" href="assets/login-central.css">
@@ -147,6 +150,6 @@
 <div id="modal-root"></div>
 <script type="module" src="assets/vetra-assistant.js?v=vito-1"></script>
 <script src="/assets/devices.js?v=8"></script>
-<script src="app.js?v=electric-2"></script>
+<script src="app.js?v=electric-3"></script>
 <script src="assets/running-planner-ui.js?v=running-flow-7"></script>
 </body></html>
