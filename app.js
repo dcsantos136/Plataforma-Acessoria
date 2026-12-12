@@ -1141,6 +1141,7 @@ function openWorkoutDetails(workout, trigger, returnLabel = "Voltar à agenda") 
     '<div data-workout-body><p role="status">Carregando a prescrição…</p></div>' +
     '<form method="dialog" class="modal-actions"><button class="secondary-button">' + esc(returnLabel) + '</button></form></dialog>';
   const dialog = $("dialog", root);
+  dialog.dataset.workoutId = workout.id;
   const target = $("[data-workout-body]", dialog);
   history.pushState({ workoutDialog: workout.id }, "");
   function onBack() { if (dialog.open) dialog.close(); }

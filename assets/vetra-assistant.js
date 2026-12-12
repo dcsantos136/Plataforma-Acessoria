@@ -1,3 +1,4 @@
+import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
   const conversations = [];
   let current = makeConversation();
@@ -31,10 +32,10 @@
   widget.id = "vetra-assistant-widget";
   widget.dataset.open = "false";
   widget.setAttribute("role", "dialog");
-  widget.setAttribute("aria-label", "Assistente Vetra");
+  widget.setAttribute("aria-label", "Vera, assistente de inteligência artificial da Vetra");
   widget.innerHTML = `
     <header class="vetra-chat-header"><div class="vetra-chat-avatar" aria-hidden="true">✳</div>
-      <div class="vetra-chat-title"><strong>Assistente Vetra</strong><small>Corrida e contexto de treino autorizado</small></div>
+      <div class="vetra-chat-title"><strong>Vera</strong><small>Assistente de IA da Vetra</small></div>
       <div class="vetra-chat-controls">
         <button class="vetra-chat-icon" type="button" data-action="history" aria-label="Ver conversas desta sessão" title="Conversas desta sessão">${svg("history")}</button>
         <button class="vetra-chat-icon" type="button" data-action="new" aria-label="Nova conversa" title="Nova conversa">${svg("plus")}</button>
@@ -42,11 +43,11 @@
         <button class="vetra-chat-icon" type="button" data-action="close" aria-label="Fechar assistente" title="Fechar">${svg("close")}</button>
       </div>
     </header>
-    <div class="vetra-chat-intro"><strong>Olá! Posso ajudar com corrida e acompanhamento na Vetra.</strong><p>Com autorização, posso considerar registros recentes de treinos e comentários para destacar padrões. Não faço diagnóstico nem altero a prescrição.</p></div>
+    <div class="vetra-chat-intro"><strong data-vera-greeting>Olá! Sou a Vera, assistente de IA da Vetra.</strong><p data-vera-intro>Posso orientar sobre corrida e os recursos da Vetra. Dados de treino só entram quando você autorizar.</p></div>
     <div class="vetra-chat-context" data-context-panel hidden>
       <div data-athlete-context hidden>
         <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-consent><span>Permitir que o assistente use meus dados de treino</span></label>
-        <p data-context-athlete-note>Quando ativado, seu nome, até 16 registros de histórico dos últimos 90 dias e até 8 sessões previstas para hoje e os próximos 14 dias, com esforço e comentários quando disponíveis, podem ser enviados à API Gemini do Google. Observações do perfil de saúde não são incluídas. Você pode revogar a autorização aqui.</p>
+        <p data-context-athlete-note>Ao autorizar, suas perguntas de treino podem enviar ao Google Gemini nomes do vínculo, resumos dos últimos 90 dias, até 16 registros recentes e até 8 sessões de agenda. Isso pode incluir duração, distância, esforço e comentários. Você pode revogar aqui.</p>
       </div>
       <div data-trainer-context hidden>
         <label for="vetra-chat-athlete">Atleta autorizado para esta análise</label>
@@ -75,6 +76,8 @@
   const status = widget.querySelector(".vetra-chat-status");
   const historyPanel = widget.querySelector(".vetra-chat-history");
   const suggestions = widget.querySelector("[data-suggestions]");
+  const greeting = widget.querySelector("[data-vera-greeting]");
+  const introText = widget.querySelector("[data-vera-intro]");
   const coachView = document.querySelector("#coach-view");
   const historyButton = widget.querySelector('[data-action="history"]');
   const focusInput = () => input.focus({ preventScroll: true });
@@ -88,6 +91,79 @@
   const contextCoachNote = widget.querySelector("[data-context-coach-note]");
   let contextSettings = null;
   let contextSettingsLoading = false;
+  function currentPage() {
+    const visibleDetail = document.querySelector("dialog.workout-details[open]");
+    if (visibleDetail?.dataset.workoutId) return { key: "workout-detail", workoutId: visibleDetail.dataset.workoutId };
+    const hash = location.hash.slice(1);
+    const key = hash.split("?")[0].slice(0, 40);
+    return { key, workoutId: "" };
+  }
+  function starterQuestions(role, page) {
+    if (role === "treinador(a)" && page === "dashboard") return [
+      { title: "Pendências", note: "Consultar registros e retornos.", prompt: "Como consulto os registros pendentes dos atletas?", icon: "guide" },
+      { title: "Analisar execuções", note: "Compare períodos de um atleta autorizado.", prompt: "Compare as execuções dos últimos 7 dias com os 7 dias anteriores.", icon: "trend" },
+      { title: "Agenda", note: "Abrir a agenda semanal.", route: "calendar", icon: "calendar" },
+    ];
+    if (role === "atleta" && ["dashboard", "running-week"].includes(page)) return [
+      { title: "Próximo treino", note: "Consultar a próxima sessão.", prompt: "Qual é meu próximo treino?", icon: "guide" },
+      { title: "Minha semana", note: "Rever sessões registradas.", prompt: "Como foi minha semana?", icon: "trend" },
+      { title: "Agenda", note: "Abrir seus treinos.", route: "calendar", icon: "calendar" },
+    ];
+    if (page === "reports") return [
+      { title: "Comparar períodos", note: "Verificar se há dados suficientes.", prompt: "Compare meus registros dos últimos 28 dias com os 28 dias anteriores.", icon: "trend" },
+      { title: "Período analisado", note: "Entender a janela dos dados.", prompt: "Qual período e quais fontes estão disponíveis para minha evolução?", icon: "calendar" },
+    ];
+    if (page === "workout-detail") return [
+      { title: "Detalhar o treino", note: "Ver objetivo e etapas registradas.", prompt: "Detalhe este treino e organize as etapas da prescrição.", icon: "guide" },
+      { title: "Agenda", note: "Voltar à agenda de treinos.", route: "calendar", icon: "calendar" },
+    ];
+    if (page === "calculator") return [
+      { title: "Zonas de corrida", note: "Entender estimativas e limites.", prompt: "Como interpretar as zonas estimadas na Calculadora?", icon: "trend" },
+      { title: "Planejamento", note: "Conhecer o fluxo semanal.", prompt: "Como reviso e publico um planejamento semanal?", icon: "calendar" },
+    ];
+    if (page === "integrations") return [
+      { title: "Sincronização", note: "Entender como chegam as atividades.", prompt: "Como sincronizo atividades do meu relógio com a Vetra?", icon: "guide" },
+      { title: "Agenda", note: "Ver os treinos publicados.", route: "calendar", icon: "calendar" },
+    ];
+    return [
+      { title: "Acompanhamento", note: "Conhecer o ciclo da Vetra.", prompt: "Como funciona o acompanhamento na Vetra?", icon: "trend" },
+      { title: "Agenda de treinos", note: "Consultar os recursos de agenda.", prompt: "Como consulto a agenda de treinos?", icon: "calendar" },
+      { title: "Registro de treino", note: "Entender como registrar uma sessão.", prompt: "Como registro a execução de um treino?", icon: "guide" },
+    ];
+  }
+  function followUpQuestions(role, page) {
+    if (role === "treinador(a)") return page === "athlete-profile"
+      ? [{ label: "Abrir registros", route: "records" }, { label: "Voltar à carteira", route: "athletes" }]
+      : [{ label: "Consultar pendências", route: "records" }, { label: "Abrir agenda", route: "calendar" }];
+    if (page === "reports") return [{ label: "Abrir agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
+    if (page === "workout-detail") return [{ label: "Ver agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
+    if (page === "integrations") return [{ label: "Abrir agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
+    return [{ label: "Abrir agenda", route: "calendar" }, { label: "Consultar evolução", route: "reports" }];
+  }
+  function renderStarterSuggestions() {
+    if (!contextSettings) return;
+    const grid = suggestions.querySelector(".vetra-chat-cards");
+    const { key } = currentPage();
+    const role = contextSettings.role;
+    grid.replaceChildren();
+    for (const item of starterQuestions(role, key)) {
+      const button = document.createElement("button"); button.type = "button"; button.className = "vetra-chat-card";
+      if (item.prompt) button.dataset.prompt = item.prompt;
+      if (item.route) button.dataset.suggestRoute = item.route;
+      const iconNode = document.createElement("span"); iconNode.className = "vetra-chat-suggestion-icon"; iconNode.setAttribute("aria-hidden", "true");
+      iconNode.textContent = ({ trend: "↗", calendar: "▦", guide: "?" })[item.icon] || "•";
+      const copy = document.createElement("span"), title = document.createElement("strong"), note = document.createElement("small");
+      title.textContent = item.title; note.textContent = item.note; copy.append(title, note); button.append(iconNode, copy); grid.append(button);
+    }
+  }
+  function loadingText(question, page, includeContext) {
+    const normalized = question.toLocaleLowerCase("pt-BR");
+    if (/compar|anterior|varia[cç]|evolu[cç]|indicador/.test(normalized)) return "Comparando os períodos…";
+    if (includeContext || ["calendar", "workout-detail", "running-week", "workouts"].includes(page)) return "Consultando seus treinos…";
+    if (page === "reports") return "Analisando seus indicadores…";
+    if (["athlete-profile", "calculator"].includes(page)) return "Analisando as informações disponíveis…";
+    return "Vera está escrevendo…";
+  }
   async function loadContextSettings(force = false) {
     if (contextSettingsLoading || (contextSettings && !force)) return;
     contextSettingsLoading = true;
@@ -96,6 +172,10 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Não foi possível carregar as permissões de contexto.");
       contextSettings = data;
+      greeting.textContent = data.firstName ? `Olá, ${data.firstName}! Sou a Vera, assistente de IA da Vetra.` : "Olá! Sou a Vera, assistente de IA da Vetra.";
+      introText.textContent = data.role === "treinador(a)"
+        ? "Posso ajudar com corrida, sessões e recursos da Vetra. Dados de um atleta só entram com autorização dele e sua confirmação para esta pergunta."
+        : "Posso ajudar com corrida e os recursos da Vetra. Seus dados de treino só entram quando você autorizar.";
       athleteContextPanel.hidden = data.role !== "atleta";
       trainerContextPanel.hidden = data.role !== "treinador(a)";
       contextPanel.hidden = !["atleta", "treinador(a)"].includes(data.role);
@@ -117,7 +197,7 @@
           contextAthlete.append(option);
         }
         contextCoachNote.textContent = (data.athletes || []).length
-          ? "Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Até 16 registros de histórico (máximo de 8 por tipo), dos últimos 90 dias, e até 8 sessões previstas para hoje e os próximos 14 dias serão enviados à API Gemini do Google apenas quando você marcar a opção para a pergunta. Rascunhos aparecem somente para o treinador."
+          ? "Selecione um atleta com vínculo ativo e autorização. Ao marcar a opção para a pergunta, o Google Gemini pode receber resumos de 90 dias, até 16 registros recentes e até 8 sessões de agenda desse atleta."
           : data.contextEnabled
             ? "Nenhum atleta vinculado autorizou o uso de contexto no assistente. Você ainda pode fazer perguntas gerais sem dados pessoais."
             : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";
@@ -125,6 +205,7 @@
         contextInclude.checked = false;
         contextInclude.disabled = true;
       }
+      renderStarterSuggestions();
     } catch (error) {
       contextSettings = null;
       contextPanel.hidden = true;
@@ -201,13 +282,35 @@
         const node = document.createElement("article");
         node.className = `vetra-chat-message ${message.role}`;
         const label = document.createElement("strong");
-        label.textContent = message.role === "user" ? "Você" : "Assistente Vetra";
-        const body = document.createElement("p"); body.textContent = message.text;
+        label.textContent = message.role === "user" ? "Você" : "Vera";
+        const body = document.createElement("div"); body.className = "vetra-chat-answer";
+        if (message.role === "assistant") renderVeraMarkdown(body, message.text, { role: contextSettings?.role || "atleta" });
+        else body.textContent = message.text;
         node.append(label, body);
+        if (message.analysisPeriod) {
+          const period = document.createElement("small"); period.className = "vetra-chat-period";
+          period.textContent = `Período consultado · ${message.analysisPeriod}`; node.append(period);
+        }
+        if (message.contextWasTruncated) {
+          const notice = document.createElement("small"); notice.className = "vetra-chat-period";
+          notice.textContent = "Listas limitadas aos registros mais recentes por categoria; os resumos do período foram consultados separadamente.";
+          node.append(notice);
+        }
         if (message.sources?.length) {
+          const sourceLabel = document.createElement("span"); sourceLabel.className = "vetra-chat-source-label"; sourceLabel.textContent = "Fontes consultadas";
           const list = document.createElement("ul"); list.className = "vetra-chat-sources";
           for (const source of message.sources) { const item = document.createElement("li"); item.textContent = source.title; list.append(item); }
-          node.append(list);
+          node.append(sourceLabel, list);
+        }
+        if (message.suggestions?.length) {
+          const actions = document.createElement("div"); actions.className = "vetra-chat-followups"; actions.setAttribute("aria-label", "Próximas ações");
+          for (const suggestion of message.suggestions) {
+            const button = document.createElement("button"); button.type = "button"; button.className = "vetra-chat-followup"; button.textContent = suggestion.label;
+            if (suggestion.route) button.dataset.suggestRoute = suggestion.route;
+            if (suggestion.prompt) button.dataset.prompt = suggestion.prompt;
+            actions.append(button);
+          }
+          node.append(actions);
         }
         if (message.retry) { const retry = document.createElement("button"); retry.type = "button"; retry.className = "vetra-chat-retry"; retry.textContent = "Tentar novamente"; retry.addEventListener("click", () => ask(message.retryQuestion, true)); node.append(retry); }
         messages.append(node);
@@ -243,29 +346,41 @@
   function newConversation() { if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   async function ask(question, retry = false) {
     const text = String(question || "").trim(); if (!text || busy) return;
+    const pageState = currentPage();
     showHistory(false);
     if (!conversations.includes(current)) conversations.push(current);
     busy = true; input.value = ""; input.readOnly = true; focusInput(); send.disabled = true;
     widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = true; });
     if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa") current.title = text.slice(0, 54); }
     current.messages = current.messages.filter(message => !message.retry);
-    drawMessages(); status.textContent = "Buscando nas orientações da Vetra…";
-    const pending = document.createElement("p"); pending.className = "vetra-chat-pending"; pending.textContent = "Preparando resposta…"; messages.append(pending); messages.scrollTop = messages.scrollHeight;
+    drawMessages();
+    const pendingText = loadingText(text, pageState.key, Boolean(contextConsent.checked || contextInclude.checked));
+    status.textContent = pendingText;
+    const pending = document.createElement("p"); pending.className = "vetra-chat-pending"; pending.textContent = pendingText; messages.append(pending); messages.scrollTop = messages.scrollHeight;
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
       const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
         ? contextConsent.checked
         : contextSettings?.contextEnabled && contextSettings?.role === "treinador(a)" && contextInclude.checked && Boolean(contextAthlete.value);
-      const requestBody = { message: text, includeContext };
-      if (contextSettings?.role === "treinador(a)" && includeContext) requestBody.athleteId = contextAthlete.value;
+      const requestBody = { message: text, includeContext, pageContext: pageState.key };
+      if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
+      if (contextSettings?.role === "treinador(a)" && includeContext) {
+        requestBody.athleteId = contextAthlete.value;
+        contextInclude.checked = false;
+      }
       const response = await fetch("/api/assistant/chat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(requestBody), signal: controller.signal });
       const result = await response.json().catch(() => ({}));
       if (activeRequest !== controller) return;
       if (response.status === 401 || response.status === 403) resetSession();
       if (!response.ok) throw new Error(result.error || "Não foi possível responder agora.");
       if (typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.sources)) throw new Error("A resposta ficou indisponível. Tente novamente.");
-      current.messages.push({ role: "assistant", text: result.answer, sources: result.sources || [] });
-      status.textContent = result.answeredFromKnowledge ? "Resposta baseada nas fontes exibidas." : "Não encontrei orientação suficiente; a resposta foi limitada ao material disponível.";
+      current.messages.push({
+        role: "assistant", text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
+        contextWasTruncated: Boolean(result.contextWasTruncated),
+        suggestions: (result.sources || []).length ? followUpQuestions(contextSettings?.role || "atleta", pageState.key) : []
+      });
+      status.textContent = result.answeredFromKnowledge
+        ? "Resposta baseada nas fontes consultadas, exibidas abaixo." : "Resposta limitada às informações disponíveis; confira as fontes mostradas.";
     } catch (error) {
       if (activeRequest !== controller) {
         if (!activeRequest && !launcher.hidden) status.textContent = error.message;
@@ -290,12 +405,15 @@
   widget.addEventListener("click", event => {
     const prompt = event.target.closest("[data-prompt]");
     if (prompt) { historyPanel.hidden = true; ask(prompt.dataset.prompt); return; }
+    const route = event.target.closest("[data-suggest-route]")?.dataset.suggestRoute;
+    if (route) { location.hash = route; return; }
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (action === "close") close();
     if (action === "new") newConversation();
     if (action === "history") { showHistory(historyPanel.hidden); }
     if (action === "expand") { expanded = !expanded; widget.dataset.expanded = String(expanded); const button = widget.querySelector('[data-action="expand"]'); button.innerHTML = svg(expanded ? "shrink" : "expand"); button.setAttribute("aria-label", expanded ? "Reduzir painel" : "Expandir painel"); button.title = expanded ? "Reduzir painel" : "Expandir painel"; }
   });
+  window.addEventListener("hashchange", renderStarterSuggestions);
   widget.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.stopPropagation();
