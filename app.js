@@ -20,9 +20,10 @@ let user=null,screen="signup",role="treinador(a)",providers={},page="dashboard",
 let pageTransitionSequence=0,renderedPageName=null;
 function beginPageTransition(label) {
  const sequence=++pageTransitionSequence,overlay=$("#page-transition-loading"),status=$("#page-transition-status"),title=label||"a página";
+ overlay.hidden=true;
  overlay.querySelector(".pista-title").textContent="Carregando "+title.toLocaleLowerCase("pt-BR");
  status.textContent="Carregando "+title+".";
- const timer=setTimeout(()=>{if(sequence===pageTransitionSequence)overlay.hidden=false;},180);
+ const timer=setTimeout(()=>{if(sequence===pageTransitionSequence)overlay.hidden=false;},500);
  return message=>{clearTimeout(timer);if(sequence!==pageTransitionSequence)return;overlay.hidden=true;status.textContent=message||"Página carregada.";};
 }
 let pendingSocialRegistration=new URLSearchParams(location.search).get("auth")==="role-required"||sessionStorage.getItem("vetra_social_role_required")==="1";
@@ -45,11 +46,13 @@ function showAppView(view) {
   if (completingStartup) $("#app-transition-status").textContent = "Página carregada.";
 }
 function showStartupLoading() {
+  $("#app-loading").toggleAttribute("data-error", false);
   showAppView("loading");
   $("#app-loading-message").textContent = "Carregando a Vetra…";
   $("#app-loading-retry").hidden = true;
 }
 function showStartupError() {
+  $("#app-loading").toggleAttribute("data-error", true);
   showAppView("loading");
   $("#app-loading-message").textContent = "Não foi possível abrir a Vetra. Verifique sua conexão e tente novamente.";
   $("#app-loading-retry").hidden = false;
