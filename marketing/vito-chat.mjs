@@ -1,4 +1,4 @@
-import {answer,retrieve,links,choices} from './vito-base.mjs'
+import {answer,retrieve,links,choices} from './vito-base.mjs?v=2'
 const $=s=>document.querySelector(s)
 const log=$('#messages'), field=$('#visitor'), form=$('#ask-vito'), dialog=$('#chat')
 const storage='vetra-public-1', welcome='Olá! 👋 Eu sou o Vito, assistente virtual da Vetra.\n\nPosso ajudar você a conhecer a plataforma e descobrir como ela pode facilitar sua rotina de treinos.\n\nComo posso ajudar?'
@@ -92,12 +92,14 @@ async function request(payload,signal){
     clearWidget()
     return request({...payload,token},signal)
   }
+  if(r.status===429)return {...answer(retrieve(payload.message,payload.context)),retry:true,limited:true}
   if(!r.ok||!data.text)throw new Error()
   return data
 }
 async function send(raw,retry=false){
   const message=raw.trim()
   if(!message||message.length>320||busy)return
+  if(history.length&&history.at(-1).at+1800000<=Date.now())reset()
   const run=++generation
   busy=true
   form.querySelector('button').disabled=true
@@ -111,16 +113,18 @@ async function send(raw,retry=false){
   for(let i=0;i<3;i++)node('i',loading)
   log.scrollTop=log.scrollHeight
   controller=new AbortController()
-  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(45000)])
+  const signal=controller.signal
+  const timer=setTimeout(()=>controller?.signal===signal&&controller.abort(),45000)
   let item
   try {
     item=restricted?{text:'Para proteger sua privacidade, retire os dados pessoais e escreva só a dúvida sobre a Vetra.',topic:'limite',suggestions:choices}:
       await request({message,context,start:!history.some(i=>i.receipt)},signal)
   }catch{
     item={...answer(retrieve(message,context)),retry:true,source:'local'}
-  }finally{if(run===generation)clearWidget()}
+  }finally{clearTimeout(timer);if(run===generation)clearWidget()}
   if(run!==generation)return
   loading.remove()
+  item.at=Date.now()
   item.message=visible
   if(item.profile)context.profile=item.profile
   if(!['limite','desconhecido'].includes(item.topic))context.last=item.topic
@@ -138,7 +142,7 @@ async function send(raw,retry=false){
     }
   }
   copy.textContent=item.text
-  if(item.retry)node('small',el,'local','Conexão limitada. Resposta da base local.')
+  if(item.retry)node('small',el,'local',item.limited?'Limite temporário. Usei a base local. Tente novamente em um minuto.':'Conexão limitada. Resposta da base local.')
   actions(el,item)
   el.removeAttribute('aria-busy')
   suggest(item.suggestions)
@@ -155,6 +159,7 @@ export function open(question){
     form.onsubmit=e=>{e.preventDefault();send(field.value)}
     dialog.addEventListener('close',()=>{field.value=''})
   }
+  if(history.length&&history.at(-1).at+1800000<=Date.now())reset()
   if(question)send(question)
   if(matchMedia('(pointer:fine)').matches)field.focus({preventScroll:true})
 }

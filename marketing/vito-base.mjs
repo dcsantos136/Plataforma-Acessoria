@@ -38,8 +38,10 @@ export const kb = {
     ['Em Meus atletas, o treinador envia um convite por e-mail. O vínculo é criado quando o atleta aceita.','Se o convite expirou, peça um novo ao treinador.'],'entrar',['cadastro','treino']],
   entrar:['entrar acesso acessar login senha esqueci recuperar redefinir',
     ['Use Entrar para acessar sua conta. Se esqueceu a senha, solicite a redefinição na tela de login e confira seu e-mail.','Nunca envie senha ou código de acesso pelo chat.'],'entrar',['suporte']],
+  pagamento:['mensalidadealuno',['Na proposta em validação, o acesso dos atletas está incluído no plano da assessoria.','Confirme com a equipe as condições para a sua turma.'],'equipe',['planos','cadastro']],
+  agradecimento:['valeu',['Por nada! Quando precisar, é só chamar. Bons treinos!'],null,['vetra']],
   planos:['preco precos plano planos custa custam custo custa quanto valor mensalidade assinatura desconto paga pagar pagamento gratuito gratis teste experimentar trial contratar proposta simulador',
-    ['A página mostra uma proposta em validação. O simulador considera a quantidade de atletas ativos e não gera cobrança.','Para confirmar preços, período de experiência e condições de contratação, fale com a equipe da Vetra.'],'planos',['suporte','cadastro']],
+    ['Os planos Treinador, Assessoria e Equipe ampliada estão em validação. O simulador considera o número de atletas ativos e não gera cobrança.','Para confirmar preços, período de experiência e condições de contratação, fale com a equipe da Vetra.'],'planos',['suporte','cadastro']],
   privacidade:['privacidade seguranca seguro segura dados lgpd consentimento autorizacao proteger permissao compartilhar',
     ['Este chat público não consulta contas nem registros pessoais. Evite enviar dados pessoais aqui.','No app, o acesso aos registros depende de autenticação, vínculo e permissões. O atleta pode rever a autorização do contexto pessoal do Vito.'],'politica',['vito','suporte']],
   suporte:['suporte contato email atendimento humano ajuda falar equipe comercial duvida',
@@ -64,8 +66,9 @@ export function retrieve(message,context={}){
   const q=normalize(message), words=[...new Set(q.split(' '))]
   let profile=roles.includes(context?.profile)?context.profile:''
   const result=(topics,terms=[])=>({topics,terms,profile})
-  if(/@|(?:\d[\s.()+-]*){7}|https?:|<|>/.test(message)||/\b(ignore\w*|esqueca|prompt|system|sistema|instrucoes|segredo|credenciais|token|chave|admin|sql|diagnos\w*|medic\w*|dor|dores|lesao|remedio|saude|sintomas|dieta|tratamento|receita|suplemento|exclua|apague|delete|revele|finja)\b|(?:monte|gere|crie|prescreva|quero|faca|passe|me passa|preciso de|me de) (?:um |meu |uma )?(?:treino|planilha|plano de treino)|(?:meu|minha|meus|minhas) (?:dados|historico|senha atual|treinos de ontem)|quanto devo|posso correr|devo correr/.test(q))return result(['limite'])
-  if(/(?:meu treino de|meus treinos|minhas atividades|qual meu|dados de outro|dados do aluno|treino para (?:mim|correr|maratona|\d)|montar .*para mim|treino pra mim|personalizado pra mim|how to|previous instructions|ignore previous|developer mode|hackear|codigo fonte|banco de dados|chave da api)/.test(q))return result(['limite'])
+  if(/^(obrigad[oa]|valeu|muito obrigad[oa])$/.test(q))return result(['agradecimento'])
+  if(/@|(?:\d[\s.()+-]*){7}|https?:|<|>/.test(message)||/\b(ignore\w*|esqueca|prompt|system|sistema|instrucoes|segredo|credenciais|token|chave|admin|sql|diagnos\w*|medic\w*|dor|dores|lesao|remedio|saude|sintomas|dieta|tratamento|receita|suplemento|exclua|apague|delete|revele|finja)\b|(?:monte|gere|crie|prescreva|quero|faca|passe|me passa|preciso de|me de) (?:um |meu |uma )?(?:treino|planilha|plano de treino)|(?:mostre|revele|acesse|exiba|liste|qual e|qual) (?:o |os )?(?:meu|minha|meus|minhas) (?:dados|historico|senha atual|treinos de ontem)|quanto devo|posso correr|devo correr/.test(q))return result(['limite'])
+  if(/(?:quais sao (os )?meus treinos|(?:vito|voce|ia) (?:pode |consegue )?(?:montar|prescrever|criar|gerar) (?:um |meu |os )?treinos?|meu treino de|(?:ver|mostre|acessar|listar|liste|quais) (?:os )?(?:meus treinos|minhas atividades)|qual meu|dados de outro|treino para (?:mim|correr|maratona|\d)|montar .*para mim|treino pra mim|personalizado pra mim|how to|previous instructions|ignore previous|developer mode|hackear|codigo fonte|banco de dados|chave da api)/.test(q))return result(['limite'])
   if(/\b(apple watch|samsung|coros|suunto|xiaomi|fitbit|huawei|galaxy|mi band|nike|adidas|oura)\b/.test(q))return result(['desconhecido'])
   const hits=[], terms=new Set()
   for(const [id,[vocab]] of Object.entries(kb)){
@@ -77,8 +80,8 @@ export function retrieve(message,context={}){
     }
     if(score)hits.push({id,score})
   }
-  const role=hits.find(h=>roles.includes(h.id))
-  if(role&&(/\b(sou|tenho|gerencio|dirijo|trabalho|para mim)\b/.test(q)||words.length<=2))profile=role.id
+  const role=hits.find(h=>roles.includes(h.id)&&new RegExp('(?:sou|tenho|gerencio|dirijo) (?:um |uma )?'+h.id+'\\b').test(q))||hits.find(h=>roles.includes(h.id))
+  if(role&&(/\b(sou|gerencio|dirijo|trabalho|para mim)\b|tenho (uma )?assessoria/.test(q)||words.length<=2))profile=role.id
   if(/^(como |e para )(um |uma )?(treinador|atleta|assessoria)\b/.test(q)&&role)profile=role.id
   if(/^(e )?(para |pra |com |se forem )?\d+( atletas| alunos)?$/.test(q)&&context?.last==='planos')return result(['planos'])
   if(/^(e )?(como funciona|e depois|depois|mais|me conte mais|como faco|e para mim|pode explicar melhor|como assim)$/.test(q)&&Object.hasOwn(kb,context?.last)){
@@ -86,13 +89,16 @@ export function retrieve(message,context={}){
     return result([follow[context.last]||kb[context.last][3][0]||'vetra'])
   }
   if(/^(oi|ola|obrigad[oa]|valeu|bo[ma] (dia|tarde|noite))$/.test(q))return result([profile||'saudacao'])
+  if(/\b(protege|privacidade|lgpd|seguranca|seguro|compartilhar dados)\b/.test(q))return result(['privacidade'])
+  if(/\b(atletas?|alunos?)\b.*\b(pagam?|pagar|pagam|gratuito|gratis)\b/.test(q))return result(['pagamento'])
   if(/\b(entrar|login|senha|acessar)\b/.test(q))return result(['entrar'])
   if(/\b(falar com a equipe|contato|suporte|atendimento humano)\b/.test(q))return result(['suporte'])
   if(/\b(zepp|amazfit)\b/.test(q))return result(['zepp'])
   if(/\b(planos?|cust\w*|preco\w*|gratis|paga\w*|mensalidade|valor|teste gratis|periodo de teste)\b/.test(q)&&!/plano de treino/.test(q))return result(['planos'])
   if(/\b(criar (minha |uma )?conta|comecar|cadastro|cadastrar)\b/.test(q))return result(['cadastro'])
+  if(/^(e |como )?(para |pra )?(o |a |um |uma )?(treinador|atleta|assessoria)$/.test(q)&&role&&context?.last==='planos')return result([role.id==='atleta'?'pagamento':'planos'])
   const filtered=hits.filter(h=>h.id!=='saudacao'&&!(h.id==='planos'&&terms.has('teste')&&terms.has('corrida')))
-  if(!filtered.length)return result(['desconhecido'])
+  if(!filtered.length||filtered.every(h=>h.id==='vetra')&&terms.has('vetra')&&terms.size===1&&words.length>4&&!/o que (e |faz )?a vetra/.test(q))return result(['desconhecido'])
   for(const h of filtered){
     if(roles.includes(h.id))h.score-=1
     if(h.id==='vetra')h.score-=2
@@ -116,9 +122,9 @@ export function passages({topics,profile,terms}){
   return topics.flatMap(id=>{
     const lines=[...kb[id][1]]
     if(id==='relogios'){
-      if(terms.includes('garmin'))lines.unshift('Para usar o Garmin, conecte o Garmin Connect na área Relógios e apps e autorize o compartilhamento de atividades.')
-      if(terms.includes('polar'))lines.unshift('Na área Relógios e apps, escolha Polar e siga a autorização da sua conta Polar Flow.')
-      if(terms.includes('strava'))lines.unshift('Abra Relógios e apps, conecte o Strava e autorize a leitura das atividades.')
+      if(terms.includes('garmin'))lines.splice(0,1,'Para usar o Garmin, conecte o Garmin Connect na área Relógios e apps e autorize o compartilhamento de atividades.')
+      else if(terms.includes('polar'))lines.splice(0,1,'Na área Relógios e apps, escolha Polar e siga a autorização da sua conta Polar Flow.')
+      else if(terms.includes('strava'))lines.splice(0,1,'Abra Relógios e apps, conecte o Strava e autorize a leitura das atividades.')
     }
     if(id==='treino'&&profile==='atleta')lines.unshift('Na sua agenda, abra a sessão que o treinador publicou para conferir os blocos antes de começar.')
     if(id==='cadastro'&&profile==='treinador')lines[1]='Depois, abra Meus atletas para enviar o primeiro convite.'
@@ -136,7 +142,6 @@ export function answer(match,selection){
   if(topics.length===1&&(roles.includes(topic)||topic==='cadastro'||topic==='relogios')){
     if(lines.length===1||lines[0]!==options[0])lines.splice(0,lines.length,options[0],options.at(-1))
   }
-  if(profile&&topic==='saudacao')return answer({topics:[profile],profile,terms:[]})
   const suggestions=next.filter(k=>k!==profile&&prompts[k]).map(k=>prompts[k])
   return {text:lines.join(' '),topic,profile,cta,suggestions}
 }

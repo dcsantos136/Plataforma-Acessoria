@@ -3,7 +3,7 @@ import { passages, retrieve, answer } from '../../../marketing/vito-base.mjs'
 const MODEL='@cf/mistralai/mistral-small-3.1-24b-instruct'
 const enc=new TextEncoder()
 const reply=(obj,status=200)=>Response.json(obj,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}})
-const safeTopics=new Set(['limite','desconhecido','planos','suporte','privacidade','entrar','saudacao','zepp'])
+const safeTopics=new Set(['limite','desconhecido','planos','suporte','privacidade','entrar','saudacao','zepp','agradecimento','pagamento'])
 const events=new Set(['sim','nao','cadastro','inicio','equipe','recursos','entrar','politica','planos'])
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),b=>b.toString(16).padStart(2,'0')).join('')
 const count=(db,day,key,n=1)=>db.prepare('INSERT INTO counters(day,k,n) VALUES(?,?,?) ON CONFLICT(day,k) DO UPDATE SET n=n+excluded.n').bind(day,key,n)
@@ -20,7 +20,7 @@ async function verified(token,secret,host){
   } catch {return false}
 }
 export async function compose(db,ai,match,day,now,stats){
-  if(!ai||safeTopics.has(match.topics[0]))return {}
+  if(!ai||match.topics.some(id=>safeTopics.has(id)))return {}
   // Só o vocabulário reconhecido e frases públicas entram no prompt. A saída é uma sequência de referências.
   const facts=passages(match), firstSize=passages({...match,topics:[match.topics[0]]}).length
   const messages=[
@@ -56,7 +56,7 @@ async function handle(request,{db,ai,site,secret}){
   const size=Number(request.headers.get('content-length'))
   if(!size||size>4096)return reply({},413)
   const data=await request.json().catch(()=>null)
-  if(!data||typeof data!=='object')return reply({},400)
+  if(!data||typeof data!=='object'||Array.isArray(data))return reply({},400)
   const {event,receipt,message}=data
   if(event){
     if(!events.has(event)||typeof receipt!=='string'||!/^[-a-f0-9]{36}$/.test(receipt))return reply({},400)
