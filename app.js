@@ -69,30 +69,34 @@ function clearCredentialError(input) {
  input.closest(".field").classList.remove("invalid");
  $("#" + input.id + "-error").textContent = "";
 }
-let turnstileToken="",turnstileWidgetId=null,turnstileSiteKey="";
+let turnstileWidgetId=null,turnstileScriptPromise=null;
+function clearLoginChallenge(){
+ if(turnstileWidgetId!==null){window.turnstile?.remove(turnstileWidgetId);turnstileWidgetId=null;}
+ $("#login-challenge").hidden=true;
+}
 async function loadLoginChallenge(){
  const area=$("#login-challenge");
- if(screen!=="login"){area.hidden=true;return;}
- try{
-  const config=await api("/api/auth/turnstile-config");
-  if(screen!=="login")return;
-  turnstileSiteKey=config.siteKey||"";
-  area.hidden=!turnstileSiteKey;
-  if(!turnstileSiteKey)return;
-  if(!window.turnstile){
-   await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.onload=resolve;script.onerror=reject;document.head.append(script);});
-  }
-  if(turnstileWidgetId===null)turnstileWidgetId=window.turnstile.render("#turnstile-widget",{sitekey:turnstileSiteKey,action:"login",theme:"dark",callback:token=>{turnstileToken=token;$("#turnstile-status").textContent="Verificação concluída.";},"expired-callback":()=>{turnstileToken="";$("#turnstile-status").textContent="Verificação expirada. Tente novamente.";},"error-callback":()=>{turnstileToken="";$("#turnstile-status").textContent="Não foi possível verificar. Tente novamente.";}});
- }catch{area.hidden=false;$("#turnstile-status").textContent="Verificação indisponível. Recarregue a página para tentar novamente.";}
+ const config=await api("/api/auth/turnstile-config");
+ if(!config.siteKey)return "";
+ area.hidden=false;
+ $("#turnstile-status").textContent="Verificando segurança…";
+ if(!window.turnstile){
+  turnstileScriptPromise ||= new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.onload=resolve;script.onerror=reject;document.head.append(script);}).catch(()=>{turnstileScriptPromise=null;throw Object.assign(new Error("Verificação indisponível. Clique em Entrar para tentar novamente."),{status:400});});
+  await turnstileScriptPromise;
+ }
+ return new Promise((resolve,reject)=>{
+  clearLoginChallenge();area.hidden=false;
+  const fail=message=>{$("#turnstile-status").textContent=message;reject(Object.assign(new Error(message),{status:400}));};
+  turnstileWidgetId=window.turnstile.render("#turnstile-widget",{sitekey:config.siteKey,action:"login",theme:"dark",callback:token=>{$("#turnstile-status").textContent="Verificação concluída.";resolve(token);},"expired-callback":()=>fail("A verificação expirou. Clique em Entrar para tentar novamente."),"error-callback":()=>fail("Não foi possível verificar. Clique em Entrar para tentar novamente.")});
+ });
 }
 function auth(screenName,msg){
  showAppView("auth");
  screen=screenName;
- loadLoginChallenge();
+ clearLoginChallenge();
  const invite=Boolean(pendingInvitation),inviteSignup=invite&&screen==="signup",socialSignup=pendingSocialRegistration&&screen==="signup"&&!invite;
  const simpleSignup=screen==="signup"&&!invite&&!socialSignup;
  const central = screen === "login" && !invite;
- if(central){turnstileToken="";if(turnstileWidgetId!==null)window.turnstile?.reset(turnstileWidgetId);}
  $("#auth-view").classList.toggle("central", central);
  setPasswordVisibility(false);
  clearCredentialError($("#email"));
@@ -162,16 +166,14 @@ function setupAuth(){
  if(pendingInvitation){if(!$("#invite-consent").checked){$("#auth-feedback").textContent="Confirme o compartilhamento do perfil para aceitar o convite.";$("#auth-feedback").classList.add("error");ok=false;}else{sessionStorage.setItem("vetra_invite_consent","1");if(screen==="signup"){data.role="atleta";data.invitationToken=pendingInviteToken;data.shareProfile=true;}}}
  if(!socialSignup&&!$("#email").checkValidity()){$("#email").setAttribute("aria-invalid","true");const f=$("#email").closest(".field");f.classList.add("invalid");$(".field-error",f).textContent="Informe um e-mail válido.";ok=false;}
  if(!socialSignup&&(!data.password||(screen==="signup"&&new TextEncoder().encode(data.password).length<8))){$("#password").setAttribute("aria-invalid","true");const f=$("#password").closest(".field");f.classList.add("invalid");$(".field-error",f).textContent=screen==="login"?"Informe sua senha.":"A senha precisa ter pelo menos 8 caracteres.";ok=false;}if(!ok){$("#auth-form .invalid input")?.focus();return;}
- if(screen==="login"&&turnstileSiteKey&&!turnstileToken){$("#auth-feedback").textContent="Conclua a verificação de segurança.";$("#auth-feedback").classList.add("error");return;}
  const central = $("#auth-view").classList.contains("central");
  if (central) {
    $("#auth-feedback").classList.remove("error");
-   $("#auth-feedback").textContent="Entrando…";
+   $("#auth-feedback").textContent="Verificando segurança…";
    $$("#auth-switch button, #forgot-password, .social-button:not(:disabled)").forEach(button=>button.disabled=true);
  }
- if(screen==="login")data.turnstileToken=turnstileToken;
- const btn=$("#auth-submit");btn.disabled=true;try{const r=await api(socialSignup?"/api/auth/complete-social":screen==="signup"?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify(socialSignup?{role,gender:$("#gender").value,termsAccepted:$("#terms").checked}:data)});if(r.verificationRequired){showEmailSent(data.email);return;}if(socialSignup){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");}user=r.user;await enter();}
- catch(err){if(socialSignup&&err.message.toLowerCase().includes("expirou")){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");auth("login",err.message);}else{$("#auth-feedback").textContent=central && (!err.status || err.status>=500)?"Não foi possível entrar. Tente novamente.":err.message;$("#auth-feedback").classList.add("error");}}finally{if(screen==="login"&&turnstileWidgetId!==null){turnstileToken="";window.turnstile?.reset(turnstileWidgetId);}btn.disabled=false;
+ const btn=$("#auth-submit");btn.disabled=true;try{if(screen==="login"){data.turnstileToken=await loadLoginChallenge();$("#auth-feedback").textContent="Entrando…";}const r=await api(socialSignup?"/api/auth/complete-social":screen==="signup"?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify(socialSignup?{role,gender:$("#gender").value,termsAccepted:$("#terms").checked}:data)});if(r.verificationRequired){showEmailSent(data.email);return;}if(socialSignup){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");}user=r.user;await enter();}
+ catch(err){if(socialSignup&&err.message.toLowerCase().includes("expirou")){pendingSocialRegistration=false;sessionStorage.removeItem("vetra_social_role_required");auth("login",err.message);}else{$("#auth-feedback").textContent=central && (!err.status || err.status>=500)?"Não foi possível entrar. Tente novamente.":err.message;$("#auth-feedback").classList.add("error");}}finally{if(screen==="login")clearLoginChallenge();btn.disabled=false;
  if (central) {
    $("#forgot-password").disabled=false;
    $("#auth-switch button").disabled=false;
