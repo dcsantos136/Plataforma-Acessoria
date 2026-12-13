@@ -102,6 +102,14 @@ test("insight diário usa Gemini uma vez por contexto e revogação apaga o cach
   const second = await (await dailyInsight({ request: request(), env })).json();
   assert.equal(second.cached, true);
   assert.equal(calls, 1);
+  db.exec("UPDATE athlete_daily_insights SET status='error',content_json=NULL");
+  const recentFailure = await (await dailyInsight({ request: request(), env })).json();
+  assert.equal(recentFailure.status, "error");
+  assert.equal(calls, 1);
+  db.exec("UPDATE athlete_daily_insights SET updated_at='2000-01-01T00:00:00Z'");
+  const recovered = await (await dailyInsight({ request: request(), env })).json();
+  assert.equal(recovered.status, "ready");
+  assert.equal(calls, 2);
   db.prepare("UPDATE athlete_profiles SET assistant_context_consent_at=NULL WHERE user_id='athlete'").run();
   const revoked = await (await dailyInsight({ request: request(), env })).json();
   assert.equal(revoked.status, "consent_required");

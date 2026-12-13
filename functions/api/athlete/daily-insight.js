@@ -82,11 +82,11 @@ async function dailyInsight({ request, env }) {
   }
   const version = await digest({ ...context, insightAllowed: undefined });
   const db = env.DB;
-  let row = await db.prepare("SELECT id,status,content_json,created_at FROM athlete_daily_insights WHERE athlete_id=? AND day=? AND context_hash=?")
+  let row = await db.prepare("SELECT id,status,content_json,created_at,updated_at FROM athlete_daily_insights WHERE athlete_id=? AND day=? AND context_hash=?")
     .bind(user.user_id, context.today, version).first();
   if (row?.status === "ready") return reply({ status: "ready", id: row.id, insight: JSON.parse(row.content_json), cached: true });
   if (row?.status === "pending" && Date.now() - Date.parse(row.created_at) < 60000) return reply({ status: "pending" }, 202);
-  if (row?.status === "error" && !retry) return reply({ status: "error", message: "O Vito está indisponível agora. Seus indicadores e treinos continuam acessíveis." });
+  if (row?.status === "error" && !retry && Date.now() - Date.parse(row.updated_at) < 60000) return reply({ status: "error", message: "O Vito está indisponível agora. Seus indicadores e treinos continuam acessíveis." });
   const id = row?.id || crypto.randomUUID();
   let acquired = false;
   if (row) {
