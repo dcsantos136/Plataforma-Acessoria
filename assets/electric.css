@@ -70,6 +70,7 @@ body[data-page=dashboard] .stat-icon{grid-column:2;grid-row:1;font-size:18px}
 body[data-page=dashboard] .panel-stat-label{grid-row:1;font-size:14px;color:var(--muted)}
 body[data-page=dashboard] .panel-stat .stat-value{grid-column:1/-1}
 body[data-page=dashboard] .panel-stat .stat-foot{grid-column:1/-1}
+body[data-page=dashboard] .panel-stat .stat-foot:empty{display:none}
 .electric-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin:18px 0;align-items:start}
 .electric-grid .surface-card{overflow-wrap:anywhere}
 .electric-grid .focus-item{background:var(--surface);color:var(--ink);border-color:var(--line)}
@@ -95,3 +96,25 @@ body[data-page=dashboard] .panel-stat .stat-foot{grid-column:1/-1}
  body:has(.task-navigation-mobile){--vito-nav:72px}
  #mobile-task-nav .task-navigation-mobile,body[data-role=trainer] #sidebar:not(.open){min-height:calc(var(--vito-nav) + env(safe-area-inset-bottom))}
 }
+
+/* Ações e textos da identidade Azul Elétrico nas telas herdadas. */
+html body :is(.watch-hub .primary,.password-reset-card .submit,#auth-view .submit,.vetra-chat-send,.panel-lime-button,.task-navigation-mobile a[aria-current]){background:var(--electric)!important;color:white!important;border-color:var(--electric)!important}
+html body :is(.watch-hub .primary,.password-reset-card .submit,#auth-view .submit,.vetra-chat-send):hover:not(:disabled){background:var(--hover)!important}
+html body :is(.watch-hub .primary,.password-reset-card .submit,#auth-view .submit,.vetra-chat-send,.panel-lime-button):focus-visible{outline-color:var(--highlight)!important}
+html[data-theme=dark] :is(.tab-button.active,.trainer-card-arrow,.vetra-chat-retry,.conversation-message.is-mine strong,.conversation-delivery){color:var(--highlight)!important}
+html[data-theme=dark] .tab-button.active{border-bottom-color:var(--highlight)!important}
+html[data-theme=dark] :is(.vetra-chat-card:hover,.vetra-chat-followup:hover){border-color:var(--highlight)!important}
+html[data-theme=dark] :is(.vetra-chat-widget,.vetra-chat-launcher,.panel-workout):focus-visible{outline-color:var(--highlight)!important}
+html body :is(.nav-item.active,.sidebar .nav-item.active){box-shadow:inset 3px 0 var(--highlight)!important}
+html body :is(.nav-item i,.pista-progress span){background:var(--electric)!important}
+html body .theme-toggle{color:var(--highlight)!important}
+html body #auth-view :is(.brand h1 em,.quote b,.terms a,.auth-switch button,.feedback){color:var(--highlight)}
+html body #auth-view .role.active{border-color:var(--highlight);box-shadow:inset 0 0 0 1px var(--highlight)}
+html body .watch-hub .notice{color:var(--blue)}
+html[data-theme=dark] .agenda-week-head h2,
+html[data-theme=dark] .agenda-current h2,
+html[data-theme=dark] .roster-section-title,
+html[data-theme=dark] .roster-athlete-identity h3{color:var(--ink)}
+html[data-theme=dark] .agenda-week-head p,
+html[data-theme=dark] .agenda-current header p{color:var(--muted)}
+html[data-theme=light] body .theme-toggle{color:var(--electric)!important}

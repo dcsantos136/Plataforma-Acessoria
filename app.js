@@ -384,10 +384,11 @@ function panelValue(value, unit) {
 function panelStat(key, value, caption) {
   const metric = panelMetric(key);
   return '<a class="stat-card panel-stat" href="' + panelLink("indicator", { metric: key }) + '">' +
-    '<span class="panel-stat-top"><span class="stat-icon" aria-hidden="true">' + metric.icon + '</span><span>' + metric.period +
+    '<span class="panel-stat-top"><span class="stat-icon" aria-hidden="true">' + metric.icon +
     '</span></span><span class="panel-stat-label">' + metric.label + '</span><b class="stat-value">' +
     panelValue(value, metric.unit) + '<span class="panel-sr">' + (value == null ? "Sem medida" : "") + '</span></b>' +
     (caption ? '<span class="stat-foot">' + esc(caption) + '</span>' : '') + '<span class="panel-stat-arrow" aria-hidden="true">↗</span></a>';
+
 }
 
 function taskNavigation(selected, extraClass = "") {
@@ -429,8 +430,7 @@ function panelDashboardHead(data, description, action = "") {
   const firstName = (user.name || "").split(" ")[0];
   return panelHeading(panelIsAthlete() ? "Painel do aluno" : "Painel do treinador",
     "Olá, " + firstName + ".", description,
-    '<div class="panel-head-tools"><span class="panel-date-chip">Agenda · ' +
-      esc(panelRange(data.periods.week)) + '</span>' + action + '</div>') + taskNavigation("dashboard","task-navigation-inline");
+    '<div class="panel-head-tools">' + action + '</div>') + taskNavigation("dashboard","task-navigation-inline");
 }
 
 function panelCards(data) {
@@ -727,6 +727,7 @@ async function coachesPage(box) {
 
 
 async function dashboard(box){const [d,team,feed,panel]=await Promise.all([api("/api/trainer/overview"),api("/api/trainer/athletes"),api("/api/trainer/feedback"),api("/api/panel")]);overview=d;athletes=team.athletes;const unseen=feed.feedback.filter(f=>!f.coach_seen_at);$("#feedback-count").style.display=unseen.length?"block":"none";
+
  const darkLayout=document.documentElement.dataset.theme==="dark";
  const recentActivity='<section class="surface-card trainer-recent-activity"><div class="surface-head"><div><h2>Atividade recente</h2><p>Treinos concluídos pelos atletas da sua carteira.</p></div><button class="text-action" data-go="records">Ver registros →</button></div><div class="trainer-activity-list">'+(panel.history.length?panel.history.slice(0,5).map(w=>'<a class="trainer-activity-row" href="#athlete-profile?id='+encodeURIComponent(w.athlete_id)+'"><span class="avatar">'+initials(w.athlete_name)+'</span><span class="trainer-activity-copy"><b>'+esc(w.athlete_name)+'</b><small>'+esc(w.title)+'</small></span><span class="trainer-activity-state">Concluído</span><span class="trainer-activity-arrow" aria-hidden="true">›</span></a>').join(""):'<div class="empty-state"><strong>Nenhuma atividade recente</strong>Os treinos concluídos pelos atletas vinculados aparecerão aqui.</div>')+'</div></section>';
  box.innerHTML=panelDashboardHead(panel, "Acompanhe seus atletas e o que precisa de retorno.",
@@ -735,6 +736,7 @@ async function dashboard(box){const [d,team,feed,panel]=await Promise.all([api("
  '<div class="electric-grid"><section class="surface-card"><div class="surface-head"><div><h2>Meus atletas</h2></div><button class="text-action" data-go="athletes">Ver todos →</button></div><div class="focus-list">'+(athletes.slice(0,5).map(a=>'<a class="focus-item" href="#athlete-profile?id='+encodeURIComponent(a.id)+'">'+panelAvatar(a)+'<div><b>'+esc(a.name)+'</b><small>Atleta · '+esc(a.training_group||"Vínculo ativo")+'</small></div><span class="focus-open">Ver ficha <span aria-hidden="true">›</span></span></a>').join("")||'<div class="empty-state"><strong>Nenhum atleta vinculado</strong>Convide um atleta para começar.</div>')+'</div></section><div><section class="return-banner"><h2>'+ (unseen.length ? unseen.length+(unseen.length===1?" retorno pendente":" retornos pendentes"):"Retornos em dia") +'</h2><p>Confira os relatos da sua carteira.</p><button class="primary-button" data-go="feedback">Revisar registros</button></section><section class="surface-card"><div class="surface-head"><div><h2>Agenda</h2><p>Prescrições da carteira ativa.</p></div><button class="text-action" data-go="calendar">Abrir agenda →</button></div><div class="upcoming-list">'+(panel.week.length?panel.week.slice(0,6).map(workoutRow).join(""):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Sua semana começa aqui</strong>Adicione atletas e prescreva os primeiros treinos.</div>')+'</div></section></div></div>' + (darkLayout ? recentActivity : "");
  $("#new-workout").onclick=()=>openWorkout();bindGo(box);}
 function athleteWorkoutCard(w,actions=true,showDate=true){
+
   const status=workoutStatus(w),date=String(w.workout_date||"").slice(0,10);
   const contextButton='<button type="button" class="secondary-button workout-conversation" data-id="'+esc(w.id)+'" '+(w.source==="running_planner"?'data-session="true"':'')+' aria-label="Conversar sobre '+esc(w.title)+'">Conversar sobre este treino</button>';
   const completeButton=actions&&w.status==="released"?'<button class="secondary-button complete-workout" data-id="'+esc(w.id)+'" data-trainer-name="'+esc(w.trainer_name||"")+'">Concluir treino</button>':'';
@@ -753,6 +755,7 @@ function athleteDarkDashboard(panel,d,next){
  const nextCard='<section class="surface-card"><div class="surface-head"><h2>Próximo treino</h2><button class="text-action" data-go="workouts">Ver agenda →</button></div>'+(next?athleteWorkoutCard(next,true,false):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Nenhum treino liberado</strong>'+(d.trainerName?'Aguarde o próximo treino de '+esc(d.trainerName)+'.':'Quando seu treinador liberar uma sessão, ela aparecerá aqui.')+'</div>')+'</section>';
  const coachCard='<section class="surface-card athlete-trainer-card"><div class="surface-head"><div><h2>Seu treinador</h2><p>'+(d.trainerName?'Acompanhamento ativo':'Vínculo com treinador')+'</p></div>'+(d.trainerName?'<span class="trainer-status-label">Vínculo ativo</span>':'')+'</div>'+(d.trainerName?'<a class="athlete-trainer-person" href="#coaches"><span class="avatar">'+initials(d.trainerName)+'</span><span><b>'+esc(d.trainerName)+'</b><small>Treinador responsável</small></span><span class="trainer-card-arrow" aria-hidden="true">›</span></a>':'<div class="empty-state"><strong>Nenhum treinador vinculado</strong>Quando houver um vínculo ativo, as informações aparecerão aqui.</div>')+'</section>';
  return panelDashboardHead(panel,"Sua semana de treinos e seu progresso recente.")+panelCards(panel)+'<div class="dashboard-grid athlete-dashboard-grid athlete-primary-grid">'+nextCard+coachCard+'</div><section class="surface-card recent-workouts"><div class="surface-head"><h2>Atividade recente</h2><button class="text-action" data-go="reports">Minha evolução →</button></div><div class="upcoming-list">'+(d.recent.length?d.recent.map(w=>athleteWorkoutCard(w,false,false)).join(""):'<div class="empty-state"><strong>Seus treinos concluídos aparecerão aqui</strong>Conclua o primeiro treino para começar seu histórico.</div>')+'</div></section>';
+
 }
 async function athleteWorkoutsPage(box){
   const [upcoming,history]=await Promise.all([api("/api/athlete/workouts?view=upcoming"),api("/api/athlete/workouts?view=history")]);
