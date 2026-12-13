@@ -86,19 +86,22 @@
     const loadInsight = async (retry = false) => {
       if (!data.insightAllowed) { body.innerHTML = `<span class="performance-focus">FOCO DE HOJE</span><h2 id="performance-insight-title">Seu espaço, no seu ritmo</h2><p>Seus indicadores e treinos estão disponíveis. Para receber uma leitura personalizada do Vito, autorize o uso dos seus dados de treino no assistente.</p><div class="performance-insight-actions"><button type="button" data-authorize-vito>Autorizar no Vito →</button></div>`; body.querySelector("[data-authorize-vito]").addEventListener("click", openChat); return; }
       body.innerHTML = `<span class="performance-focus">FOCO DE HOJE</span><h2 id="performance-insight-title">Analisando seus registros</h2><p>O Vito está preparando uma leitura personalizada. Seus treinos continuam acessíveis.</p>`;
+      let notice = "Não foi possível carregar a análise agora. Seus indicadores e treinos continuam acessíveis.";
       try {
         const response = await fetch("/api/athlete/daily-insight", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ retry }) });
+        if (response.status === 401) notice = "Sua sessão expirou. Entre novamente para ver a análise.";
+        if (!response.ok || !response.headers.get("content-type")?.toLowerCase().includes("application/json")) throw new Error();
         const result = await response.json();
-        if (!response.ok && result.status !== "pending") throw new Error(result.error || "Não foi possível carregar o insight.");
-        if (result.status === "pending") { setTimeout(() => { if (box.isConnected) loadInsight(); }, 2500); return; }
-        if (result.status !== "ready") throw new Error(result.message || "O Vito está indisponível agora.");
+        if (result.status === "pending") { setTimeout(() => { if (body.isConnected) loadInsight(); }, 2500); return; }
+        if (result.status === "consent_required") { data.insightAllowed = false; return loadInsight(); }
+        if (result.status !== "ready" || !result.insight) throw new Error();
         insight = result.insight; insightId = result.id;
         body.innerHTML = `<span class="performance-focus">FOCO DE HOJE · ${esc(insight.focus.toUpperCase())}</span><h2 id="performance-insight-title">${esc(insight.title)}</h2><p>${esc(insight.message)}</p><div class="performance-insight-actions"><button type="button" class="performance-primary" data-insight-route>${esc(({ VIEW_TODAY_WORKOUT: "Ver treino de hoje", VIEW_PERFORMANCE: "Analisar meu desempenho", VIEW_EVOLUTION: "Ver minha evolução", VIEW_WORKOUTS: "Ver meus treinos", COMPLETE_PROFILE: "Completar meu perfil" })[insight.action] || "Ver detalhes")} →</button><button type="button" data-insight-sources>Ver fontes</button></div>`;
         body.querySelector("[data-insight-route]").addEventListener("click", () => navigate(actionRoute[insight.action] || "dashboard"));
         body.querySelector("[data-insight-sources]").addEventListener("click", () => dialog.showModal());
         vote.hidden = false;
-      } catch (error) {
-        body.innerHTML = `<span class="performance-focus">FOCO DE HOJE</span><h2 id="performance-insight-title">Vito indisponível</h2><p>${esc(error.message)} Seus indicadores e treinos continuam acessíveis.</p><div class="performance-insight-actions"><button type="button" data-retry-insight>Tentar novamente</button></div>`;
+      } catch {
+        body.innerHTML = `<span class="performance-focus">FOCO DE HOJE</span><h2 id="performance-insight-title">Vito indisponível</h2><p>${esc(notice)}</p><div class="performance-insight-actions"><button type="button" data-retry-insight>Tentar novamente</button></div>`;
         body.querySelector("[data-retry-insight]").addEventListener("click", () => loadInsight(true));
       }
     };

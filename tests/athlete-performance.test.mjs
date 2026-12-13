@@ -84,9 +84,18 @@ test("insight diário usa Gemini uma vez por contexto e revogação apaga o cach
   }) }) }, ASSISTANT_PERSONAL_CONTEXT_ENABLED: "true", GEMINI_DATA_TIER: "paid", GEMINI_API_KEY: "test" };
   const previousFetch = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ scenario: "new_athlete", action: "COMPLETE_PROFILE", title: "Vamos começar sua jornada", message: "Ainda não há treinos publicados nem registros suficientes para analisar sua evolução. Conforme você concluir e registrar suas sessões, poderei ajudar a entender sua rotina com informações reais. Comece completando seu perfil e mantenha contato com seu treinador.", sources: [] }) }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 80 } }), { status: 200 }); };
+  globalThis.fetch = async (_, options) => {
+    const prompt = JSON.parse(JSON.parse(options.body).contents[0].parts[0].text);
+    assert.equal(prompt.action, "COMPLETE_PROFILE");
+    calls++; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ scenario: "new_athlete", action: "COMPLETE_PROFILE", title: "Vamos começar sua jornada", message: "Ainda não há treinos publicados nem registros suficientes para analisar sua evolução. Conforme você concluir e registrar suas sessões, poderei ajudar a entender sua rotina com informações reais. Comece completando seu perfil e mantenha contato com seu treinador.", sources: [] }) }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 80 } }), { status: 200 }); };
   t.after(() => { globalThis.fetch = previousFetch; });
   const request = () => new Request("https://vetrafit.com.br/api/athlete/daily-insight", { method: "POST", headers: { origin: "https://vetrafit.com.br", cookie: "__Host-vetra_session=athlete", "content-type": "application/json" }, body: "{}" });
+  db.exec("ALTER TABLE athlete_daily_insights RENAME TO temporarily_missing");
+  const unavailable = await dailyInsight({ request: request(), env });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).status, "error");
+  assert.equal(calls, 0);
+  db.exec("ALTER TABLE temporarily_missing RENAME TO athlete_daily_insights");
   const first = await (await dailyInsight({ request: request(), env })).json();
   assert.equal(first.status, "ready", JSON.stringify(first));
   assert.equal(first.cached, false);
@@ -97,4 +106,25 @@ test("insight diário usa Gemini uma vez por contexto e revogação apaga o cach
   const revoked = await (await dailyInsight({ request: request(), env })).json();
   assert.equal(revoked.status, "consent_required");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM athlete_daily_insights").get().n, 0);
+});
+
+test("painel aceita nova tentativa depois de HTML ou JSON incompleto sem expor o erro", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const window = {}, body = { querySelector: () => button }, vote = { querySelectorAll: () => [] };
+  const button = { addEventListener: (_, fn) => { button.click = fn; } };
+  const box = { querySelectorAll: () => [], querySelector: key => key === "#performance-insight-body" ? body : key === "#performance-vote" ? vote : button };
+  const responses = [
+    new Response("<!DOCTYPE html>", { headers: { "content-type": "text/html" } }),
+    new Response("{", { headers: { "content-type": "application/json" } }),
+    Response.json({ status: "ready", id: "id", insight: { title: "Sua jornada", focus: "Hoje", message: "Tudo pronto" } })
+  ];
+  runInNewContext(readFileSync(new URL("../assets/athlete-performance.js", import.meta.url), "utf8"), { window, fetch: async () => responses.shift() });
+  window.renderAthletePerformance(box, { ...summarizePerformance([], today), today, firstName: "Teste", insightAllowed: true }, () => {});
+  await new Promise(resolve => setImmediate(resolve));
+  for (let i = 0; i < 2; i++) {
+    assert.match(body.innerHTML, /Tentar novamente/);
+    assert.doesNotMatch(body.innerHTML, /Unexpected|DOCTYPE|JSON|SyntaxError/i);
+    await button.click();
+  }
+  assert.match(body.innerHTML, /Sua jornada/);
 });
