@@ -1,4 +1,4 @@
-import { kb, retrieve, answer } from '../../../marketing/vito-base.mjs'
+import { passages, retrieve, answer } from '../../../marketing/vito-base.mjs'
 
 const MODEL='@cf/mistralai/mistral-small-3.1-24b-instruct'
 const enc=new TextEncoder()
@@ -22,7 +22,7 @@ async function verified(token,secret,host){
 export async function compose(db,ai,match,day,now,stats){
   if(!ai||safeTopics.has(match.topics[0]))return {}
   // Só o vocabulário reconhecido e frases públicas entram no prompt. A saída é uma sequência de referências.
-  const facts=match.topics.flatMap(id=>kb[id][1])
+  const facts=passages(match), firstSize=passages({...match,topics:[match.topics[0]]}).length
   const messages=[
     {role:'system',content:'Você é Vito da Vetra. Componha uma resposta breve em pt-BR para o perfil e a intenção indicados. Use as frases fornecidas, em ordem natural, sem inventar. Retorne só JSON {"ids":[0,1]} com um ou dois índices distintos (base zero). Se houver dois assuntos, inclua uma frase de cada, principal primeiro.'},
     {role:'user',content:JSON.stringify({perfil:match.profile||'visitante',intencao:match.terms,assuntos:match.topics,frases:facts})}
@@ -42,8 +42,8 @@ export async function compose(db,ai,match,day,now,stats){
     stats.output=Number(output.usage?.completion_tokens)||0
     if(!stats.input)stats.unmetered=1
     const {ids}=JSON.parse(output.response.trim().replace(/^```(?:json)?\s*|\s*```$/g,''))
-    if(!Array.isArray(ids)||ids.length<1||ids.length>2||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!facts[i])||ids[0]>=kb[match.topics[0]][1].length)throw new Error('invalid')
-    if(match.topics.length===2&&(!ids[1]||ids[1]<kb[match.topics[0]][1].length))throw new Error('missing')
+    if(!Array.isArray(ids)||ids.length<1||ids.length>2||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!facts[i])||ids[0]>=firstSize)throw new Error('invalid')
+    if(match.topics.length===2&&(!ids[1]||ids[1]<firstSize))throw new Error('missing')
     const code=Number(ids.map(i=>i+1).join(''))
     await db.prepare('INSERT OR REPLACE INTO ephemeral(k,n,expires) VALUES(?,?,?)').bind(key,code,now+86400).run()
     return {selection:ids,source:'mistral'}
@@ -61,7 +61,8 @@ async function handle(request,{db,ai,site,secret}){
   if(event){
     if(!events.has(event)||typeof receipt!=='string'||!/^[-a-f0-9]{36}$/.test(receipt))return reply({},400)
   } else if(typeof message!=='string'||!message.trim()||message.length>320)return reply({},400)
-  const match=event?null:retrieve(message,data.context)
+  const context={profile:typeof data.context?.profile==='string'?data.context.profile:'',last:typeof data.context?.last==='string'?data.context.last:''}
+  const match=event?null:retrieve(message,context)
   const local=()=>reply(event?{}:{...answer(match),source:'local'})
   if(!db)return local()
   try {
@@ -69,6 +70,7 @@ async function handle(request,{db,ai,site,secret}){
     const ip=request.headers.get('cf-connecting-ip')||'unknown'
     const bucket='r:'+await hash(minute+'|'+ip)
     if(event){
+      if(await bump(db,'evt:'+bucket,now+120,28)>28)return reply({},429)
       const kind=['sim','nao'].includes(event)?'vote':'click'
       const once=await db.prepare('DELETE FROM ephemeral WHERE k=? AND expires>? RETURNING n').bind(kind+':'+receipt,now).first()
       if(once)await count(db,day,'event:'+event).run()
@@ -76,7 +78,7 @@ async function handle(request,{db,ai,site,secret}){
     }
     const hits=await bump(db,bucket,now+120,14)
     if(hits>14)return reply({limit:true},429)
-    if(hits>7){
+    if(hits>7||request.cf?.botManagement?.score<20){
       if(!site||!secret)return reply({limit:true},429)
       if(!await verified(data.token,secret,url.hostname))return reply({site},429)
     }
@@ -98,5 +100,5 @@ async function handle(request,{db,ai,site,secret}){
 // Nenhum cookie, chave Gemini, binding de usuários ou módulo de autenticação é repassado.
 export function onRequestPost({request,env}){
   return handle(request,{db:env.VITO_DB,ai:env.VITO_FREE==='preview'&&new URL(request.url).hostname.endsWith('.plataforma-acessoria.pages.dev')?env.VITO_AI:null,
-    site:env.TURNSTILE_SITE_KEY,secret:env.TURNSTILE_SECRET_KEY})
+    site:env.VITO_TURNSTILE_SITE,secret:env.VITO_TURNSTILE_SECRET})
 }

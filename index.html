@@ -5,8 +5,8 @@
 <title>Vetra — Treino com direção</title><meta name="description" content="Organize os treinos da assessoria, acompanhe os registros dos atletas e responda no contexto da sessão."><link rel="icon" href="/assets/vetra-pwa.svg">
 <style>#legacy-app-loading{display:none}.app-redirecting body>:not(#legacy-app-loading){display:none!important}.app-redirecting #legacy-app-loading{display:block;margin:2rem;text-align:center}</style>
 <script>(()=>{const f=location.hash.slice(1),r=f.split('?')[0],routes=['dashboard','administration','athletes','workouts','calendar','feedback','reports','integrations','profile','settings','indicator','coaches','athlete-profile','records','notifications','login','signup'];if(!f.startsWith('redefinir-senha=')&&!f.startsWith('convite=')&&!f.startsWith('confirmar-email=')&&!routes.includes(r))return;document.documentElement.classList.add('app-redirecting');location.replace('/app.html'+location.search+location.hash)})();</script>
-<link rel="stylesheet" href="/marketing/jornada.css?v=vito-fixo-2">
-<script type="module" src="/marketing/jornada.mjs?v=vito-fixo-2"></script>
+<link rel="stylesheet" href="/marketing/jornada.css?v=vito-public-1">
+<script type="module" src="/marketing/jornada.mjs?v=vito-public-1"></script>
 </head>
 <body class="ai"><p id="legacy-app-loading" role="status">Carregando a Vetra…</p>
 <header><div class="wrap row">
@@ -18,18 +18,18 @@
 <section class="hero dark"><div id="intro" class="wrap split">
 <img class="brandV" alt="" src="/assets/vito-chat.svg"><span class="kicker">Vito · A IA da Vetra</span>
 <h1>O que você quer saber <em>antes do próximo treino?</em></h1>
-<p>Na Vetra, você prescreve, acompanha e dá retorno aos atletas. O Vito reúne os registros da semana para ajudar na conversa. Escolha uma pergunta para ver a demonstração.</p>
-<button class="ask" data-chat aria-label="Ver exemplo de conversa com o Vito"><span>Como a Vetra pode ajudar minha assessoria?</span><strong aria-hidden="true">↑</strong></button>
+<p>Na Vetra, você prescreve, acompanha e dá retorno aos atletas. O Vito reúne os registros da semana para ajudar na conversa. Escolha uma pergunta ou converse com o Vito.</p>
+<button class="ask" data-chat aria-label="Perguntar ao Vito sobre assessorias"><span>Como a Vetra pode ajudar minha assessoria?</span><strong aria-hidden="true">↑</strong></button>
 <div class="chips"><button data-question>O que o Vito faz?</button>
 <button data-question>Como prescrever?</button>
 <button data-question>Quanto custam 30 atletas?</button>
 </div>
-<small>Conversa de demonstração · <a href="#vito"><u>Ver exemplo de uma semana ↓</u></a></small>
+<small>Atendimento sem cadastro · <a href="#vito"><u>Ver exemplo de uma semana ↓</u></a></small>
 </div></section>
 <section class="vito dark block" id="vito"><div class="wrap split">
 <div class="copy"><span class="kicker">Vito · Inteligência artificial da Vetra</span><h2>Veja o Vito <em>em ação.</em></h2>
 <p>O Vito ajuda a entender os blocos do treino e a resumir os registros disponíveis. Com a autorização do atleta, o treinador pode consultar o histórico antes de dar um retorno.</p>
-<button class="btn" data-chat><img src="/assets/vito-chat.svg" alt="">Ver conversa de exemplo</button>
+<button class="btn" data-chat><img src="/assets/vito-chat.svg" alt="">Conversar com o Vito</button>
 </div>
 <div class="box conversation"><div class="tiny"><img src="/assets/vito-chat.svg" alt=""><b>Vito</b><small>Exemplo no app</small></div><div class="reply mine">Como foi a semana da Ana?</div>
 <div class="reply">Ana concluiu <b>2 dos 3 treinos</b>. Foram 12 km em 1h18.<div class="line row">Terça · Corrida leve <b>5 km · 34 min</b></div><div class="line row">Quinta · Intervalado <b>7 km · 44 min</b></div>Domingo tem uma corrida leve de 30 minutos na agenda.</div>
@@ -55,11 +55,14 @@
 <a class="brand" href="#inicio"><img src="/assets/icon-192.png" alt="">vetra</a><a href="/app.html#login">Entrar</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a>
 <a href="mailto:administracao@vetrafit.com.br?subject=Termos%20de%20uso">Solicitar termos de uso</a>
 <a href="/privacidade.html">Política de privacidade</a><a href="mailto:administracao@vetrafit.com.br">Suporte</a><small>© 2026 Vetra</small></div></footer>
-<button id="launch" data-chat title="Ver exemplo do Vito" aria-label="Abrir demonstração do Vito" aria-haspopup="dialog"><img alt="" src="/assets/vito-chat.svg"></button>
+<button id="launch" data-chat title="Falar com o Vito" aria-label="Abrir conversa com o Vito" aria-haspopup="dialog"><img alt="" src="/assets/vito-chat.svg"></button>
 <dialog id="offer" aria-labelledby="planTitle"><div class="row"><b id="planTitle">Revisar plano</b><button aria-label="Fechar" data-close>×</button></div><div id="summary"></div></dialog>
 <dialog id="chat" aria-labelledby="chatTitle">
-<div class="row"><div class="tiny"><img src="/assets/vito-chat.svg" alt=""><div><b id="chatTitle">Vito · IA da Vetra</b><br><small>Demonstração · Dados fictícios</small></div></div><button data-close aria-label="Minimizar conversa">−</button><button data-close aria-label="Fechar conversa">×</button></div>
-<div id="messages"></div>
-<div class="chips extra"><button data-question>Como funciona o período de teste?</button><button data-question>Como acompanhar a evolução dos atletas?</button></div>
-<div class="ask"><input disabled aria-label="Demonstração visual" placeholder="Conversa disponível no app"><span aria-hidden="true">↑</span></div></dialog>
+<div class="row"><div class="tiny"><img src="/assets/vito-chat.svg" alt=""><div><b id="chatTitle">Vito</b><br><small>Assistente da Vetra</small></div></div>
+<button id="fresh" aria-label="Nova conversa" title="Nova conversa">↻</button>
+<button data-close aria-label="Minimizar conversa" title="Minimizar">−</button><button data-close aria-label="Fechar conversa" title="Fechar">×</button></div>
+<div id="messages" role="log" aria-label="Conversa com o Vito" aria-live="polite" tabindex="0"></div>
+<div id="verify"></div>
+<form class="ask" id="ask-vito"><input id="visitor" required maxlength="320" autocomplete="off" aria-label="Sua pergunta sobre a Vetra" placeholder="Pergunte sobre a Vetra…"><button aria-label="Enviar pergunta" type="submit">↑</button></form>
+<small class="disclosure">IA e respostas da Vetra · Não envie dados pessoais. <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade</a></small></dialog>
 </body></html>

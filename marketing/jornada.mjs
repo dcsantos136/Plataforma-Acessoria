@@ -55,25 +55,21 @@ function choose(i){
   `<h3>R$ ${i===1?offer.team:q.price}/mês</h3><p>${n} atleta(s) · ${benefits}</p><a class="btn" href="/app.html#signup">Criar conta</a>`
  if(!$('#offer').open)$('#offer').showModal()
 }
-function demo(button){
- const panel=$('#messages')
- const key=['vito','treino','preco','teste','evolucao'][all('.chips button').indexOf(button)]
- const topic=button.classList.contains('ask')?'plataforma':key
- if(topic){
-  const [question,description]=topics[topic]
-  const sample=topic==='preco'?'Para 30 atletas, a estimativa é '+quote(30).label+'. '+benefits:description
-  panel.innerHTML='<div class="reply mine"></div><div class="reply"></div>'
-  panel.firstElementChild.textContent=key?button.textContent:question
-  panel.lastElementChild.textContent=sample
- }else panel.replaceChildren($('.conversation').cloneNode(true))
- if(!$('#chat').open)$('#chat').showModal()
- panel.scrollTop=0
+async function openVito(button){
+ const dialog=$('#chat')
+ if(!dialog.open)dialog.showModal()
+ try {
+  const chat=await import('./vito-chat.mjs?v=1')
+  if(dialog.open)chat.open(button.matches('[data-question],.ask')?button.querySelector('span')?.textContent||button.textContent:'')
+ } catch {
+  $('#messages').textContent='Não consegui abrir o chat. Feche e tente novamente ou escreva para administracao@vetrafit.com.br.'
+ }
 }
 document.addEventListener('click',e=>{
  if(!e.target.closest('#menu'))menu(false)
  const b=e.target.closest('button')
  if(!b)return
  if(b.hasAttribute('data-close'))b.closest('dialog').close()
- if(b.matches('[data-chat],[data-question]'))demo(b)
+ if(b.matches('[data-chat],[data-question]'))openVito(b)
  if(b.hasAttribute('data-plan'))choose(Number(b.dataset.plan))
 })

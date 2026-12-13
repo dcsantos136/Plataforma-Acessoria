@@ -205,3 +205,38 @@ button.ask{width:100%;justify-content:space-between;font-size:16px;font-weight:4
 .extra button:hover{background:#e7eeff}
 @media(max-width:560px){button.ask span{font-size:14px}}
 button.ask:focus-visible{outline-color:#94b8ff}
+
+/* Vito público */
+#chat{height:min(690px,calc(100dvh - 32px));width:min(408px,calc(100vw - 24px));bottom:max(12px,env(safe-area-inset-bottom));background:white}
+#chat .row{gap:2px;padding:10px 12px;background:linear-gradient(115deg,#10389f,#1552e8)}
+#chat .tiny{margin-right:auto;display:flex;flex-wrap:nowrap;align-items:center;font-size:16px;line-height:1.22}
+#chat .tiny img{display:block;width:39px;height:39px;border-radius:50%;background:white}
+#chat .tiny small{color:white;font-size:12px}
+#chat .row button{width:38px;height:42px;color:white;border-radius:12px;font-size:23px}
+#chat .row button:hover{background:#ffffff24}
+#chat :focus-visible{outline:3px solid #ef9816;outline-offset:1px}
+#messages{padding:16px;gap:12px;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:flex-start}
+#messages>*{flex:none}
+#messages .reply{font-size:15px;line-height:1.48;padding:13px 15px;color:#102a43;max-width:98%}
+#messages .mine{color:white;align-self:flex-end;max-width:87%}
+.prompts{display:flex;gap:7px;flex-wrap:wrap}
+.prompts button{font-size:14px;background:white;text-align:left;font-weight:600;line-height:1.25;padding:9px 12px;min-height:39px;color:#1245bc;border:1px solid #abc6ff;border-radius:20px}
+.prompts button:hover{background:#e3edff;border-color:var(--blue)}
+.vito-actions,.rating,.writing{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.vito-actions{margin-top:9px;font-size:14px;justify-content:space-between}
+#messages .vito-actions a{text-decoration:none;color:#1044c4;font-weight:700}
+#messages .rating button{text-decoration:none;border:1px solid var(--line);border-radius:50%;height:34px;width:34px}
+#chat #ask-vito{display:flex;align-items:center;border-radius:15px;margin:12px 12px 6px;padding:6px 7px 6px 14px;gap:5px}
+#chat #ask-vito:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px #1552e821}
+#chat #ask-vito input:focus{outline:none}
+#ask-vito button{width:40px;height:40px;border-radius:11px;background:var(--blue);color:white;flex:none;font-size:24px}
+.disclosure,.local,.writing{color:#476079;font-size:12px}
+.disclosure{padding:0 10px 11px;text-align:center}
+.disclosure a{text-decoration:underline}
+.local{display:block;margin-top:9px}
+.writing i{width:5px;height:5px;background:var(--blue);border-radius:50%;animation:vitoTyping .9s infinite alternate}
+.writing i:nth-child(2){animation-delay:.15s}.writing i:nth-child(3){animation-delay:.3s}
+@keyframes vitoTyping{to{transform:translateY(-4px);opacity:.35}}
+@media(prefers-reduced-motion:reduce){.writing i{animation:none}}
+@media(max-width:480px){#chat{right:12px}#messages{padding:12px}.prompts button{font-size:13px;padding:8px 10px}}
+@media(max-width:355px){#chat .tiny img{display:none}}
