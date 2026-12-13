@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="assets/ritmo-cobalto-app.css?v=dark-contrast-v1">
   <link rel="stylesheet" href="assets/vetra-assistant-widget.css?v=vera-responses-v1">
 <link rel="stylesheet" href="/assets/devices.css?v=2">
-<link rel="stylesheet" href="/assets/electric.css?v=painel-azul-3">
+<link rel="stylesheet" href="/assets/electric.css?v=watch-turnstile-1">
 <script type="module" src="/assets/discovery.js"></script>
 </head>
 <body>
@@ -72,6 +72,7 @@
           <div class="field" id="password-field"><button type="button" id="forgot-password">Esqueci minha senha</button><label for="password">Senha</label><div class="input"><span>♙</span><input id="password" aria-describedby="password-error" type="password" autocomplete="current-password" placeholder="Sua senha" required><button type="button" id="toggle-password" aria-label="Mostrar senha">◉</button></div><small class="hint signup-only">Use pelo menos 8 caracteres.</small><small id="password-error" aria-live="polite" class="field-error"></small></div>
           <label class="terms signup-only"><input id="terms" type="checkbox"><span class="check"></span><span>Li e aceito os <a href="#termos">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
           <label class="invite-consent is-hidden" id="invite-consent-wrap"><input id="invite-consent" type="checkbox"><span>Ao aceitar, autorizo compartilhar meu perfil e as informações que eu preencher, inclusive observações de saúde, com <b id="invite-trainer-name">meu treinador</b> para orientar meus treinos.</span></label>
+          <div id="login-challenge" class="login-challenge" hidden><div id="turnstile-widget"></div><p id="turnstile-status" role="status" aria-live="polite">Verificando segurança…</p></div>
           <button class="submit" id="auth-submit" type="submit">Criar minha conta <span>→</span></button>
           <p class="feedback" id="auth-feedback" aria-live="polite"></p>
         </form>
@@ -150,7 +151,7 @@
 <div id="modal-root"></div>
 <script type="module" src="assets/vetra-assistant.js?v=vito-1"></script>
 <script src="/assets/devices.js?v=8"></script>
-<script src="app.js?v=painel-azul-3"></script>
+<script src="app.js?v=watch-turnstile-1"></script>
 
 <script src="assets/running-planner-ui.js?v=running-flow-7"></script>
 </body></html>

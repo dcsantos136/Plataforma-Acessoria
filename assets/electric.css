@@ -118,3 +118,9 @@ html[data-theme=dark] .roster-athlete-identity h3{color:var(--ink)}
 html[data-theme=dark] .agenda-week-head p,
 html[data-theme=dark] .agenda-current header p{color:var(--muted)}
 html[data-theme=light] body .theme-toggle{color:var(--electric)!important}
+.login-challenge{margin:12px 0;min-height:72px}
+.login-challenge[hidden]{display:none}
+.login-challenge p{margin:4px 0;color:#AFC0D2;font-size:12px}
+.athlete-watch-summary{margin:16px 0}
+.athlete-watch-summary h2{margin:0 0 8px}
+.athlete-watch-summary p{margin:0;color:var(--ink)}

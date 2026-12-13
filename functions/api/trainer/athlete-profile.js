@@ -22,6 +22,7 @@ export async function onRequestGet({ request, env }) {
       ap.health_data_consent_at IS NOT NULL AS shared,
       CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,
       CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_goal END AS training_goal,
+      CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.watch_model END AS watch_model,
       'active' AS link_status
       FROM trainer_athletes ta JOIN assessment_trainers member ON member.trainer_id=ta.trainer_id
         AND member.assessment_id=? AND member.status='active'
@@ -36,6 +37,7 @@ export async function onRequestGet({ request, env }) {
       ap.health_data_consent_at IS NOT NULL AS shared,
       CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_group END AS training_group,
       CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.training_goal END AS training_goal,
+      CASE WHEN ap.health_data_consent_at IS NOT NULL THEN ap.watch_model END AS watch_model,
       'active' AS link_status
       FROM trainer_athletes ta JOIN users coach ON coach.id=ta.trainer_id JOIN users u ON u.id=ta.athlete_id
       LEFT JOIN athlete_profiles ap ON ap.user_id=u.id

@@ -144,7 +144,7 @@ test("protocolos de painel, conclusão e perfis usam registros de execução e v
   const shared = await (await call(athleteProfile, "coachA", "id=ana")).json();
   assert.equal(shared.profile.training_goal, "10 km");
   assert.equal(shared.profile.training_group, "Manhã");
-  assert.deepEqual(Object.keys(shared.profile).sort(), ["has_photo","id","link_status","name","shared","trainer_name","training_goal","training_group"].sort());
+  assert.deepEqual(Object.keys(shared.profile).sort(), ["has_photo","id","link_status","name","shared","trainer_name","training_goal","training_group","watch_model"].sort());
   assert.equal(shared.period.days, 7);
   assert.equal(shared.weekPeriod.start, week.start);
   assert(shared.week.every(row => row.athlete_id === "ana" && ["planned","released","completed","missed"].includes(row.status)));
