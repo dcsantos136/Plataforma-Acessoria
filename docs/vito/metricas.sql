@@ -1,5 +1,9 @@
 -- D1 > vetra-vito-public-preview > Console. Datas UTC.
-WITH daily AS (
+-- Produção. A reserva diária é compartilhada com a prévia.
+WITH ambiente AS (
+ SELECT day, CASE WHEN k='reserved' THEN k ELSE substr(k,6) END AS k,n
+ FROM counters WHERE k LIKE 'prod:%' OR k='reserved'
+), daily AS (
  SELECT day,
  SUM(iif(k='conversations',n,0)) conversas,
  SUM(iif(k='messages',n,0)) mensagens,
@@ -18,7 +22,7 @@ WITH daily AS (
  SUM(iif(k='quota',n,0)) bloqueios,
  SUM(iif(k='failed',n,0)) falhas,
  SUM(iif(k='unmetered',n,0)) sem_medicao
- FROM counters GROUP BY day
+ FROM ambiente GROUP BY day
 )
 SELECT day,conversas,mensagens,sem_resposta,recusas,round(1.0*tempo/nullif(mensagens,0)) media_ms,
  positivas,negativas,round(100.0*positivas/nullif(positivas+negativas,0),2) satisfacao_pct,
@@ -26,4 +30,4 @@ SELECT day,conversas,mensagens,sem_resposta,recusas,round(1.0*tempo/nullif(mensa
  round((entrada*0.031876+saida*0.050488)/100,3) franquia_estimada_pct,
  reservado/100.0 franquia_reservada_pct
 FROM daily ORDER BY day DESC;
-SELECT day,substr(k,7) assunto,n FROM counters WHERE k LIKE 'topic:%' ORDER BY day DESC,n DESC;
+SELECT day,substr(k,12) assunto,n FROM counters WHERE k LIKE 'prod:topic:%' ORDER BY day DESC,n DESC;

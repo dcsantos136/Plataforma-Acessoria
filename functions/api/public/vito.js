@@ -19,7 +19,7 @@ async function verified(token,secret,host){
     return data.success===true&&data.hostname===host&&data.action==='vito_public'
   } catch {return false}
 }
-export async function compose(db,ai,match,day,now,stats){
+export async function compose(db,ai,match,day,now,stats,scope){
   if(!ai||match.topics.some(id=>safeTopics.has(id)))return {}
   // Só o vocabulário reconhecido e frases públicas entram no prompt. A saída é uma sequência de referências.
   const facts=passages(match), firstSize=passages({...match,topics:[match.topics[0]]}).length
@@ -29,7 +29,7 @@ export async function compose(db,ai,match,day,now,stats){
   ]
   const payload=JSON.stringify(messages)
   if(enc.encode(payload).length>1600)return {}
-  const key='rag3:'+await hash(payload)
+  const key=scope+'rag3:'+await hash(payload)
   const cache=await db.prepare('SELECT n FROM ephemeral WHERE k=? AND expires>?').bind(key,now).first()
   if(cache)return {selection:String(cache.n).split('').map(n=>Number(n)-1),source:'cache'}
   // 1600 bytes + margem de 256 tokens de moldura, 48 de saída. Nunca reembolsar chamadas interrompidas.
@@ -49,7 +49,7 @@ export async function compose(db,ai,match,day,now,stats){
     return {selection:ids,source:'mistral'}
   } catch {stats.failed=1;return {}} finally {clearTimeout(timer)}
 }
-async function handle(request,{db,ai,site,secret}){
+async function handle(request,{db,ai,site,secret,scope}){
   const started=Date.now(), now=Math.floor(started/1000), day=new Date(started).toISOString().slice(0,10)
   const url=new URL(request.url)
   if(request.headers.get('Origin')!==url.origin||!/^application\/json\b/i.test(request.headers.get('content-type')||''))return reply({},403)
@@ -68,12 +68,12 @@ async function handle(request,{db,ai,site,secret}){
   try {
     const minute=Math.floor(now/60)
     const ip=request.headers.get('cf-connecting-ip')||'unknown'
-    const bucket='r:'+await hash(minute+'|'+ip)
+    const bucket=scope+'r:'+await hash(minute+'|'+ip)
     if(event){
       if(await bump(db,'evt:'+bucket,now+120,28)>28)return reply({},429)
       const kind=['sim','nao'].includes(event)?'vote':'click'
-      const once=await db.prepare('DELETE FROM ephemeral WHERE k=? AND expires>? RETURNING n').bind(kind+':'+receipt,now).first()
-      if(once)await count(db,day,'event:'+event).run()
+      const once=await db.prepare('DELETE FROM ephemeral WHERE k=? AND expires>? RETURNING n').bind(scope+kind+':'+receipt,now).first()
+      if(once)await count(db,day,scope+'event:'+event).run()
       return reply({ok:!!once})
     }
     const hits=await bump(db,bucket,now+120,14)
@@ -85,13 +85,13 @@ async function handle(request,{db,ai,site,secret}){
     const stats={messages:1,['topic:'+match.topics[0]]:1}
     if(data.start===true)stats.conversations=1
     if(match.topics[0]==='desconhecido')stats.unanswered=1
-    const {selection,source='local'}=await compose(db,ai,match,day,now,stats)
+    const {selection,source='local'}=await compose(db,ai,match,day,now,stats,scope)
     const response=answer(match,selection)
     const id=crypto.randomUUID()
     stats[source]=1
     stats.ms=Date.now()-started
-    const batch=Object.entries(stats).map(([k,n])=>count(db,day,k,n))
-    for(const kind of ['vote','click'])batch.push(db.prepare('INSERT INTO ephemeral(k,expires) VALUES(?,?)').bind(kind+':'+id,now+1800))
+    const batch=Object.entries(stats).map(([k,n])=>count(db,day,scope+k,n))
+    for(const kind of ['vote','click'])batch.push(db.prepare('INSERT INTO ephemeral(k,expires) VALUES(?,?)').bind(scope+kind+':'+id,now+1800))
     batch.push(db.prepare('DELETE FROM ephemeral WHERE k IN (SELECT k FROM ephemeral WHERE expires<=? LIMIT 20)').bind(now))
     await db.batch(batch)
     return reply({...response,source,receipt:id})
@@ -99,6 +99,15 @@ async function handle(request,{db,ai,site,secret}){
 }
 // Nenhum cookie, chave Gemini, binding de usuários ou módulo de autenticação é repassado.
 export function onRequestPost({request,env}){
-  return handle(request,{db:env.VITO_DB,ai:env.VITO_FREE==='preview'&&new URL(request.url).hostname.endsWith('.plataforma-acessoria.pages.dev')?env.VITO_AI:null,
-    site:env.VITO_TURNSTILE_SITE,secret:env.VITO_TURNSTILE_SECRET})
+  const host=new URL(request.url).hostname
+  const production=env.VITO_FREE==='production' && ['vetrafit.com.br','www.vetrafit.com.br'].includes(host)
+  const preview=env.VITO_FREE==='preview' && host.endsWith('.plataforma-acessoria.pages.dev')
+  // O orçamento é único para a conta. Cache, recibos, limites por IP e métricas ficam separados.
+  return handle(request,{
+    scope:production?'prod:':'',
+    db:production||preview?env.VITO_DB:null,
+    ai:production||preview?env.VITO_AI:null,
+    site:production?env.TURNSTILE_SITE_KEY:env.VITO_TURNSTILE_SITE,
+    secret:production?env.TURNSTILE_SECRET_KEY:env.VITO_TURNSTILE_SECRET
+  })
 }
