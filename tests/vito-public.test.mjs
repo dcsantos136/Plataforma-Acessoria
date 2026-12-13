@@ -19,7 +19,7 @@ function setup(t){
   Object.defineProperty(env,'DB',{get(){throw Error('Acesso privado')}})
   Object.defineProperty(env,'GEMINI_API_KEY',{get(){throw Error('Gemini')}})
   const post=async (data,origin=host,url=host)=>{
-    const body=JSON.stringify(data)
+    const body=JSON.stringify({analytics:true,...data})
     return onRequestPost({request:new Request(url+'/api/public/vito',{method:'POST',body,headers:{origin,'content-type':'application/json','content-length':Buffer.byteLength(body),'cf-connecting-ip':'192.0.2.5'}}),env})
   }
   return {db,post,calls,env,ask:async(message,context)=> (await post({message,context})).json()}
@@ -123,4 +123,12 @@ test('produção exige domínio e ambiente corretos e compartilha somente a rese
   env.TURNSTILE_SECRET_KEY='secret'
   for(let i=0;i<5;i++)await send({message:'oi'})
   assert.deepEqual(await send({message:'oi'}),{site:'live'})
+})
+
+test('sem autorização o Vito responde sem recibo nem estatísticas de comportamento',async t=>{
+  const {post,db}=setup(t)
+  const response=await (await post({message:'Sou atleta',analytics:false,start:true})).json()
+  assert.ok(response.text)
+  assert.equal(response.receipt,undefined)
+  assert.equal(db.prepare("SELECT count(*) n FROM counters WHERE k IN ('messages','conversations') OR k LIKE 'topic:%'").get().n,0)
 })

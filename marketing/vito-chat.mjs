@@ -3,13 +3,15 @@ const $=s=>document.querySelector(s)
 const log=$('#messages'), field=$('#visitor'), form=$('#ask-vito'), dialog=$('#chat')
 const storage='vetra-public-1', welcome='Olá! 👋 Eu sou o Vito, assistente virtual da Vetra.\n\nPosso ajudar você a conhecer a plataforma e descobrir como ela pode facilitar sua rotina de treinos.\n\nComo posso ajudar?'
 const endpoint='/api/public/vito'
-let history=[],context={},active=false,busy=false,generation=0,controller,widget
+const privacy=window.VetraPrivacy
+let history=[],context={profile:privacy?.profile()||''},active=false,busy=false,generation=0,controller,widget
 try {
-  const saved=JSON.parse(sessionStorage.getItem(storage))
+  const saved=privacy?.allowed('functional')&&JSON.parse(sessionStorage.getItem(storage))
   if(Array.isArray(saved?.history)&&saved.expires>Date.now()){history=saved.history;context=saved.context}
 }catch{}
 function save(){
   history=history.slice(-12)
+  if(!privacy?.allowed('functional'))return
   try{sessionStorage.setItem(storage,JSON.stringify({history,context,expires:Date.now()+1800000}))}catch{}
 }
 function node(tag,parent,cls,text){
@@ -27,8 +29,8 @@ function button(parent,text,fn,label){
   return el
 }
 function event(item,name){
-  if(!item.receipt)return
-  fetch(endpoint,{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event:name,receipt:item.receipt})}).catch(()=>{})
+  if(!item.receipt||!privacy?.allowed('analytics'))return
+  fetch(endpoint,{method:'POST',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({event:name,receipt:item.receipt,analytics:true})}).catch(()=>{})
 }
 function suggest(prompts){
   log.querySelector('.prompts')?.remove()
@@ -36,7 +38,7 @@ function suggest(prompts){
   for(const text of prompts)button(group,text,()=>send(text))
 }
 function intro(){
-  node('div',log,'reply welcome',welcome)
+  node('div',log,'reply welcome',context.profile?'Que bom ter você de volta! 👋 Quer continuar explorando a Vetra para '+context.profile+' ou conhecer outro recurso?':welcome)
   suggest(choices)
 }
 function actions(el,item){
@@ -48,7 +50,8 @@ function actions(el,item){
     a.onclick=()=>{event(item,item.cta);if(href.startsWith('#'))dialog.close()}
   }
   const rating=node('div',bar,'rating')
-  if(item.rating)rating.textContent='Obrigado!'
+  if(!item.receipt||!privacy?.allowed('analytics'))rating.hidden=true
+  else if(item.rating)rating.textContent='Obrigado!'
   else for(const [symbol,value,label] of [['👍','sim','Resposta útil'],['👎','nao','Resposta pouco útil']]){
     button(rating,symbol,()=>{item.rating=value;save();event(item,value);rating.textContent='Obrigado!'},label)
   }
@@ -64,7 +67,7 @@ function reset(){
   controller?.abort()
   clearWidget()
   busy=false;form.querySelector('button').disabled=false
-  history=[];context={};save();field.value=''
+  history=[];context={};privacy?.profile('');save();field.value=''
   log.replaceChildren();intro();field.focus({preventScroll:true})
 }
 function clearWidget(){
@@ -100,6 +103,7 @@ async function send(raw,retry=false){
   const message=raw.trim()
   if(!message||message.length>320||busy)return
   if(history.length&&history.at(-1).at+1800000<=Date.now())reset()
+  privacy?.track('vito_chat')
   const run=++generation
   busy=true
   form.querySelector('button').disabled=true
@@ -118,7 +122,7 @@ async function send(raw,retry=false){
   let item
   try {
     item=restricted?{text:'Para proteger sua privacidade, retire os dados pessoais e escreva só a dúvida sobre a Vetra.',topic:'limite',suggestions:choices}:
-      await request({message,context,start:!history.some(i=>i.receipt)},signal)
+      await request({message,context,analytics:privacy?.allowed('analytics')===true,start:!history.some(i=>i.receipt)},signal)
   }catch{
     item={...answer(retrieve(message,context)),retry:true,source:'local'}
   }finally{clearTimeout(timer);if(run===generation)clearWidget()}
@@ -126,7 +130,7 @@ async function send(raw,retry=false){
   loading.remove()
   item.at=Date.now()
   item.message=visible
-  if(item.profile)context.profile=item.profile
+  if(item.profile){context.profile=item.profile;privacy?.profile(item.profile)}
   if(!['limite','desconhecido'].includes(item.topic))context.last=item.topic
   if(retry){history=history.filter(i=>!(i.message===visible&&i.retry));log.replaceChildren();history.forEach(render);node('div',log,'reply mine',visible)}
   history.push(item);save()

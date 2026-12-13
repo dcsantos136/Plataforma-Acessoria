@@ -5,9 +5,9 @@
 <title>Vetra — Treino com direção</title><meta name="description" content="Organize os treinos da assessoria, acompanhe os registros dos atletas e responda no contexto da sessão."><link rel="icon" href="/assets/vetra-pwa.svg">
 <style>#legacy-app-loading{display:none}.app-redirecting body>:not(#legacy-app-loading){display:none!important}.app-redirecting #legacy-app-loading{display:block;margin:2rem;text-align:center}</style>
 <script>(()=>{const f=location.hash.slice(1),r=f.split('?')[0],routes=['dashboard','administration','athletes','workouts','calendar','feedback','reports','integrations','profile','settings','indicator','coaches','athlete-profile','records','notifications','login','signup'];if(!f.startsWith('redefinir-senha=')&&!f.startsWith('convite=')&&!f.startsWith('confirmar-email=')&&!routes.includes(r))return;document.documentElement.classList.add('app-redirecting');location.replace('/app.html'+location.search+location.hash)})();</script>
-<link rel="stylesheet" href="/marketing/jornada.css?v=vito-public-2">
+<link rel="stylesheet" href="/marketing/jornada.css?v=vito-public-3">
 <script type="module" src="/marketing/jornada.mjs?v=vito-public-2"></script>
-</head>
+<link rel="stylesheet" href="/assets/consent.css?v=1"></head>
 <body class="ai"><p id="legacy-app-loading" role="status">Carregando a Vetra…</p>
 <header><div class="wrap row">
 <a class="brand" href="#inicio"><img src="/assets/icon-192.png" alt="">vetra</a>
@@ -54,7 +54,7 @@
 <footer class="dark"><div class="wrap row">
 <a class="brand" href="#inicio"><img src="/assets/icon-192.png" alt="">vetra</a><a href="/app.html#login">Entrar</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a>
 <a href="mailto:administracao@vetrafit.com.br?subject=Termos%20de%20uso">Solicitar termos de uso</a>
-<a href="/privacidade.html">Política de privacidade</a><a href="mailto:administracao@vetrafit.com.br">Suporte</a><small>© 2026 Vetra</small></div></footer>
+<button type="button" data-vc="options">Privacidade e cookies</button><a href="/privacidade.html">Política de privacidade</a><a href="mailto:administracao@vetrafit.com.br">Suporte</a><small>© 2026 Vetra</small></div></footer>
 <button id="launch" data-chat title="Falar com o Vito" aria-label="Abrir conversa com o Vito" aria-haspopup="dialog"><img alt="" src="/assets/vito-chat.svg"></button>
 <dialog id="offer" aria-labelledby="planTitle"><div class="row"><b id="planTitle">Revisar plano</b><button aria-label="Fechar" data-close>×</button></div><div id="summary"></div></dialog>
 <dialog id="chat" aria-labelledby="chatTitle">
@@ -65,4 +65,4 @@
 <div id="verify"></div>
 <form class="ask" id="ask-vito"><input id="visitor" required maxlength="320" autocomplete="off" aria-label="Sua pergunta sobre a Vetra" placeholder="Pergunte sobre a Vetra…"><button aria-label="Enviar pergunta" type="submit">↑</button></form>
 <small class="disclosure">IA e respostas da Vetra · Não envie dados pessoais. <a href="/privacidade.html#ia" target="_blank" rel="noopener">Privacidade</a></small></dialog>
-</body></html>
+<script src="/assets/consent.js?v=1"></script></body></html>

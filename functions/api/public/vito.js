@@ -59,6 +59,7 @@ async function handle(request,{db,ai,site,secret,scope}){
   if(!data||typeof data!=='object'||Array.isArray(data))return reply({},400)
   const {event,receipt,message}=data
   if(event){
+    if(data.analytics!==true)return reply({ok:false})
     if(!events.has(event)||typeof receipt!=='string'||!/^[-a-f0-9]{36}$/.test(receipt))return reply({},400)
   } else if(typeof message!=='string'||!message.trim()||message.length>320)return reply({},400)
   const context={profile:typeof data.context?.profile==='string'?data.context.profile:'',last:typeof data.context?.last==='string'?data.context.last:''}
@@ -87,6 +88,12 @@ async function handle(request,{db,ai,site,secret,scope}){
     if(match.topics[0]==='desconhecido')stats.unanswered=1
     const {selection,source='local'}=await compose(db,ai,match,day,now,stats,scope)
     const response=answer(match,selection)
+    if(data.analytics!==true){
+      const operational=Object.entries(stats).filter(([k])=>['input','output','unmetered','failed','quota'].includes(k))
+      await db.batch([...operational.map(([k,n])=>count(db,day,scope+k,n)),
+        db.prepare('DELETE FROM ephemeral WHERE k IN (SELECT k FROM ephemeral WHERE expires<=? LIMIT 20)').bind(now)])
+      return reply({...response,source})
+    }
     const id=crypto.randomUUID()
     stats[source]=1
     stats.ms=Date.now()-started
