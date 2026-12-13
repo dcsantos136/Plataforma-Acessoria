@@ -1,0 +1,4 @@
+-- Exclusivo do VITO_DB. Não executar no banco de usuários.
+CREATE TABLE IF NOT EXISTS counters(day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day,k));
+CREATE TABLE IF NOT EXISTS ephemeral(k TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 1, expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ttl ON ephemeral(expires);
