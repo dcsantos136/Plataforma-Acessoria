@@ -20,7 +20,7 @@ test("tema escuro cobre acesso e os componentes reais dos dois painéis", () => 
   assert.match(html, /id="forgot-password"/);
   assert.match(html, /data-provider="google"/);
   assert.match(html, /data-provider="apple"/);
-  assert.match(app, /api\("\/api\/athlete\/overview"\)/);
+  assert.match(app, /api\("\/api\/athlete\/performance"\)/);
   assert.match(app, /api\("\/api\/trainer\/overview"\)/);
   assert.match(app, /function panelCards\(data\)/);
   assert.match(app, /function athleteDarkDashboard\(/);

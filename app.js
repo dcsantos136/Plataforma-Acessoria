@@ -766,13 +766,10 @@ function athleteWorkoutCard(w,actions=true,showDate=true){
 }
 async function athleteDashboard(box){
  const route = location.hash;
- const [d,panel]=await Promise.all([api("/api/athlete/overview"),api("/api/panel")]);
+ const data=await api("/api/athlete/performance");
  if (route !== location.hash) return;
- const next=d.nextWorkout;
- if(document.documentElement.dataset.theme==="dark"){
-  box.innerHTML=athleteDarkDashboard(panel,d,next);bindGo(box);$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id,undefined,null,{trainerName:b.dataset.trainerName}));return;
- }
- box.innerHTML=panelDashboardHead(panel,"Sua semana, seus registros e seu progresso.") +panelCards(panel)+'<section class="surface-card panel-context"><div>'+(d.trainerName?'<h2>Acompanhamento com '+esc(d.trainerName)+'</h2><p>Treinador responsável</p>':'<h2>Perfil do treinador</h2><p>Consulte quem acompanha seus treinos.</p>')+'</div><a class="panel-navy-button" href="#coaches">Meu treinador</a></section><section class="surface-card"><div class="surface-head"><h2>Seu próximo treino</h2><button class="text-action" data-go="workouts">Ver todos →</button></div>'+(next?athleteWorkoutCard(next,true,false):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Nenhum treino liberado ainda</strong>'+(d.trainerName?'Aguarde o próximo treino de '+esc(d.trainerName)+'.':'Quando seu treinador liberar um treino, ele aparecerá aqui.')+'</div>')+'</section><section class="surface-card recent-workouts"><div class="surface-head"><h2>Atividade recente</h2><button class="text-action" data-go="reports">Minha evolução →</button></div><div class="upcoming-list">'+(d.recent.length?d.recent.map(w=>athleteWorkoutCard(w,false,false)).join(""):'<div class="empty-state"><strong>Seus treinos concluídos aparecerão aqui</strong>Conclua o primeiro treino para começar seu histórico.</div>')+'</div></section>';bindGo(box);$$(".complete-workout",box).forEach(b=>b.onclick=()=>openCompletion(b.dataset.id,undefined,null,{trainerName:b.dataset.trainerName}));}
+ window.renderAthletePerformance(box,data,navigate);
+}
 function athleteDarkDashboard(panel,d,next){
  const nextCard='<section class="surface-card"><div class="surface-head"><h2>Próximo treino</h2><button class="text-action" data-go="workouts">Ver agenda →</button></div>'+(next?athleteWorkoutCard(next,true,false):'<div class="empty-state"><div class="empty-icon">▤</div><strong>Nenhum treino liberado</strong>'+(d.trainerName?'Aguarde o próximo treino de '+esc(d.trainerName)+'.':'Quando seu treinador liberar uma sessão, ela aparecerá aqui.')+'</div>')+'</section>';
  const coachCard='<section class="surface-card athlete-trainer-card"><div class="surface-head"><div><h2>Seu treinador</h2><p>'+(d.trainerName?'Acompanhamento ativo':'Vínculo com treinador')+'</p></div>'+(d.trainerName?'<span class="trainer-status-label">Vínculo ativo</span>':'')+'</div>'+(d.trainerName?'<a class="athlete-trainer-person" href="#coaches"><span class="avatar">'+initials(d.trainerName)+'</span><span><b>'+esc(d.trainerName)+'</b><small>Treinador responsável</small></span><span class="trainer-card-arrow" aria-hidden="true">›</span></a>':'<div class="empty-state"><strong>Nenhum treinador vinculado</strong>Quando houver um vínculo ativo, as informações aparecerão aqui.</div>')+'</section>';

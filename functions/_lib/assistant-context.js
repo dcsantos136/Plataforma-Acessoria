@@ -2,7 +2,7 @@ import { panelToday, shiftPanelDate, summarizeExecutions } from "./panel.js";
 
 const HEALTH_COMMENT_PATTERN = /\b(dor(?:es)?|les(?:[aã]o|[oõ]es|ionad[oa]s?)|machucad[oa]s?|ferid[oa]s?|sintomas?|febre|tontura|desmaio|falta de ar|dor no peito|medicamentos?|rem[eé]dios?|diagn[oó]sticos?|doen[cç]as?|press[aã]o alta|tratamento m[eé]dico)\b/i;
 
-function cleanComment(value, limit = 320) {
+export function cleanComment(value, limit = 320) {
   const text = String(value || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ").trim();
   if (!text) return "";
   if (HEALTH_COMMENT_PATTERN.test(text)) return "[comentário omitido por segurança]";

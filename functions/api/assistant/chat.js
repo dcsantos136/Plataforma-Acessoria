@@ -153,6 +153,16 @@ export async function onRequestPost({ request, env }) {
     answeredFromKnowledge: false
   });
   const selectedSources = [...sources];
+  const insightId = typeof data?.insightId === "string" ? data.insightId.trim() : "";
+  if (insightId && insightId.length <= 80 && user.role === "atleta" && personalContext) {
+    const insightRow = await env.DB.prepare(`SELECT content_json,day FROM athlete_daily_insights
+      WHERE id=? AND athlete_id=? AND status='ready'`).bind(insightId,user.user_id).first();
+    if (insightRow) {
+      const insight = JSON.parse(insightRow.content_json);
+      selectedSources.push({ id: "insight-do-dia", title: "Insight do dia exibido ao atleta",
+        text: JSON.stringify({ day: insightRow.day, title: insight.title, message: insight.message, scenario: insight.scenario }) });
+    }
+  }
   if (personalContext) selectedSources.push({
     id: "contexto-pessoal-autorizado",
     title: `Histórico e agenda autorizados de ${personalContext.athleteName}`,

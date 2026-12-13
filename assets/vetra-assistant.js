@@ -4,6 +4,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   let current = makeConversation();
   let busy = false, activeRequest;
   let expanded = false;
+  let currentInsightId = "";
   const icon = (name) => ({
     chat: '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 12h8M8 8h5"/>',
     history: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2M3 4v4h4"/>',
@@ -343,7 +344,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   window.addEventListener("resize", fitChat);
   function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); loadContextSettings(true); fitChat(); focusInput(); }
   function close() { widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
-  function newConversation() { if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
+  function newConversation() { if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   async function ask(question, retry = false) {
     const text = String(question || "").trim(); if (!text || busy) return;
     const pageState = currentPage();
@@ -363,6 +364,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         ? contextConsent.checked
         : contextSettings?.contextEnabled && contextSettings?.role === "treinador(a)" && contextInclude.checked && Boolean(contextAthlete.value);
       const requestBody = { message: text, includeContext, pageContext: pageState.key };
+      if (currentInsightId && contextSettings?.role === "atleta" && includeContext) requestBody.insightId = currentInsightId;
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
       if (contextSettings?.role === "treinador(a)" && includeContext) {
         requestBody.athleteId = contextAthlete.value;
@@ -399,6 +401,12 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     }
   }
   launcher.addEventListener("click", open);
+  window.addEventListener("vetra:assistant-open", event => {
+    if (launcher.hidden) return;
+    currentInsightId = typeof event.detail?.insightId === "string" ? event.detail.insightId.slice(0, 80) : "";
+    open();
+    if (event.detail?.question) { input.value = String(event.detail.question).slice(0, 1200); send.disabled = !input.value.trim(); focusInput(); }
+  });
   input.addEventListener("input", () => { send.disabled = busy || !input.value.trim(); });
   input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing && !event.shiftKey) { event.preventDefault(); widget.querySelector("form").requestSubmit(); } });
   widget.querySelector("form").addEventListener("submit", event => { event.preventDefault(); ask(input.value); });

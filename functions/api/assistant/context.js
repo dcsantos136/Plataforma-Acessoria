@@ -36,5 +36,6 @@ export async function onRequestPost({ request, env }) {
   const result = await env.DB.prepare("UPDATE athlete_profiles SET assistant_context_consent_at=? WHERE user_id=?")
     .bind(consentAt, user.user_id).run();
   if (!result.meta?.changes) return reply({ error: "Perfil de atleta não encontrado." }, 404);
+  if (!consentAt) await env.DB.prepare("DELETE FROM athlete_daily_insights WHERE athlete_id=?").bind(user.user_id).run();
   return reply({ ok: true, contextConsent: Boolean(consentAt) });
 }
