@@ -17,12 +17,19 @@ export async function zeppToken(env, fields, refresh) {
     method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),headers,
     body:new URLSearchParams({client_id:env.ZEPP_CLIENT_ID,client_secret:env.ZEPP_CLIENT_SECRET,...fields}),
   });
-  if (!response.ok) throw Object.assign(new Error("Falha na autorização Zepp."),{expired:[400,401].includes(response.status)});
-  const data = await response.json();
+  if (!response.ok) {
+    const reason = (await response.json().catch(()=>null))?.error;
+    const stage = ["invalid_client","invalid_grant","invalid_request","unauthorized_client"].includes(reason)
+      ? reason.replace("_","-") : "http-"+response.status;
+    throw Object.assign(new Error("Falha na autorização Zepp."),{stage,expired:[400,401].includes(response.status)});
+  }
+  const data = await response.json().catch(()=>null) || {};
   const expires = Number(data.expires_in);
   if (typeof data.access_token !== "string" || !data.access_token || !Number.isFinite(expires) || expires <= 0 ||
-      (!refresh && (typeof data.refresh_token !== "string" || !data.refresh_token))) throw new Error("Resposta de autorização Zepp inválida.");
-  return { access:data.access_token, refresh:data.refresh_token || refresh, expires:zeppNow()+Math.floor(expires), accountId:String(data.user_id ?? "") };
+      (!refresh && (typeof data.refresh_token !== "string" || !data.refresh_token))) throw Object.assign(new Error("Resposta de autorização Zepp inválida."),{
+        stage:!data.access_token?"response":!data.refresh_token?"refresh":"expiry"
+      });
+  return { access:data.access_token, refresh:data.refresh_token || refresh, expires:zeppNow()+Math.floor(expires), accountId:String(data.user_id ?? data.userId ?? "") };
 }
 
 export async function zeppAccess(env, connection, force = false) {

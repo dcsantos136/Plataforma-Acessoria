@@ -1,6 +1,6 @@
 import { clearOAuthStateCookie, oauthStateMatches, requireUser, sha256 } from "../../../../_lib/auth.js";
 import { sealToken } from "../../../../_lib/wearables.js";
-import { zeppCallback, zeppConfigured, zeppNow, zeppToken } from "../../../../_lib/zepp.js";
+import { zeppCallback, zeppConfigured, zeppNow, zeppFetch, zeppToken } from "../../../../_lib/zepp.js";
 
 export async function onRequestGet({request,env}) {
   const url = new URL(request.url);
@@ -17,11 +17,21 @@ export async function onRequestGet({request,env}) {
   if (!consumed) return finish("invalid");
   if (url.searchParams.has("error")) return finish("cancelled");
   const code = url.searchParams.get("code") || "";
-  if (!code || code.length>2048) return finish("failed");
+  if (!code || code.length>2048) return finish("failed-code");
+  let stage="network";
   try {
     const token = await zeppToken(env,{grant_type:"authorization_code",redirect_uri:zeppCallback(env),code});
-    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(token.accountId)) return finish("failed");
+    stage="identity";
+    if (!token.accountId) {
+      const profile=await zeppFetch("https://api-open.zepp.com/users/-/profile",token.access,{headers:{accept:"application/json"}});
+      if (!profile.ok) return finish("failed-identity");
+      const data=await profile.json();
+      token.accountId=String(data.userId ?? data.user_id ?? "");
+    }
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(token.accountId)) return finish("failed-identity");
+    stage="storage";
     const [access,refresh] = await Promise.all([sealToken(env,token.access),sealToken(env,token.refresh)]);
+    stage="save";
     const existing = await env.DB.prepare("SELECT id,zepp_user_id FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
     if (existing && existing.zepp_user_id !== token.accountId) return finish("different");
     const result = await env.DB.prepare(`INSERT INTO zepp_connections
@@ -31,5 +41,9 @@ export async function onRequestGet({request,env}) {
         AND NOT EXISTS (SELECT 1 FROM zepp_connections c WHERE c.zepp_user_id=excluded.zepp_user_id AND c.user_id<>excluded.user_id)`)
       .bind(crypto.randomUUID(),user.user_id,token.accountId,access,refresh,token.expires,zeppNow()).run();
     return finish(result.meta.changes ? "connected" : "different");
-  } catch { return finish("failed"); }
+  } catch (err) {
+    if (stage==="save" && /UNIQUE constraint failed: zepp_connections.zepp_user_id/.test(err.message)) return finish("different");
+    if (stage==="network" && err.stage) stage=err.stage;
+    return finish("failed-"+stage);
+  }
 }

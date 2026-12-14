@@ -89,3 +89,16 @@ test("Workout Data não exige FIT e não permite envio para outra conta",async()
   env.ZEPP_ACTIVITY_FIT_ENABLED="true";
   assert.equal(zeppFitEnabled(env),true);
 });
+
+test("Zepp identifica falhas OAuth sem devolver conteúdo do provedor",async()=>{
+  const {zeppToken}=await import("../functions/_lib/zepp.js");
+  const original=globalThis.fetch;
+  try {
+    for(const [error,stage] of [["invalid_client","invalid-client"],["private-value","http-400"]]){
+      globalThis.fetch=async()=>Response.json({error},{status:400});
+      await assert.rejects(zeppToken({},{}),{stage});
+    }
+    globalThis.fetch=async()=>Response.json({userId:123,access_token:"a",refresh_token:"b",expires_in:3600});
+    assert.equal((await zeppToken({},{})).accountId,"123");
+  } finally {globalThis.fetch=original;}
+});

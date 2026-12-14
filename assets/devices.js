@@ -60,7 +60,8 @@ async function athleteIntegrationsPage(box) {
     history.replaceState(history.state,"",location.pathname+"#integrations?provider="+id);
     const result=params.get(callback);
     if(callback==="zepp"){
-      message=({connected:"Conta Zepp conectada.",different:"Esta conta Zepp já possui outro vínculo.",cancelled:"Conexão cancelada.",invalid:"Autorização expirada. Conecte novamente.",session:"Entre novamente na Vetra."})[result]||"Não foi possível autorizar o Zepp. Tente novamente.";
+      message=({connected:"Conta Zepp conectada.",different:"Esta conta Zepp já possui outro vínculo.",cancelled:"Conexão cancelada.",invalid:"Autorização expirada. Conecte novamente.",session:"Entre novamente na Vetra."})[result]||
+        (/^failed-[a-z0-9-]{1,30}$/.test(result) ? "A conexão com a Zepp falhou. Informe ao suporte o código ZEPP-"+result.slice(7).toUpperCase()+"." : "Não foi possível autorizar o Zepp. Tente novamente.");
     }else if(callback==="polar"){
       message=({connected:"Conta Polar conectada.",cancelled:"Autorização Polar cancelada.",
         origin:"Abra a integração Polar pelo endereço principal da Vetra.",
