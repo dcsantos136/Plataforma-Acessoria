@@ -1,5 +1,6 @@
 import { reply, requireUser, sameOrigin, parseJson } from "../_lib/auth.js";
 
+import {inbox} from "./athlete/sport.js";
 export async function onRequestGet({ request, env }) {
   const { user, error } = await requireUser(request, env);
   if (error) return error;
@@ -28,9 +29,12 @@ export async function onRequestGet({ request, env }) {
       .bind(user.user_id,now,user.user_id,user.user_id).first(),
   ]);
   const notifications=rows.results||[];
+  const social=user.role==="atleta"?await inbox(env,user.user_id,unreadOnly):[];
   const hasMore=notifications.length>limit;
   if(hasMore)notifications.pop();
-  return reply({ notifications, unreadCount: Number(count?.count || 0), hasMore, nextOffset:offset+notifications.length });
+  const nextOffset=offset+notifications.length;
+  if(!offset)notifications.unshift(...social);
+  return reply({ notifications, unreadCount: Number(count?.count || 0)+social.filter(x=>!x.read_at).length, hasMore, nextOffset });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -39,12 +43,17 @@ export async function onRequestPost({ request, env }) {
   if (error) return error;
   const data = await parseJson(request);
   if (data?.action === "read-all") {
+    if(user.role==="atleta")await env.DB.prepare("UPDATE sport_inbox SET seen=1 WHERE recipient=?").bind(user.user_id).run();
     await env.DB.prepare("UPDATE notifications SET read_at=? WHERE recipient_user_id=? AND read_at IS NULL")
       .bind(new Date().toISOString(),user.user_id).run();
     return reply({ ok:true });
   }
   const id = String(data?.id || "");
   if (data?.action !== "read" || !id || id.length > 80) return reply({ error:"Aviso inválido." },400);
+  if(id.startsWith("sport:")){
+    await env.DB.prepare("UPDATE sport_inbox SET seen=1 WHERE id=? AND recipient=?").bind(id.slice(6),user.user_id).run();
+    return reply({ok:true});
+  }
   await env.DB.prepare("UPDATE notifications SET read_at=COALESCE(read_at,?) WHERE id=? AND recipient_user_id=?")
     .bind(new Date().toISOString(),id,user.user_id).run();
   return reply({ ok:true });

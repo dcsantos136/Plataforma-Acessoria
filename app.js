@@ -216,7 +216,7 @@ async function enter(){
    }
    try {
      const profile = await api("/api/athlete/profile");
-     if (!profile.complete) destination = "profile";
+     if (!profile.complete) destination = "profile?cadastro=1";
    } catch {
      showStartupError();
      return;
@@ -330,7 +330,7 @@ function notificationItemsMarkup(items) {
     const sender = item.actor_name ? role + " · " + item.actor_name : "Vetra";
     const date = item.created_at ? notificationDate(item.created_at) : "Agenda";
     return `<button type="button" class="notification-item ${item.read_at ? "is-read" : "is-unread"}"
-      data-notification-id="${esc(item.id)}" data-notification-date="${esc(item.context_date)}"
+      data-sport="${esc(item.route)}" data-notification-id="${esc(item.id)}" data-notification-date="${esc(item.context_date)}"
       data-notification-workout="${esc(item.resource_id)}"
       data-notification-conversation="${esc(item.resource_type==="conversation"?item.resource_id:"")}"
       aria-label="${esc(sender + ". " + item.title + ". " + item.body + (item.read_at ? ". Lida" : ". Não lida"))}">
@@ -358,6 +358,13 @@ async function refreshNotificationBell() {
   }catch(error){if(error.status===401)notificationCount=0;if($("#notifications-button").getAttribute("aria-expanded")==="true")$("#notification-popover").innerHTML='<div class="notification-error" role="status"><b>Não foi possível carregar as notificações.</b><button type="button" class="secondary-button notification-retry">Tentar novamente</button></div>';}
 }
 async function openNotification(item) {
+  if(item.dataset.sport){
+    $("#notification-popover").hidden=true;
+    $("#notifications-button").setAttribute("aria-expanded","false");
+    await api("/api/notifications",{method:"POST",body:JSON.stringify({action:"read",id:item.dataset.notificationId})});
+    refreshNotificationBell();
+    return navigate(item.dataset.sport);
+  }
   $("#notification-popover").hidden=true;$("#notifications-button").setAttribute("aria-expanded","false");
   if (item.dataset.notificationId === availabilityNotice && panelIsAthlete()) {
     setAvailabilityRead(user, true);
@@ -1384,10 +1391,17 @@ async function loadAvailability(box, firstAccess = false, openEditor = false) {
   else summary(false);
 }
 async function athleteProfilePage(box){
+ if(!viewParams().has("cadastro"))return window.sportProfile(box,{api,navigate,esc,params:viewParams()});
+
  const route = location.hash;
  const [data,overview]=await Promise.all([api('/api/athlete/profile'),api('/api/athlete/overview')]);
  if (route !== location.hash) return;
  const p=data.profile||{},coaches=data.coaches||[],joined=p.created_at?new Date(p.created_at).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'—',goalDate=p.goal_target_date?localDate(p.goal_target_date).toLocaleDateString('pt-BR'):'Data não definida',trainerNames=coaches.map(c=>c.name).join(', ')||overview.trainerName||'Sem vínculo ativo',weekLabel='Últimos 7 dias',card=profileOverviewCard({userId:user.id,name:user.name,role:'Aluno'+(p.primary_modality?' · '+p.primary_modality:''),eyebrow:'PERFIL DO ALUNO',email:user.email,gender:data.gender,joined,hasPhoto:data.hasPhoto,focusLabel:'Objetivo atual',focus:p.training_goal||'Defina o que deseja alcançar com os treinos',focusMeta:(p.training_goal?'Meta para '+goalDate:'Seu objetivo poderá ser compartilhado com sua assessoria.')+' · '+(p.training_group||'Turma não definida')+' · Treinadores: '+trainerNames,highlight:{value:String(overview.stats.completed),label:'Treinos concluídos',detail:weekLabel+' · '+Number(overview.stats.km).toLocaleString('pt-BR')+' km'}});const editor='<form id="athlete-profile-form" class="athlete-profile-form"><div class="profile-editor-grid"><div class="modal-field"><label for="profile-gender">Gênero <span>(opcional)</span></label><select id="profile-gender">'+genderOptions(data.gender)+'</select></div><div class="modal-field"><label for="profile-goal">Objetivo atual <span>(opcional)</span></label><input id="profile-goal" maxlength="200" placeholder="Ex.: completar minha primeira prova de 10 km" value="'+esc(p.training_goal||'')+'"></div><div class="modal-field"><label for="profile-goal-date">Data da meta <span>(opcional)</span></label><input id="profile-goal-date" type="date" value="'+esc(p.goal_target_date||'')+'"></div><div class="modal-field"><label for="profile-watch-model">Relógio usado <span>(opcional)</span></label><input id="profile-watch-model" maxlength="80" placeholder="Ex.: Garmin Forerunner 265" value="'+esc(p.watch_model||'')+'"></div><div class="modal-field"><label for="profile-birth-date">Data de nascimento</label><input id="profile-birth-date" type="date" required max="'+iso(new Date())+'" value="'+esc(p.birth_date||'')+'"></div><div class="modal-field"><label for="profile-weight">Peso (kg)</label><input id="profile-weight" type="number" required min="20" max="350" step="0.1" inputmode="decimal" placeholder="Ex.: 68,5" value="'+(p.weight_kg==null?'':esc(p.weight_kg))+'"></div><div class="modal-field"><label for="profile-height">Altura (cm)</label><input id="profile-height" type="number" required min="100" max="250" step="0.1" inputmode="decimal" placeholder="Ex.: 172" value="'+(p.height_cm==null?'':esc(p.height_cm))+'"></div></div><div class="modal-field"><label for="profile-health-notes">Observações sobre saúde e limitações <span>(opcional)</span></label><textarea id="profile-health-notes" maxlength="1200" placeholder="Descreva somente o que seu treinador precisa saber para adaptar os treinos.">'+esc(p.health_notes||'')+'</textarea><small class="profile-hint">As observações só serão exibidas ao treinador se você autorizar o compartilhamento.</small></div><label class="profile-consent"><input id="profile-share-consent" type="checkbox" '+(p.health_data_consent_at?'checked':'')+' '+(!data.complete?'required':'')+'><span>Autorizo compartilhar meu perfil e as observações informadas com os treinadores vinculados à minha conta, para orientar meus treinos. Posso retirar essa autorização depois.</span></label><p class="profile-hint">Se retirar a autorização, seus dados deixarão de aparecer para os treinadores e as observações de saúde serão apagadas.</p><div class="modal-actions"><button class="primary-button" id="save-athlete-profile">Salvar perfil</button></div></form>';box.innerHTML=heading(data.complete?'Meu perfil':'Complete seu perfil','Seus dados e sua foto, organizados em um só lugar.')+card+'<section class="surface-card athlete-watch-summary"><h2>Meu relógio</h2><p>'+esc(p.watch_model||"Não informado")+'</p></section>'+profileEditor('Dados pessoais e de treino','Atualize seus dados quando precisar.',!data.complete,editor)+availabilityCard;bindProfilePhoto(box,data);$('#athlete-profile-form').onsubmit=async e=>{e.preventDefault();const button=$('#save-athlete-profile');button.disabled=true;try{await api('/api/athlete/profile',{method:'PATCH',body:JSON.stringify({gender:$('#profile-gender').value,birthDate:$('#profile-birth-date').value,weightKg:$('#profile-weight').value,heightCm:$('#profile-height').value,healthNotes:$('#profile-health-notes').value,shareProfile:$('#profile-share-consent').checked,trainingGoal:$('#profile-goal').value,goalTargetDate:$('#profile-goal-date').value,watchModel:$('#profile-watch-model').value})});user.gender=$('#profile-gender').value;setUserAvatar($('#top-avatar'),user);setUserAvatar($('#side-avatar'),user);toast('Perfil atualizado.');if(!data.complete){if(box.isConnected && route===location.hash){box.innerHTML=availabilityCard;loadAvailability(box,true);}}else navigate('profile');}catch(error){toast(error.message,true);button.disabled=false;}};
+ const back=document.createElement("button");
+ back.className="secondary-button";
+ back.textContent="← Voltar ao perfil esportivo";
+ back.onclick=()=>navigate("profile?tab=0");
+ box.prepend(back);
  if(data.complete) loadAvailability(box);
  else $(".availability-editor-card",box).remove();
 }
