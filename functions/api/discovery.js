@@ -23,8 +23,8 @@ export async function onRequest({request,env}){
   const items=[];
   const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const add=(group,title,desc,route)=>{if(norm(title+" "+desc).includes(norm(q)))items.push({group,title,desc,route})};
-  const routes=athlete?{dashboard:"Início · Meu espaço",coaches:"Meu treinador",integrations:"Relógios e apps","running-week":"Minha semana",reports:"Minha evolução"}:{dashboard:"Início · Painel",athletes:"Meus atletas",calculator:"Calculadora de corrida",administration:"Gestão da assessoria",reports:"Relatórios"};
-  Object.assign(routes,{calendar:"Agenda",workouts:athlete?"Meus treinos":"Planos e treinos",records:athlete?"Histórico · Registros":"Registros",profile:"Meu perfil",feedback:"Retornos · Feedbacks",settings:"Configurações",notifications:"Notificações",conversations:"Mensagens · Conversas"});
+  const routes=athlete?{dashboard:"Meu espaço",coaches:"Meu treinador",integrations:"Relógios e apps","running-week":"Minha semana",reports:"Minha evolução"}:{dashboard:"Painel",athletes:"Meus atletas",calculator:"Calculadora de corrida",administration:"Gestão da assessoria",reports:"Relatórios"};
+  Object.assign(routes,{calendar:"Agenda",workouts:athlete?"Meus treinos":"Planos e treinos",records:"Registros",profile:"Meu perfil",feedback:"Feedbacks",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"});
   const tutorials={
     "Primeiros passos":"Abra o painel e escolha Agenda para consultar a semana.",
     "Cadastro e acesso":"Use Esqueci minha senha no acesso e abra o link recebido por e-mail.",

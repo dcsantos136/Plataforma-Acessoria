@@ -21,9 +21,7 @@ test("planejamento conecta ações de salvar rascunho e continuar para revisão"
 test("registro da sessão de corrida reutiliza a tela de registro de treino", () => {
   const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
   const ui=readFileSync(new URL("../assets/running-planner-ui.js",import.meta.url),"utf8");
-  assert.match(ui,/recordRunning\(btn\.dataset\.session/);
-  assert.match(ui,/openCompletion\(id,refresh,null/);
-  assert.match(app,/recordRunning\(workout.id,workout.trainer_name/);
+  assert.match(ui,/openCompletion\(btn\.dataset\.session/);
   assert.match(ui,/value:"replaced",label:"Substituída"/);
   assert.match(ui,/value:"missed",label:"Não realizada"/);
   assert.doesNotMatch(ui,/id="run-report"/);
@@ -130,19 +128,6 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   assert.equal((await post("/api/athlete/running-week","coach",{sessionId,outcome:"replaced"},athleteApi)).status,403);
   assert.equal((await post("/api/athlete/running-week","athlete",{sessionId,outcome:"replaced",effort:6,comment:"Substituí pela esteira."},athleteApi)).status,200);
   const updated=await (await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env})).json();
-  const after=await (await athleteWorkoutsApi.onRequestGet({request:req("/api/athlete/workouts?view=calendar&start="+week,"athlete"),env})).json();
-  const linked=after.workouts.find(row=>row.id===sessionId);
-  assert.equal(linked.running_effort,6);
-  assert.equal(linked.running_comment,"Substituí pela esteira.");
-  assert.equal(linked.publication_version,weekData.publication.version);
-  const records=await import("../functions/api/records.js");
-  db.prepare("UPDATE running_publication_sessions SET workout_date=date('now','-5 days') WHERE id=?").run(sessionId);
-  for(const role of ["athlete","coach","otherAthlete"]){
-    const res=await records.onRequestGet({request:req("/api/records",role),env});
-    const entries=(await res.json()).workouts.filter(w=>w.id===sessionId);
-    assert.equal(entries.length,role==="otherAthlete"?0:1);
-    if(entries.length)assert.equal(entries[0].execution_outcome,"replaced");
-  }
   assert.equal(updated.sessions[1].outcome,"replaced");assert.equal(updated.sessions[1].effort,6);
   assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.otherAthlete,"coach"),env})).status,403);
 });

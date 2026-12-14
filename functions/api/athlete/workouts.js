@@ -95,7 +95,7 @@ export async function onRequestGet({ request, env }) {
     const runningRows=await env.DB.prepare(
       "SELECT s.id,s.workout_date,'Corrida' AS modality,s.title,s.blocks_text AS prescription,s.duration_minutes,NULL AS distance_km,"+
       "CASE WHEN r.outcome='completed' THEN 'completed' WHEN r.outcome='missed' THEN 'missed' ELSE 'released' END AS status,"+
-      "r.outcome AS execution_outcome,r.effort AS running_effort,r.comment AS running_comment,NULL AS cancelled_at,NULL AS replacement_id,s.athlete_id,t.name AS trainer_name,"+
+      "r.outcome AS execution_outcome,NULL AS cancelled_at,NULL AS replacement_id,s.athlete_id,t.name AS trainer_name,"+
       "s.blocks_text,s.intensity_text,s.notes,'running_planner' AS source,p.version AS publication_version "+
       "FROM running_publication_sessions s JOIN running_publications p ON p.id=s.publication_id AND p.published_at IS NOT NULL "+
       "JOIN users t ON t.id=s.trainer_id LEFT JOIN running_session_reports r ON r.session_id=s.id AND r.athlete_id=s.athlete_id "+
