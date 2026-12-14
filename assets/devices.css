@@ -1,5 +1,7 @@
 .watch-hub {
   color-scheme: light;
+  --watch-surface: #fff;
+  color: var(--ink);
   --navy: #102a43;
   --blue: #2856c8;
   --lime: #b7ef49;
@@ -50,7 +52,7 @@
 .watch-hub .integration-hero .device { transform: scale(.43); transform-origin: center; margin: -32px 0; }
 .watch-hub .integration-hero .strava-app { transform: scale(.52); margin: -10px 0; }
 .watch-hub .detail-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
-.watch-hub .panel { min-width: 0; padding: 19px; background: white; border: 1px solid var(--line); border-radius: 14px; }
+.watch-hub .panel { min-width: 0; padding: 19px; background: var(--watch-surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; }
 .watch-hub .panel > p { color: var(--muted); margin-top: 7px; font-size: 14px; line-height: 1.5; }
 .watch-hub .steps { display: grid; gap: 13px; list-style: none; padding: 0; margin: 14px 0 0; counter-reset: steps; }
 .watch-hub .steps li { display: grid; grid-template-columns: 29px 1fr; gap: 10px; align-items: start; color: var(--muted); font-size: 14px; line-height: 1.45; }
@@ -113,3 +115,45 @@
 .watch-hub .activity-row{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
 .watch-hub .connection-state{flex-wrap:wrap}
 @media(max-width:580px){.watch-hub .activity-row{grid-template-columns:1fr}}
+
+/* Keep text, labels and disclosures on matching surfaces in both themes. */
+html[data-theme=dark] .watch-hub {
+  color-scheme: dark;
+  --watch-surface: #14283b;
+  --ink: #e5edf7;
+  --navy: #e5edf7;
+  --muted: #afc0d2;
+  --paper: #203a53;
+  --line: #38536c;
+  --blue: #94b8ff;
+}
+.watch-hub .provider-card, .watch-hub .secondary {
+  background: var(--watch-surface);
+  color: var(--ink);
+}
+.watch-hub .activity-row, .watch-hub .activity-row strong,
+.watch-hub .activity-values > span { color: var(--ink); }
+.watch-hub .activity-values > span { font-weight: 700; }
+.watch-hub .activity-values .metric-label { color: var(--muted); font-size: 12px; }
+.watch-hub .activity-row > details {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 0 12px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.watch-hub .activity-row summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--blue);
+  font-weight: 700;
+}
+.watch-hub .activity-row details p {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.watch-hub .activity-row details details p { font-size: 13px; }
