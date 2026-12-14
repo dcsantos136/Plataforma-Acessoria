@@ -1,3 +1,4 @@
+import {trainerSport} from "../../_lib/trainer-sport.js";
 import { reply, requireUser } from "../../_lib/auth.js";
 import { panelPeriods, panelToday, panelWorkouts, shiftPanelDate, summarizeExecutions } from "../../_lib/panel.js";
 
@@ -45,6 +46,7 @@ export async function onRequestGet({ request, env }) {
   }
   if (!profile) return reply({ error: "Perfil não encontrado." }, 404);
   const { trainer_id: profileTrainerId, ...publicProfile } = profile;
+  if(params.get("section")==="sport")return reply(await trainerSport(env,publicProfile,profileTrainerId,user.user_id,params,today));
   const profileCoach = { ...user, user_id: profileTrainerId };
   const period = { start: shiftPanelDate(today, -Number(days) + 1), end: today };
   const { week } = panelPeriods(new URLSearchParams(), today);

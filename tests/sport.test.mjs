@@ -113,3 +113,27 @@ test("histórico extenso respeita teto por semana e a correção não duplica o 
  assert.equal(score.xp,357*50+10);
  assert.equal(calculate(events.reverse()).xp,score.xp);
 });
+import {onRequestGet as trainerRead} from "../functions/api/trainer/athlete-profile.js";
+test("perfil do treinador isola carteira, visibilidade, períodos, paginação e revogação",async t=>{
+ const {call,env,db}=await setup(t);
+ const read=async(id="ana",extra="",actor="coach",status=200)=>{
+  const response=await trainerRead({env,request:new Request(origin+"/api/trainer/athlete-profile?section=sport&id="+id+extra,{headers:{cookie:"__Host-vetra_session="+actor}})});
+  assert.equal(response.status,status);return response.json();
+ };
+ await read("rui","","coach",404);
+ await read("ana","","ana",403);
+ await read("ana","&assessmentId=other","coach",404);
+ const a=await read();
+ assert.equal(a.count,18);assert.equal(a.feed.length,6);
+ assert.equal(a.score,undefined);assert.equal(a.bio,null);assert.equal(a.handle,null);
+ assert.equal((await read("ana","&period=7")).stats.count,6);
+ assert.notEqual((await read("ana","&cursor="+encodeURIComponent(a.cursor))).feed[0].id,a.feed[0].id);
+ assert.ok(!JSON.stringify(a).includes("average_heart_rate"));
+ const policy={feed:2,stats:2,badges:0,map:2,heart:2,personal:0,city:2,network:2,photo:2};
+ await call("ana",{action:"privacy",policy,private:false});
+ const visible=await read();
+ assert.equal(visible.score.xp,140);assert.equal(visible.handle,"ana.teste");
+ assert.equal(visible.city,null);assert.equal(visible.score.credits,undefined);
+ db.exec("UPDATE trainer_athletes SET status='inactive' WHERE athlete_id='ana'");
+ await read("ana","","coach",404);
+});

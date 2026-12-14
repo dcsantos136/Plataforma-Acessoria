@@ -6,7 +6,7 @@ const tabs=['Atividades','Estatísticas','Conquistas','Sobre'],levels=['Bronze',
 const sports=['Corrida','Ciclismo','Musculação','Caminhada','Natação','Funcional','Outra'],sym=['run','bike','gym','walk','swim','bolt','star'];
 const metric=(x,y)=>`<div><small>${x}</small><strong>${y}</strong></div>`;
 const cover=`<div class="cover"><svg viewBox="0 0 1000 125" preserveAspectRatio="none" aria-hidden="true">${Array.from({length:15},(_,i)=>`<path d="M-10 ${130+i*6}Q260 ${40-i*7} 470 ${90+i*6}T1010 ${-45+i*9}" stroke="#93e1ff" stroke-opacity=".4" fill="none" stroke-width="1.5"/>`).join('')}<path d="M710 -32L789 127L866 -32M763 -32L815 75L867 -32L923 -32L840 143" fill="none" stroke="#fff" stroke-width="23" opacity=".12"/></svg></div>`;
-window.sportProfile=async(box,{api,esc,navigate,params})=>{
+window.sportProfile=async(box,{api,esc,navigate,params,coach=false})=>{
 const b=(k,t,c='link',alt='')=>`<button data-k="${k}" class="${c}" ${alt?'aria-label="'+alt+'"':''}>${t}</button>`;
 function medal(i){let c=colors[rank[i]],a='g'+i;return `<svg class="medal ${won().includes(i)?'':'locked'}" viewBox="0 0 110 116" aria-hidden="true"><defs><linearGradient id="${a}" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="white"/><stop offset=".32" stop-color="${c}"/><stop offset=".64" stop-color="#fff" /><stop offset="1" stop-color="${c}"/></linearGradient></defs><path fill="#1742a3" d="M16 3H42L58 31L38 49Z"/><path fill="#367eff" d="M94 3H68L50 33L72 49Z"/><path d="M25 3L46 39M84 3L64 39" stroke="${c}" stroke-width="4"/><path d="M55 19L95 41V87L55 110L15 87V41Z" fill="#0a1e3a" stroke="url(#${a})" stroke-width="6"/><path d="M55 27L87 45V82L55 101L23 82V45Z" fill="${c}" fill-opacity=".15" stroke="${c}"/><path d="M26 78L55 30L84 78L55 95Z" fill="${c}" opacity=".12"/><path d="M47 36L52 46H58L64 36M52 36L56 43" stroke="${c}" fill="none" stroke-width="3"/><text x="55" y="75" font-family="Geist,Arial" font-size="25" font-weight="800" text-anchor="middle" fill="url(#${a})">${marks[i]}</text>${Array.from({length:rank[i]+1},(_,j)=>`<circle cx="${55+(j-rank[i]/2)*5}" cy="85" r="1.6" fill="${c}"/>`).join('')}</svg>`}
 function gallery(ids,full=false){return `<div class="medals ${full?'gallery':''}">${ids.map(i=>b('med'+i,medal(i)+goals[i]+(full?'<small>'+levels[rank[i]]+' · '+(won().includes(i)?fav.includes(i)?'★ Favorita':'Obtida':'Bloqueada')+'</small>':''),'')).join('')}</div>`}
@@ -16,8 +16,10 @@ const root=document.createElement("div");
 root.className="sp";
 box.replaceChildren(root);
 root.innerHTML='<div class="sk" role="status">Carregando perfil…</div>';
-const $=s=>root.querySelector(s),endpoint="/api/athlete/sport",handle=params.get("u")||"";
-const get=(extra={})=>api(endpoint+"?"+new URLSearchParams({handle,period:params.get("period")||"30",from:params.get("from")||"",to:params.get("to")||"",...extra}));
+const $=s=>root.querySelector(s),endpoint=coach?"/api/trainer/athlete-profile":"/api/athlete/sport",handle=params.get("u")||"";
+const athlete=params.get("id")||"",startKey=coach?"sportFrom":"from";
+const context=coach?{id:athlete,section:"sport",assessmentId:params.get("assessmentId")||""}: {handle};
+const get=(extra={})=>api(endpoint+"?"+new URLSearchParams({...context,period:params.get("period")||"30",from:params.get(startKey)||"",to:params.get("to")||"",...extra}));
 const post=(action,data={})=>api(endpoint,{method:"POST",body:JSON.stringify({action,handle,...data})});
 let tab=[1,2,3].includes(Number(params.get("tab")))?Number(params.get("tab")):0,p,fav=[],seq=0,unit=params.get("unit")==="mi"?0.621371:1;
 const won=()=>p.score?.badges||[],num=v=>v==null?"—":v.toLocaleString("pt-BR",{maximumFractionDigits:2});
@@ -45,7 +47,7 @@ function error(msg){
 function syncUrl(){
  if(!root.isConnected)return;
  params.set("tab",tab);params.set("unit",unit===1?"km":"mi");
- history.replaceState(history.state,"",location.pathname.startsWith("/u/")?location.pathname+"?"+params:"#profile?"+params);
+ history.replaceState(history.state,"",location.pathname.startsWith("/u/")?location.pathname+"?"+params:(coach?"#athlete-profile?":"#profile?")+params);
 }
 function activity(x,i,detail=false){
  const like=event(x.id,"like"),comments=event(x.id,"comment"),d=x.detail;
@@ -54,27 +56,27 @@ function activity(x,i,detail=false){
  '<div class="metrics">'+(x.m!=null?metric("Distância",distance(x.m)):"")+metric("Tempo",x.s==null?"—":num(x.s/60)+" min")+pace+(x.kind===5&&d?.effort?metric("Esforço",d.effort+"/10"):"")+'</div>'+
  '<div class="bt"><small>'+esc(x.provider||"")+'</small><div class="row">'+(x.record?'<span class="pill">Recorde pessoal</span>':"")+(x.xp?'<span class="pill">+'+x.xp+' XP</span>':"")+'</div></div>';
  if(detail)return head+[x.hr!=null?"FC média · "+x.hr+" bpm":"",x.kcal!=null?"Energia · "+x.kcal+" kcal":"",d?.planned?"Previsto · "+d.planned+" min":"",d?.km?"Distância prevista · "+distance(d.km*1000):"",d?.blocks,d?.effort?"Esforço · "+d.effort+"/10":"",d?.feedback?"Retorno · "+d.feedback:"",d?.note,"Percurso indisponível ou protegido."].filter(Boolean).map(s=>row(esc(s))).join("")+(!p.mine&&p.member?b("report:"+x.id,"Denunciar atividade"):"");
- return '<article class="card stack">'+b("run:"+i,head,"open")+'<div class="act">'+(p.member?b("like:"+i,icon("heart")+(like.own?"Curtiu":"Curtir")+" "+like.n,like.own?"link":"")+b("thread:"+i,icon("chat")+"Comentar "+comments.n,""):"")+b("share:"+x.id,icon("share"),"","Compartilhar atividade")+'</div></article>';
+ return '<article class="card stack">'+b("run:"+i,head,"open")+(coach?"":'<div class="act">'+(p.member?b("like:"+i,icon("heart")+(like.own?"Curtiu":"Curtir")+" "+like.n,like.own?"link":"")+b("thread:"+i,icon("chat")+"Comentar "+comments.n,""):"")+b("share:"+x.id,icon("share"),"","Compartilhar atividade")+'</div>')+'</article>';
 }
 function statistics(){
  const a=p.stats,period=params.get("period")||"30",months=Object.entries(a.months).slice(0,6).reverse();
  const graph=(k,title)=>'<h3>'+title+'</h3><div class="chart">'+months.map(([m,v])=>'<div>'+num(k==="m"&&v.m!=null?v.m/1000*unit:v[k])+'<i style="height:'+100*(v[k]||0)/Math.max(1,...months.map(([,r])=>r[k]||0))+'px"></i>'+m.slice(5)+'/'+m.slice(2,4)+'</div>').join("")+'</div>';
  return panel("Evolução",'<div class="bt"><select aria-label="Período" id="period">'+Object.entries({"7":"7 dias","30":"30 dias","90":"90 dias",year:"Ano atual",all:"Todo o histórico",custom:"Personalizado"}).map(([v,t])=>'<option value="'+v+'" '+(period===v?"selected":"")+'>'+t+'</option>').join("")+'</select>'+b("unit",unit===1?"km":"mi","btn sub")+'</div>'+
- (period==="custom"?'<label>Início<input type="date" id="from" value="'+esc(params.get("from"))+'"></label><label>Fim<input type="date" id="to" value="'+esc(params.get("to"))+'"></label>'+b("applyDates","Aplicar intervalo"):"")+
+ (period==="custom"?'<label>Início<input type="date" id="from" value="'+esc(params.get(startKey))+'"></label><label>Fim<input type="date" id="to" value="'+esc(params.get("to"))+'"></label>'+b("applyDates","Aplicar intervalo"):"")+
  (!a.count?"Sem atividades neste período.":'<div class="metrics">'+metric("Atividades",a.count)+metric("Distância",distance(a.m))+metric("Tempo",a.s==null?"—":num(a.s/60)+" min")+metric("Ritmo · corrida",a.pace?time(a.pace/unit)+(unit===1?"/km":"/mi"):"—")+metric("Dias ativos",a.days)+metric("Por semana ativa",num(a.count/a.weeks))+'</div>'+graph("count","Atividades por mês")+graph("m","Distância mensal · "+(unit===1?"km":"mi"))+'<h3>Modalidades</h3>'+a.types.map((n,i)=>n?row(sports[i]+" · "+n+'<div class="track"><i style="width:'+100*n/a.count+'%"></i></div>'):"").join("")+'<h3>Consistência</h3>'+a.weeks+' semana(s) com atividade<h3>Melhores marcas validadas · corrida</h3>'+(Object.entries(a.records).map(([m,r])=>row(distance(+m)+" · "+time(r.s)+" min · "+date(r.date))).join("")||"Sem marcas comparáveis.")+'<small>Elevação e metas sem dados disponíveis neste recorte.</small>'));
 }
 function render(){
  const s=p.score,n=p.network,guest=!p.mine;
  fav=p.favorites||[];
  const xp=s?'<div class="xp"><div class="bt"><b>'+s.rank+' · '+num(s.xp)+' XP</b>'+b("xp",s.remaining+' XP até o nível '+(s.level+1)+' →')+'</div>'+b("xp",'<div class="track" role="progressbar" aria-label="Progresso do nível" aria-valuenow="'+(100-s.remaining)+'"><i style="width:'+(100-s.remaining)+'%"></i></div>',"xpbar","Histórico de experiência")+'</div>':"";
- const actions=guest?p.member?b(p.relation?"unfollow":"follow",p.relation==="following"?"Deixar de seguir":p.relation?"Cancelar pedido":p.hidden?"Solicitar acesso":"Seguir","btn")+b("safety","•••","ico","Segurança"):b("login","Entrar na Vetra","btn"):b("edit","Editar perfil","btn");
- const identity='<section class="hero card">'+cover+'<div class="bio"><div class="portrait"><img alt="Foto de perfil" src="'+(p.photo?(p.mine?"/api/profile/photo":endpoint+"?action=photo&handle="+encodeURIComponent(p.handle)):"/assets/avatar-neutral.svg")+'">'+(s?'<span class="badge">◆ Nível '+s.level+'</span>':"")+'</div><div class="stack identity"><h1>'+esc(p.name||"@"+p.handle)+'</h1><small>'+[p.handle&&p.name?"@"+p.handle:"",p.sport,p.city].filter(Boolean).map(esc).join(" · ")+'</small><p>'+esc(p.bio)+'</p></div><div class="side stack"><div class="numbers">'+(n?count("network",n.followers,"Seguidores")+count("network",n.following,"Seguindo"):"")+(p.count!=null?count("tab0",p.count,"Atividades"):"")+'</div><div class="row">'+actions+(!p.hidden?b("share",icon("share"),"ico","Compartilhar perfil"):"")+(guest?"":b("privacy",icon("lock"),"ico","Privacidade"))+'</div></div>'+xp+'</div></section>';
+ const actions=coach?b("followup","Acompanhamento","btn")+b("message",icon("chat"),"ico","Enviar mensagem"):guest?p.member?b(p.relation?"unfollow":"follow",p.relation==="following"?"Deixar de seguir":p.relation?"Cancelar pedido":p.hidden?"Solicitar acesso":"Seguir","btn")+b("safety","•••","ico","Segurança"):b("login","Entrar na Vetra","btn"):b("edit","Editar perfil","btn");
+ const identity='<section class="hero card">'+cover+'<div class="bio"><div class="portrait"><img alt="Foto de perfil" src="'+(p.photo?(coach?"/api/profile/photo?userId="+encodeURIComponent(athlete):p.mine?"/api/profile/photo":endpoint+"?action=photo&handle="+encodeURIComponent(p.handle)):"/assets/avatar-neutral.svg")+'">'+(s?'<span class="badge">◆ Nível '+s.level+'</span>':"")+'</div><div class="stack identity"><h1>'+esc(p.name||"@"+p.handle)+'</h1><small>'+[p.handle&&p.name?"@"+p.handle:"",p.sport,p.city].filter(Boolean).map(esc).join(" · ")+'</small><p>'+esc(p.bio)+'</p></div><div class="side stack"><div class="numbers">'+(n?count("network",n.followers,"Seguidores")+count("network",n.following,"Seguindo"):"")+(p.count!=null?count("tab0",p.count,"Atividades"):"")+'</div><div class="row">'+actions+(!coach&&!p.hidden?b("share",icon("share"),"ico","Compartilhar perfil"):"")+(guest?"":b("privacy",icon("lock"),"ico","Privacidade"))+'</div></div>'+xp+'</div></section>';
  const high=s&&tab===0?'<section class="card stack"><div class="bt"><h2>Em destaque</h2>'+(p.mine?b("tab2","Editar"):"")+'</div>'+(fav.length?gallery(fav):"Nenhuma medalha em destaque.")+b("tab2","Ver todas as conquistas →")+'</section>':"";
  const badgeBox=s?panel("Vetra XP","Nível "+s.level+" · "+s.rank+b("xp","Níveis e histórico →")):"";
- const body=[()=>p.feed?.map((x,i)=>activity(x,i)).join("")+(p.cursor?b("more","Carregar mais atividades","btn sub"):p.count?"":hint("Nenhuma atividade registrada.")),statistics,()=>panel("Conquistas · "+won().length+" de 14","Toque em uma medalha para consultar os requisitos."+gallery(goals.map((_,i)=>i),true)),()=>panel("Sobre",'<p>'+esc(p.bio)+'</p>'+[p.sport,p.goal,p.city,p.team,p.joined?"Na Vetra desde "+date(p.joined):"",p.stats?.types.map((n,i)=>n?sports[i]:"").filter(Boolean).join(" · ")].filter(Boolean).map(t=>row(esc(t))).join("")+(p.mine?b("account","Cadastro, foto e treinadores","btn"):""))];
+ const body=[()=>p.feed?.map((x,i)=>activity(x,i)).join("")+(p.cursor?b("more","Carregar mais atividades","btn sub"):p.count?"":hint("Nenhuma atividade registrada.")),statistics,()=>panel("Conquistas · "+won().length+" de 14","Toque em uma medalha para consultar os requisitos."+gallery(goals.map((_,i)=>i),true)),()=>panel("Sobre",'<p>'+esc(p.bio)+'</p>'+[p.sport,p.goal,p.city,p.team,p.coach&&"Treinador responsável · "+p.coach,p.watch&&"Relógio · "+p.watch,p.joined?"Na Vetra desde "+date(p.joined):"",p.stats?.types.map((n,i)=>n?sports[i]:"").filter(Boolean).join(" · ")].filter(Boolean).map(t=>row(esc(t))).join("")+(p.mine?b("account","Cadastro, foto e treinadores","btn"):""))];
  const menu='<nav class="tabs" aria-label="Seções do perfil">'+tabs.map((t,i)=>b("tab"+i,t,i===tab?"on":"")).join("")+'</nav>';
  const tools=p.mine?b("search","Buscar atletas")+b("network","Minha rede")+(p.review.length?b("review","Revisar possíveis duplicatas · "+p.review.length):""):"";
- root.innerHTML=identity+(p.hidden?hint("Perfil privado. Aguarde a aprovação para ver os conteúdos compartilhados."):menu+'<div class="grid"><aside class="stack">'+high+(tab===2?badgeBox:"")+'<div class="desktop stack">'+(tab===2?"":badgeBox)+(p.mine?b("privacy","Gerenciar privacidade","btn sub"):"")+'</div></aside><div class="stack feed">'+([p.feed,p.stats,s,p.name][tab]?body[tab]():hint("Esta seção é privada."))+'</div></div>')+'<div class="row">'+tools+(guest&&p.member?b("home","Meu perfil"):"")+'</div>';
+ root.innerHTML=identity+(p.hidden?hint("Perfil privado. Aguarde a aprovação para ver os conteúdos compartilhados."):menu+'<div class="grid"><aside class="stack">'+(coach?'<section class="card"><details><summary>Ações do treinador</summary><div class="stack">'+b("calendar","Ver treinos","btn sub")+b("feedback","Enviar feedback","btn sub")+b("calculator","Avaliação de corrida","btn sub")+'</div></details></section>':"")+high+(tab===2?badgeBox:"")+'<div class="desktop stack">'+(tab===2?"":badgeBox)+(p.mine?b("privacy","Gerenciar privacidade","btn sub"):"")+'</div></aside><div class="stack feed">'+(coach&&tab<2?'<small>Somente treinos deste acompanhamento</small>':"")+([p.feed,p.stats,s,p.name][tab]?body[tab]():hint(coach?"O atleta não compartilhou as conquistas.":"Esta seção é privada."))+'</div></div>')+'<div class="row">'+tools+(guest&&p.member?b("home","Meu perfil"):"")+'</div>';
  $(".portrait img").onerror=function(){this.onerror=null;this.src="/assets/avatar-neutral.svg";};
  $(".tabs .on")?.setAttribute("aria-current","page");
 }
@@ -99,7 +101,7 @@ function med(i){
  const unlocked=won().includes(i),item="m"+i,cheer=event(item,"cheer");
  show(goals[i],medal(i)+levels[rank[i]]+" · "+(unlocked?"Conquistada":"Bloqueada")+row(rules[i])+(p.score.progress?num(p.score.progress[i])+"% concluído":"")+
  (!unlocked?([9,11,12,13].includes(i)?"Requer validação oficial indisponível no momento.":""):
- (p.mine?b("fav:"+i,fav.includes(i)?"Remover destaque":"Adicionar aos destaques","btn")+(fav.indexOf(i)>0?b("first:"+i,"Mover para o início"):"")+"Celebrações · "+cheer.n:p.member?b("cheer:"+i,(cheer.own?"Celebrado":"Celebrar")+" · "+cheer.n,"btn"):"")+b("share:m"+i,"Compartilhar medalha")));
+ (p.mine?b("fav:"+i,fav.includes(i)?"Remover destaque":"Adicionar aos destaques","btn")+(fav.indexOf(i)>0?b("first:"+i,"Mover para o início"):"")+"Celebrações · "+cheer.n:p.member?b("cheer:"+i,(cheer.own?"Celebrado":"Celebrar")+" · "+cheer.n,"btn"):"")+(coach?"":b("share:m"+i,"Compartilhar medalha"))));
 }
 async function network(){
  const {relations}=await get({action:"network"});
@@ -146,7 +148,7 @@ async function share(item="",height=1350){
 }
 root.onchange=async ev=>{
  if(ev.target.id!=="period")return;
- params.set("period",ev.target.value);params.delete("from");params.delete("to");syncUrl();
+ params.set("period",ev.target.value);params.delete(startKey);params.delete("to");syncUrl();
  try{await load();$("#period")?.focus();}catch(e){error(e.message);}
 };
 root.onclick=async ev=>{
@@ -161,6 +163,9 @@ root.onclick=async ev=>{
   switch(k){
    case "close":return close();
    case "retry":return await load(true);
+   case "followup":return navigate("athlete-profile?"+new URLSearchParams({...Object.fromEntries(params),section:"followup"}));
+   case "message":return navigate("conversations?startAthlete="+encodeURIComponent(athlete));
+   case "calendar":case "feedback":case "calculator":return navigate(k+"?athlete="+encodeURIComponent(athlete));
    case "account":return navigate("profile?cadastro=1");
    case "edit":return show("Editar perfil",'<label>Nome de usuário<input id="handle" maxlength="31" placeholder="@seu.nome" value="'+esc(p.handle)+'"></label>'+b("check","Conferir disponibilidade")+'<label>Modalidade principal<input id="sport" maxlength="40" value="'+esc(p.sport)+'"></label><label>Cidade<input id="city" maxlength="60" value="'+esc(p.city)+'"></label><label>Biografia<textarea maxlength="240">'+esc(p.bio)+'</textarea></label><small>Ao mudar seu @, o link anterior deixará de apontar para seu perfil.</small>'+b("save","Salvar","btn")+b("account","Cadastro, foto, disponibilidade e treinadores"));
    case "check":return error((await get({action:"available",handle:field("#handle")})).available?"Disponível":"Indisponível ou inválido.");
@@ -195,7 +200,7 @@ root.onclick=async ev=>{
    case "applyDates":{
     const from=field("#from"),to=field("#to");
     if(!from||!to||from>to)return error("Revise o intervalo.");
-    params.set("from",from);params.set("to",to);syncUrl();return await load();
+    params.set(startKey,from);params.set("to",to);syncUrl();return await load();
    }
    case "login":return location.assign("/app");
    case "home":return navigate("profile?tab=0");
@@ -232,6 +237,7 @@ root.onclick=async ev=>{
 };
 try{
  await load(true);
+ if(coach)return;
  if(params.has("network"))await network();
  if(params.has("item")){
   const x=(await get({item:params.get("item")})).feed?.[0];

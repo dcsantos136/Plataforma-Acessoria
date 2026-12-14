@@ -641,6 +641,10 @@ async function athleteSharedProfilePage(box) {
   const back = params.get("back") ? "#"+params.get("back") : params.get("from") === "active" ? panelLink("indicator", { metric: "active" }) : panelLink("athletes", rosterParams);
   const route = location.hash;
   const athleteId = params.get("id") || "";
+  if(params.get("section")!=="followup"){
+    box.innerHTML=panelBack(esc(back),"Voltar")+"<div id='trainer-sport'></div>";
+    return window.sportProfile($("#trainer-sport",box),{api,esc,navigate,params,coach:true});
+  }
   const days = params.get("days") === "30" ? "30" : "7";
   box.innerHTML = '<p role="status">Carregando perfil do aluno…</p>';
   const data = await api("/api/trainer/athlete-profile?id=" + encodeURIComponent(athleteId) + "&days=" + days + (params.get("assessmentId") ? "&assessmentId="+encodeURIComponent(params.get("assessmentId")) : ""))
@@ -650,7 +654,7 @@ async function athleteSharedProfilePage(box) {
     });
   if (route !== location.hash) return;
   if (!data) {
-    box.innerHTML = panelBack(back, "Voltar aos atletas") + heading("Perfil indisponível", "Consultas estão disponíveis para atletas com vínculo ativo.");
+    box.innerHTML = panelBack(esc(back), "Voltar aos atletas") + heading("Perfil indisponível", "Consultas estão disponíveis para atletas com vínculo ativo.");
     return;
   }
   const { profile, next, week, recent, lastRecord, eligible, period, weekPeriod } = data;
@@ -680,7 +684,7 @@ async function athleteSharedProfilePage(box) {
       '<p class="athlete-profile-rest"><strong>Descanso</strong><span>Sem treino atribuído para este dia.</span></p>';
     return '<article class="athlete-week-day"><h3>' + esc(dayTitle) + '</h3>' + content + '</article>';
   }).join("");
-  box.innerHTML = panelBack(back, "Voltar aos atletas") + panelHeading("Perfil do aluno", "Perfil do atleta", "Acompanhamento do vínculo ativo.",
+  box.innerHTML = panelBack(esc(back), "Voltar aos atletas") + panelBack(esc(panelLink("athlete-profile",{...Object.fromEntries(params),section:"sport"})), "Perfil esportivo") + panelHeading("Perfil do aluno", "Perfil do atleta", "Acompanhamento do vínculo ativo.",
     '<div class="panel-head-tools"><a class="secondary-button" href="' + esc(workoutsLink) + '">Ver treinos</a><a class="primary-button" href="' + esc(panelLink("conversations", {startAthlete:athleteId})) + '">Enviar mensagem</a><a class="primary-button" href="' + esc(feedbackLink) + '">Enviar feedback</a><a class="primary-button" href="#calculator?athlete=' + encodeURIComponent(athleteId) + '">Avaliação de corrida</a></div>') +
     '<section class="surface-card panel-profile-hero athlete-profile-identity">' + panelAvatar(profile) +
     '<div><h2>' + esc(profile.name) + '</h2><p>' + esc(profile.shared ? (profile.training_group || "Turma não informada") : "Turma não compartilhada") +
@@ -705,7 +709,7 @@ async function athleteSharedProfilePage(box) {
   periodLabelNode.append("Período do resumo recente", periodSelect);
   summaryHeading.before(periodLabelNode);
   periodSelect.onchange = () => {
-    const destination = panelLink("athlete-profile", { id: athleteId, days: periodSelect.value,
+    const destination = panelLink("athlete-profile", { ...Object.fromEntries(params),section:"followup",id: athleteId, days: periodSelect.value,
       ...Object.fromEntries(["from","q","group","coach","status","view","assessmentId","back"].filter(key=>params.get(key)).map(key=>[key,params.get(key)])) });
     history.replaceState(null, "", destination);
     navigate("athlete-profile");
