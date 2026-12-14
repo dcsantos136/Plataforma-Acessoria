@@ -18,5 +18,17 @@ export async function onRequestGet({ request, env }) {
     WHERE ${scope} AND w.workout_date BETWEEN ? AND ? AND w.cancelled_at IS NULL AND
       (w.status IN ('completed','missed') OR (w.status='released' AND w.workout_date<=?))
     ORDER BY w.workout_date DESC,w.id`).bind(user.user_id,start,today,pendingThrough).all();
-  return reply({ workouts: rows.results, period: { start, end: today } });
+  const runs = await env.DB.prepare(`SELECT s.id,s.title,s.workout_date,'Corrida' AS modality,
+    'running_planner' AS source, p.version AS publication_version, r.outcome AS execution_outcome,
+    CASE WHEN r.outcome IS NULL THEN 'released' WHEN r.outcome='missed' THEN 'missed' ELSE 'completed' END AS status,
+    a.name AS athlete_name,t.name AS trainer_name
+    FROM running_publication_sessions s JOIN running_publications p ON p.id=s.publication_id
+      AND p.published_at IS NOT NULL AND p.athlete_id=s.athlete_id AND p.trainer_id=s.trainer_id
+    JOIN users a ON a.id=s.athlete_id JOIN users t ON t.id=s.trainer_id
+    LEFT JOIN running_session_reports r ON r.session_id=s.id AND r.athlete_id=s.athlete_id
+    WHERE ${trainer?"s.trainer_id":"s.athlete_id"}=? AND s.workout_date BETWEEN ? AND ?
+      AND EXISTS (SELECT 1 FROM trainer_athletes l WHERE l.trainer_id=s.trainer_id AND l.athlete_id=s.athlete_id AND l.status='active')
+      AND (r.outcome IS NOT NULL OR s.workout_date<=?)`).bind(user.user_id,start,today,pendingThrough).all();
+  const workouts=[...rows.results,...runs.results].sort((a,b)=>b.workout_date.localeCompare(a.workout_date)||String(a.id).localeCompare(String(b.id)));
+  return reply({ workouts, period: { start, end: today } });
 }

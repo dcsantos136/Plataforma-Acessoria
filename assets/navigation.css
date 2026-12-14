@@ -1,0 +1,110 @@
+:root{
+ --ux-bg:#f1f5fa;--ux-card:#fff;--ux-ink:#102a43;--ux-sub:#48617a;--ux-line:#d9e3ef;
+ --ux-on:#e7eeff;--ux-link:#154dc5;--ux-good:#006950;--ux-blue:#1552e8
+}
+:root[data-theme=dark]{
+ --ux-bg:#081628;--ux-card:#11243a;--ux-ink:#f4f8ff;--ux-sub:#b7cbe5;--ux-line:#30435c;
+ --ux-on:#1a3456;--ux-link:#98c4ff;--ux-good:#62ebcb
+}
+html body #coach-view,html body #coach-view .app-frame{
+ background:var(--ux-bg)!important;color:var(--ux-ink)!important;font:16px/1.45 'DM Sans',sans-serif;
+ --ink:var(--ux-ink);--muted:var(--ux-sub);--line:var(--ux-line);--card:var(--ux-card);--surface:var(--ux-card);--bg:var(--ux-bg)
+}
+html body #coach-view .app-frame{display:grid!important;grid-template-columns:204px minmax(0,1fr)!important;margin:auto!important;max-width:1500px;padding:0!important;min-height:100dvh}
+html body #coach-view #sidebar{display:block!important;position:sticky!important;inset:0 auto auto 0!important;transform:none!important;width:204px!important;height:100dvh;padding:28px 16px!important;background:var(--ux-card)!important;border-right:1px solid var(--ux-line);overflow:auto!important;box-shadow:none!important}
+html body #coach-view :is(.today-label,.ask-help,#theme-toggle,#pwa-install){display:none!important}
+html body #coach-view #sidebar .side-brand{display:flex!important;margin:0 0 36px;padding:0!important;height:40px}
+html body #coach-view #sidebar .side-brand img{width:116px!important;opacity:1!important;display:block!important}
+html[data-theme=light] #coach-view .side-brand img{filter:brightness(.4)}
+html body #coach-view #workspace-label{display:block!important;position:absolute;top:354px;color:var(--ux-sub)!important;font-size:13px;text-transform:none}
+html body #coach-view #main-nav{display:grid!important;gap:12px;padding:0!important;margin:0!important;overflow:visible}
+#coach-view :is(#main-nav,#ux-tabs,.ux-home) a{text-decoration:none;color:inherit}
+#coach-view :is(#main-nav,#ux-tabs) a{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:10px 14px;border-radius:12px;font-weight:700}
+#coach-view :is(#main-nav,#ux-tabs) a:is([aria-current],:hover),#coach-view .ux-home button:not(.ux-action){background:var(--ux-on);color:var(--ux-link)}
+#main-nav i{position:absolute;top:1px;right:5px;border-radius:12px;background:var(--ux-blue);color:white;font:700 12px/18px sans-serif;min-width:18px;text-align:center}
+#main-nav i:empty{display:none}
+html body #coach-view .workspace{width:93%!important;background:var(--ux-bg)!important;max-width:1040px!important;margin:0 auto!important;padding:32px 0 112px!important;min-width:0;overflow:visible!important}
+html body #coach-view .topbar{display:flex!important;position:relative!important;align-items:center;justify-content:space-between;gap:4px!important;background:transparent!important;border:0!important;box-shadow:none!important;min-height:52px!important;height:auto!important;margin:0 0 24px!important;padding:0!important}
+html body #coach-view .topbar .crumb{display:grid!important;white-space:normal!important;min-width:0;overflow-wrap:anywhere;color:var(--ux-sub)!important}
+html body #coach-view #page-crumb{font:700 32px/1.12 Geist,sans-serif!important;letter-spacing:-.045em;color:var(--ux-ink)!important}
+html body #coach-view .top-actions{display:flex!important;margin-left:auto;gap:6px!important}
+html body #coach-view :is(#ux-search,#notifications-button,#top-avatar){width:46px!important;height:46px!important;border:0!important;background:transparent!important;color:var(--ux-ink)!important;display:grid!important;place-items:center;border-radius:12px!important}
+html body #coach-view #top-avatar{background:var(--ux-on)!important;color:var(--ux-link)!important}
+html body #coach-view .discovery:not(.shown){display:none!important}
+html body #coach-view .discovery.shown{display:block!important;position:absolute!important;inset:100% 0 auto auto!important;width:min(100%,540px)!important;z-index:50}
+#coach-view #account-popover{max-height:72dvh;overflow:auto;width:min(310px,90vw);background:var(--ux-card)!important}
+#coach-view #account-popover .account-option{min-height:44px;color:var(--ux-ink)!important}
+#coach-view #account-popover .account-option:hover{background:var(--ux-on)!important}
+#coach-view #account-popover [hidden]{display:none!important}
+#ux-tabs:not(:empty){display:flex;flex-wrap:wrap;gap:4px;margin-bottom:18px;font-size:14px}
+html body #coach-view #page-content{padding:0!important;margin:0!important;width:100%!important;max-width:none!important;min-width:0}
+#coach-view #page-content :is(.surface-card,.empty-state,.settings-list,.athlete-workout,.roster-card){border-radius:20px!important;background:var(--ux-card)!important;color:var(--ux-ink)!important;border-color:var(--ux-line)!important}
+#coach-view #page-content :is(.empty-state,.empty-state p,.running-empty,.page-head p,.empty-state small){color:var(--ux-sub)!important}
+#coach-view :is(.primary-button,.secondary-button,.account-option,input:not([type=checkbox],[type=radio]),select){border-radius:12px!important;min-height:44px}
+#coach-view #page-content .primary-button{background:var(--ux-blue)!important;color:white!important}
+#coach-view :focus-visible,#auth-view :focus-visible{outline:3px solid var(--ux-link)!important;outline-offset:2px}
+#coach-view .ux-home{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
+#coach-view .ux-home>div,#coach-view .ux-home>div>section{display:grid;align-content:start;gap:18px;min-width:0}
+#coach-view .ux-home>div>section{padding:22px;background:var(--ux-card);border:1px solid var(--ux-line);border-radius:20px;overflow-wrap:anywhere}
+#coach-view .ux-home h2{font:700 24px/1.2 Geist,sans-serif!important;letter-spacing:-.045em;margin:0!important;color:inherit!important}
+#coach-view .ux-home header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+#coach-view .ux-home header a{font-size:14px;font-weight:700;line-height:44px}
+#coach-view .ux-home p,#coach-view .ux-home small{margin:0;color:var(--ux-sub);font-weight:400}
+#coach-view .ux-home>div>.ux-hero{background:radial-gradient(circle at 112% 10%,transparent 24%,#ffffff20 24.5% 27%,#ffffff10 27.5% 30%,transparent 30.5%),linear-gradient(125deg,#14396b,#13305a);color:white;border:none;padding:26px}
+#coach-view .ux-hero strong{color:#8fffe0;text-transform:uppercase;letter-spacing:.08em;font-size:12px}
+#coach-view .ux-hero h2{font-size:28px!important}
+#coach-view .ux-hero p{color:#e3efff!important;margin:0 0 18px}
+#coach-view .ux-home .ux-action,#coach-view .ux-home button{display:inline-flex;justify-content:center;align-items:center;border-radius:12px;min-height:46px;padding:8px 18px;border:0;font-weight:700;cursor:pointer}
+#coach-view .ux-home .ux-action{background:white!important;color:#154dc5!important;margin:2px}
+#coach-view .ux-list a{display:flex;align-items:center;justify-content:space-between;font-weight:700;gap:8px;padding:14px 0}
+#coach-view .ux-list a+a{border-top:1px solid var(--ux-line)}
+#coach-view .ux-list small{display:block;margin-top:4px;font-size:14px}
+#coach-view .ux-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#coach-view .ux-week a{text-align:center;padding:8px 0;border-radius:12px;font-weight:700;font-size:14px}
+#coach-view .ux-week a>*{display:block;color:inherit}
+#coach-view .ux-home .ux-week a:is(:hover,[aria-current]){background:#1552e8;color:white}
+#coach-view .ux-week button{grid-column:1/-1}
+#coach-view .ux-home>div>.ux-vito{border-left:3px solid #9586ff}
+.ux-vito img{width:36px;vertical-align:middle}
+#coach-view .ux-vito .performance-insight{min-height:0!important;padding:0!important;background:none!important;border:none!important;color:var(--ux-ink)!important}
+.ux-vito .performance-insight-art,#coach-view :is(.cd,.performance-dashboard)[hidden]{display:none!important}
+html body #auth-view :is(#forgot-password,#auth-switch button){min-height:44px!important}
+html body:has(#vc-banner:not([hidden])) .vetra-chat-launcher{visibility:hidden}
+@media(max-width:900px){
+ html body #coach-view .app-frame{display:block!important}
+ html body #coach-view #sidebar{position:static!important;width:0!important;min-height:0!important;height:0!important;padding:0!important;overflow:visible!important;border:0!important}
+ html body #coach-view #sidebar :is(.side-brand,#workspace-label){display:none!important}
+ html body #coach-view #sidebar #main-nav{position:fixed!important;inset:auto 0 0!important;z-index:90;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--ux-line);padding:6px 5px calc(6px + env(safe-area-inset-bottom))!important;background:var(--ux-card);gap:2px}
+ html body #coach-view #sidebar #main-nav a{flex-direction:column;justify-content:center;gap:3px;padding:7px 0;font-size:clamp(11px,3.4vw,13px);min-height:56px}
+ html body #coach-view .workspace{padding:24px 0 calc(156px + env(safe-area-inset-bottom))!important;max-width:790px!important}
+ html body #coach-view #page-crumb{font-size:25px!important}
+ html body #coach-view .top-actions{gap:0!important}
+ html body #coach-view .topbar{margin-bottom:14px!important}
+ #coach-view .ux-home{grid-template-columns:100%}
+ #coach-view .ux-home>div>section{padding:17px}
+ #coach-view .ux-home h2{font-size:21px!important}
+ #coach-view .ux-home .ux-hero h2{font-size:25px!important}
+ #coach-view .ux-home .ux-action{width:100%;margin:3px 0}
+ html body .vetra-chat-launcher{bottom:calc(82px + env(safe-area-inset-bottom))!important}
+ html body:has(#coach-view:not([hidden])) #vc-banner{bottom:calc(74px + env(safe-area-inset-bottom))!important;max-height:60dvh;overflow:auto}
+ html body #coach-view:has(:is(input,textarea):focus) #sidebar #main-nav{display:none!important}
+ html:has(#coach-view:not([hidden])){scroll-padding-bottom:100px}
+}
+@media(prefers-reduced-motion:reduce){#coach-view *{transition:none!important;animation:none!important}}
+#coach-view .ux-vito .performance-insight-brand strong{color:var(--ux-ink)!important}
+#coach-view #page-content .ux-vito .performance-insight :is(h2,p,small){color:var(--ux-ink)!important}
+html body #coach-view .topbar{flex-wrap:nowrap!important;overflow:visible!important}
+html body #coach-view .topbar .crumb{flex:1}
+html body #coach-view .topbar #account-popover button[data-tool][hidden]{display:none!important}
+#coach-view .ux-home a:hover{text-decoration:underline}
+html body:has(#backdrop) .vetra-chat-launcher{visibility:hidden}
+html body[data-app-view=app] #vc-feedback{bottom:calc(86px + env(safe-area-inset-bottom))!important}
+html body #modal-root .modal-close{min-width:44px;min-height:44px}
+html body #coach-view .ux-home>div>section{min-width:0}
+@media(max-width:450px){#coach-view .ux-home header a{font-size:13px}}
+
+html body #coach-view .workspace #page-content{background:var(--ux-bg)!important}
+html body #coach-view #main-nav a:hover:not([aria-current]){background:transparent;text-decoration:underline}
+html body #coach-view #sidebar #main-nav a[aria-current]{color:var(--ux-link)!important;background:var(--ux-on)!important}
+#coach-view #ux-tabs a:hover:not([aria-current]){background:transparent;text-decoration:underline}
+#coach-view #page-content .ux-hero :focus-visible{outline-color:white!important}

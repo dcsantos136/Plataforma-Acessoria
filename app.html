@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102A43">
   <meta name="description" content="Vetra — gestão de treinos e acompanhamento de atletas.">
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem("vetra_theme")==="light"?"light":"dark"}catch{document.documentElement.dataset.theme="dark"}document.querySelector('meta[name="theme-color"]').content=document.documentElement.dataset.theme==="dark"?"#0C1B2A":"#F2F6FC"</script>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("vetra_theme")==="light"?"light":"dark"}catch{document.documentElement.dataset.theme="dark"}document.querySelector('meta[name="theme-color"]').content=document.documentElement.dataset.theme==="dark"?"#081628":"#F1F5FA"</script>
   <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png"><link rel="icon" type="image/svg+xml" href="/assets/vetra-pwa.svg">
   <title>Vetra — Treino com direção</title>
   <link rel="stylesheet" href="/marketing/assets/fonts.css?v=ritmo-cobalto-1">
@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="/assets/devices.css?v=2">
 <link rel="stylesheet" href="/assets/electric.css?v=watch-turnstile-1">
 <link rel="stylesheet" href="/assets/athlete-performance.css?v=performance-1">
-<script type="module" src="/assets/discovery.js"></script>
+<script type="module" src="/assets/discovery.js?v=2"></script>
 <link rel="stylesheet" href="/assets/consent.css?v=1"></head>
 <body>
 <button id="theme-toggle" class="theme-toggle icon-button" type="button" aria-label="Ativar tema escuro" aria-pressed="false" title="Tema escuro"><span aria-hidden="true">◐</span></button>
@@ -108,22 +108,13 @@
 <div id="coach-view" hidden>
   <div class="app-frame">
     <aside class="sidebar" id="sidebar">
-      <button id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Expandir menu" title="Expandir menu">☰</button>
-      <div class="side-brand"><img src="assets/vetra-logo-branco.svg" alt="Vetra"><button type="button" id="close-sidebar" aria-label="Fechar menu">×</button></div>
+
+      <div class="side-brand"><img src="assets/vetra-logo-branco.svg" alt="Vetra"></div>
       <div class="workspace-label" id="workspace-label">ASSESSORIA</div>
-      <nav class="main-nav" id="main-nav" aria-label="Navegação principal">
-        <button class="nav-item active" data-page="dashboard"><span>⌂</span>Visão geral</button>
-        <button class="nav-item" data-page="administration"><span>⚙</span>Gestão da assessoria</button>
-        <button class="nav-item" data-page="athletes"><span>♧</span>Meus atletas</button>
-        <button class="nav-item" data-page="workouts"><span>▤</span>Planos e treinos</button>
-        <button class="nav-item" data-page="calendar"><span>▦</span>Agenda</button>
-        <button class="nav-item" data-page="feedback"><span>◌</span>Feedbacks <i id="feedback-count"></i></button>
-        <button class="nav-item" data-page="reports"><span>↗</span>Relatórios</button>
-      </nav>
-      <div class="sidebar-bottom"><button class="nav-item" data-page="profile" id="profile-nav"><span>♙</span>Meu perfil</button><button class="nav-item" data-page="settings"><span>⚙</span>Configurações</button><div class="user-mini"><div class="avatar" id="side-avatar">V</div><div><b id="side-name">Vetra</b><small id="user-role-label">Treinador Vetra</small></div><button id="logout" aria-label="Sair">↪</button></div></div>
-    </aside><button type="button" class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Fechar menu lateral" aria-hidden="true" tabindex="-1"></button>
+      <nav class="main-nav" id="main-nav" aria-label="Navegação principal"></nav>
+    </aside>
     <main class="workspace">
-      <header class="topbar"><button id="mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb">Vetra <span>/</span> <b id="page-crumb">Visão geral</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><div class="account-menu" id="account-menu">
+      <header class="topbar"><div class="crumb"><small id="ux-date"></small><b id="page-crumb">Início</b></div><div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button pwa-install-button" id="pwa-install" type="button" hidden>Instalar app</button><div class="notification-menu" id="notification-menu"><button class="icon-button notification-trigger" id="notifications-button" type="button" aria-label="Notificações" aria-haspopup="dialog" aria-controls="notification-popover" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-badge" id="notification-badge" aria-live="polite" aria-atomic="true" hidden></span></button><section class="notification-popover" id="notification-popover" role="dialog" aria-label="Notificações recentes" hidden></section></div><div class="account-menu" id="account-menu">
           <button class="avatar top-avatar profile-avatar-link" id="top-avatar" type="button" aria-label="Opções da conta" aria-controls="account-popover" aria-expanded="false">V</button>
           <div class="account-popover" id="account-popover" hidden>
             <a class="account-option" href="#profile">
@@ -140,7 +131,7 @@
             </button>
           </div>
         </div></div></header>
-      <section id="page-content" class="page-content" aria-busy="false"></section><div id="mobile-task-nav"></div>
+      <nav id="ux-tabs" aria-label="Seções"></nav><section id="page-content" class="page-content" aria-busy="false"></section>
     </main>
   </div>
 </div>
@@ -156,9 +147,9 @@
 <link rel="stylesheet" href="/assets/sport.css?v=1">
 <script defer src="/assets/qrcode.js"></script>
 <script src="/assets/sport.js?v=2"></script>
-<script src="/assets/coach-day.js?v=1"></script>
+<script src="/assets/coach-day.js?v=2"></script>
 <script src="/assets/athlete-performance.js?v=performance-2"></script>
-<script src="/assets/consent.js?v=1"></script><script src="app.js?v=sport-2"></script>
+<script src="/assets/consent.js?v=1"></script><link rel="stylesheet" href="/assets/navigation.css"><script src="/assets/navigation.js"></script><script src="/assets/overview.js"></script><script src="app.js?v=ux-1"></script>
 
-<script src="assets/running-planner-ui.js?v=running-flow-7"></script>
+<script src="assets/running-planner-ui.js?v=running-flow-8"></script>
 </body></html>

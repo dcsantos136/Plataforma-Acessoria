@@ -29,7 +29,7 @@ window.coachPermissions=async(box,api,e)=>{
  }catch{node.append("Não foi possível consultar permissões.");}
 };
 let saved={};
-window.coachDay=async(box,{api,esc:e,navigate,user,openWorkout})=>{
+window.coachDay=async(box,{api,esc:e,navigate,user,openWorkout,summary})=>{
  const root=document.createElement("div");
  root.className="cd";
  box.replaceChildren(root);
@@ -45,6 +45,7 @@ window.coachDay=async(box,{api,esc:e,navigate,user,openWorkout})=>{
   try{({people,today}=await api(path));}catch{root.innerHTML=fail;return;}
   if(!root.isConnected)return;
   people.sort((a,b)=>Number(b.flags.includes("adjust"))-Number(a.flags.includes("adjust"))||b.pending-a.pending||b.flags.length-a.flags.length);
+  summary?.(people);
   const teams=[...new Set(people.map(p=>p.team).filter(Boolean))];
   if(!teams.includes(state.team))state.team="";
   const hour=new Date().getHours();

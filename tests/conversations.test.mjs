@@ -65,7 +65,7 @@ test("conversas exigem vínculo ativo, guardam contexto versionado, não expõem
 
 test("a interface oferece conversa separada do feedback, contexto móvel e retentativa local",()=>{
   const app=readFileSync(new URL("../app.js",import.meta.url),"utf8"),css=readFileSync(new URL("../assets/ritmo-cobalto-app.css",import.meta.url),"utf8");
-  assert.match(app,/data-page="conversations"/);assert.match(app,/data-conversation-workout/);assert.match(app,/startSession=/);
+  assert.match(readFileSync(new URL("../assets/navigation.js",import.meta.url),"utf8"),/feedback:"Retornos",conversations:"Conversas"/);assert.match(app,/data-conversation-workout/);assert.match(app,/startSession=/);
   assert.match(app,/vetra:conversation-draft:/);assert.match(app,/Tentar novamente/);assert.match(app,/role="log" aria-live="polite"/);
   assert.match(app,/panelLink\("conversations",\{id:/);assert.match(css,/\.conversation-layout\.show-list/);assert.match(css,/conversation-back:focus-visible/);
 });
