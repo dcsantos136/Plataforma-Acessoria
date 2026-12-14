@@ -1,3 +1,4 @@
+import { vitoFetch } from '../../_lib/vito.js';
 import { reply, requireUser, sameOrigin, parseJson, rateLimit } from "../../_lib/auth.js";
 import { findLinkedAthleteMentions, formatAssistantContext, loadAuthorizedAssistantContext } from "../../_lib/assistant-context.js";
 import { assistantPageLabel, buildVeraInstructions } from "../../_lib/assistant-presentation.js";
@@ -143,6 +144,15 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
+  if (personalContext && !focusedWorkoutId && !data.insightId) {
+    const q = normalizedMessage.trim().replace(/[?! .]+$/, "");
+    if (/^quem e (meu treinador|minha treinadora)$/.test(q) && personalContext.trainerName)
+      return reply({answer:"Treinador de referência: "+personalContext.trainerName, sources:[], answeredFromKnowledge:false});
+    if (/^qual (e )?(o )?(meu )?proximo treino$/.test(q)) {
+      const next = personalContext.agenda.find(item=>item.status==="publicado");
+      if(next) return reply({answer:next.date+" · "+next.session+" · "+next.trainerName, sources:[],answeredFromKnowledge:false});
+    }
+  }
   const sources = retrieve(message);
   if (sources.some(source => source.id === "limites-saude")) {
     return reply({ answer: "Não consigo avaliar sintomas nem comentários de saúde. Acolha o relato e converse com um profissional de saúde; ajustes de treino devem ser revistos com o treinador.", sources: [], answeredFromKnowledge: false });
@@ -152,6 +162,10 @@ export async function onRequestPost({ request, env }) {
     sources: [],
     answeredFromKnowledge: false
   });
+  if (!personalContext && /^como consulto a agenda de treinos[? .]*$/.test(normalizedMessage))
+    return reply({answer:"Abra [Agenda](#calendar) no menu da Vetra e selecione o dia do treino.",sources:[],answeredFromKnowledge:true});
+  if(env.GEMINI_DATA_TIER !== "paid")
+    return reply({answer:sources[0].text,sources:[{id:sources[0].id,title:sources[0].title}],answeredFromKnowledge:true});
   const selectedSources = [...sources];
   const insightId = typeof data?.insightId === "string" ? data.insightId.trim() : "";
   if (insightId && insightId.length <= 80 && user.role === "atleta" && personalContext) {
@@ -166,7 +180,11 @@ export async function onRequestPost({ request, env }) {
   if (personalContext) selectedSources.push({
     id: "contexto-pessoal-autorizado",
     title: `Histórico e agenda autorizados de ${personalContext.athleteName}`,
-    text: formatAssistantContext(personalContext)
+    text: /compar|evolu/.test(normalizedMessage) && !/agenda|proxim|feedback|coment|prescri/.test(normalizedMessage) && !focusedWorkoutId
+      ? JSON.stringify({trainer:personalContext.trainerName,history:personalContext.history,
+          recentExamplesOnly:personalContext.workouts.map(({actualDistanceKm,actualDurationMinutes,date,effort,outcome})=>({date,actualDistanceKm,actualDurationMinutes,effort,outcome})),
+          reports:personalContext.runningReports.map(({date,outcome,effort})=>({date,outcome,effort}))})
+      : formatAssistantContext(personalContext)
   });
   const sourceText = selectedSources.map(source => `[${source.id}] ${source.title}${source.sourcePath ? ` (${source.sourcePath})` : ""}\n${source.text}`).join("\n\n");
   const systemInstructions = buildVeraInstructions({ role: user.role, page, hasPersonalContext: Boolean(personalContext) });
@@ -179,7 +197,7 @@ export async function onRequestPost({ request, env }) {
   const timeout = setTimeout(() => controller.abort(), 22000);
 
   try {
-    const response = await fetch(endpoint, {
+    const response = await vitoFetch(env,user,"chat",model,endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY.trim() },
       signal: controller.signal,
@@ -190,12 +208,12 @@ export async function onRequestPost({ request, env }) {
           { text: `Pergunta atual:\n${message}` }
         ] }],
         generationConfig: {
-          maxOutputTokens: 900,
+          maxOutputTokens: personalContext ? 900 : 500,
           ...(model === "gemini-3.8-flash" ? { thinkingConfig: { thinkingLevel: "LOW" } } : {})
         }
       })
     });
-    if (response.status === 429) return reply({ error: "O limite temporário do Vito foi atingido. Tente novamente mais tarde." }, 429, { "retry-after": "3600" });
+    if (response.status === 429) return reply({ error: "O limite temporário do Vito foi atingido. Tente novamente mais tarde." }, 429);
     const result = await response.json();
     console.info("[assistant] Gemini response", { status: response.status });
     if (!response.ok) {

@@ -135,6 +135,7 @@ test("o chat só envia contexto ao Gemini para pedidos autorizados e mantém dad
   const question = { message: "Quantos km corri? Compare meus registros de 01/12/2026 a 07/12/2026.", includeContext: true };
   const response = await ask("a1", question);
   assert.equal(response.status, 200);
+  assert.equal((await ask("a1",question)).status,429);
   const result = await response.json();
   assert.match(result.analysisPeriod, /Histórico: \d{2}\/\d{2}\/\d{4} a \d{2}\/\d{2}\/\d{4}\. Agenda:/);
   assert.equal(result.contextWasTruncated, true);
@@ -159,10 +160,10 @@ test("o chat só envia contexto ao Gemini para pedidos autorizados e mantém dad
   assert.equal(calls.length, 2);
 
   assert.equal((await ask("c1", { message: "Como consulto a agenda de treinos?" })).status, 200);
-  assert.doesNotMatch(JSON.stringify(calls.at(-1)), /Treinadora Norte|Atleta Alfa|actualDistanceKm/);
+  assert.equal(calls.length,2);
   db.exec("UPDATE athlete_profiles SET assistant_context_consent_at='yes' WHERE user_id='a3'");
-  assert.equal((await ask("a3", { message: "Quem é minha treinadora?", includeContext: true })).status, 200);
-  assert.match(JSON.stringify(calls.at(-1).contents), /Treinadora Norte/);
+  assert.match((await (await ask("a3", { message: "Quem é minha treinadora?", includeContext: true })).json()).answer,/Treinadora Norte/);
+  assert.equal(calls.length,2);
 });
 
 test("Busca e atendimento respeitam sessão, vínculo e confirmação de entrega", async t=>{

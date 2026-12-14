@@ -84,6 +84,11 @@
     const openChat = () => window.dispatchEvent(new CustomEvent("vetra:assistant-open", { detail: { question: insight?.suggestedQuestions?.[0] || "Como está minha evolução recente?", insightId } }));
     box.querySelector('[data-action="chat"]').addEventListener("click", openChat);
     const loadInsight = async (retry = false) => {
+      if (data.insightEnabled === false) {
+        body.innerHTML = '<h2 id="performance-insight-title">Resumo da semana</h2><p></p>';
+        body.querySelector("p").textContent = data.week.total ? data.week.completed+" de "+data.week.total+" treinos concluídos. Consulte os detalhes da semana nos indicadores." : "Ainda não há treinos publicados nesta semana.";
+        return;
+      }
       if (!data.insightAllowed) { body.innerHTML = `<span class="performance-focus">FOCO DE HOJE</span><h2 id="performance-insight-title">Seu espaço, no seu ritmo</h2><p>Seus indicadores e treinos estão disponíveis. Para receber uma leitura personalizada do Vito, autorize o uso dos seus dados de treino no assistente.</p><div class="performance-insight-actions"><button type="button" data-authorize-vito>Autorizar no Vito →</button></div>`; body.querySelector("[data-authorize-vito]").addEventListener("click", openChat); return; }
       body.innerHTML = `<span class="performance-focus">FOCO DE HOJE</span><h2 id="performance-insight-title">Analisando seus registros</h2><p>O Vito está preparando uma leitura personalizada. Seus treinos continuam acessíveis.</p>`;
       let notice = "Não foi possível carregar a análise agora. Seus indicadores e treinos continuam acessíveis.";

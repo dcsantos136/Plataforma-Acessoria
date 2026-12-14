@@ -107,6 +107,7 @@ test("insight diário usa Gemini uma vez por contexto e revogação apaga o cach
   assert.equal(recentFailure.status, "error");
   assert.equal(calls, 1);
   db.exec("UPDATE athlete_daily_insights SET updated_at='2000-01-01T00:00:00Z'");
+  db.exec("UPDATE vito_calls SET started=started-90000");
   const recovered = await (await dailyInsight({ request: request(), env })).json();
   assert.equal(recovered.status, "ready");
   assert.equal(calls, 2);

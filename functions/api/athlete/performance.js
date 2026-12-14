@@ -6,5 +6,5 @@ export async function onRequestGet({ request, env }) {
   if (error) return error;
   const data = await loadAthletePerformance(env, user);
   const { insightNotes, ...visible } = data;
-  return reply(visible);
+  return reply({...visible, insightEnabled:env.GEMINI_DATA_TIER==="paid" && env.ASSISTANT_PERSONAL_CONTEXT_ENABLED==="true"});
 }
