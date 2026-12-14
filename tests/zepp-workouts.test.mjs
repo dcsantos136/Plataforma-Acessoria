@@ -102,3 +102,19 @@ test("Zepp identifica falhas OAuth sem devolver conteúdo do provedor",async()=>
     assert.equal((await zeppToken({},{})).accountId,"123");
   } finally {globalThis.fetch=original;}
 });
+
+test("Zepp usa redirect manual no Cloudflare e não segue redirecionamentos com credenciais",async()=>{
+  const {zeppToken,zeppFetch}=await import("../functions/_lib/zepp.js");
+  const original=globalThis.fetch;
+  const calls=[];
+  try {
+    globalThis.fetch=async(_,options)=>{
+      calls.push(options.redirect);
+      return Response.redirect("https://example.invalid/",302);
+    };
+    await assert.rejects(zeppToken({},{}),{stage:"http-302"});
+    await assert.rejects(zeppToken({},{},"refresh"),{stage:"http-302"});
+    assert.equal((await zeppFetch("https://api-open.zepp.com/users/-/profile","access")).status,302);
+    assert.deepEqual(calls,["manual","manual","manual"]);
+  } finally {globalThis.fetch=original;}
+});

@@ -14,7 +14,7 @@ export async function zeppToken(env, fields, refresh) {
   const headers = { accept:"application/json", "content-type":"application/x-www-form-urlencoded" };
   if (refresh) headers.authorization = "Bearer " + refresh;
   const response = await fetch("https://auth.zepp.com/v2/oauth2/" + (refresh ? "refresh_token" : "access_token"), {
-    method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),headers,
+    method:"POST",redirect:"manual",signal:AbortSignal.timeout(12000),headers,
     body:new URLSearchParams({client_id:env.ZEPP_CLIENT_ID,client_secret:env.ZEPP_CLIENT_SECRET,...fields}),
   });
   if (!response.ok) {
@@ -46,7 +46,7 @@ export async function zeppAccess(env, connection, force = false) {
 }
 
 export const zeppFetch = (url, access, options = {}) => fetch(url,{
-  ...options,headers:{...options.headers,authorization:"Bearer "+access},redirect:"error",
+  ...options,headers:{...options.headers,authorization:"Bearer "+access},redirect:"manual",
   signal:AbortSignal.timeout(options.method === "POST" ? 12000 : 60000),
 });
 
