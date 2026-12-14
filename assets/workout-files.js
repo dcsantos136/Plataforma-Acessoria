@@ -15,7 +15,7 @@ export function fitCrc(bytes) {
   return crc;
 }
 
-function readFit(buffer) {
+function readFit(buffer, collector) {
   const view = new DataView(buffer);
   const bytes = new Uint8Array(buffer);
   let cursor = view.getUint8(0);
@@ -37,8 +37,8 @@ function readFit(buffer) {
     return Array.from({ length: count }, () => {
       const number = readByte();
       const size = readByte();
-      readByte(); // FIT base type or developer data index
-      return { number, size };
+      const type = readByte();
+      return { number, size, type };
     });
   }
 
@@ -60,6 +60,7 @@ function readFit(buffer) {
     }
     const definition = definitions.get(local);
     if (!definition) throw new Error(INVALID_ACTIVITY);
+    collector?.message(view,cursor,definition,header);
     const summary = {};
     for (const { number, size } of definition.fields) {
       if (compressed && number === 253) continue; // Timestamp is encoded in the message header.
@@ -123,7 +124,7 @@ function readTcx(xml) {
   };
 }
 
-export async function readWorkoutFile(file) {
+export async function readWorkoutFile(file, collector) {
   const extension = file.name.split(".").at(-1).toLowerCase();
   if (!["fit", "tcx"].includes(extension) || !file.size) throw new Error(INVALID_ACTIVITY);
   if (file.size > MAX_FILE_BYTES) throw new Error("Escolha um arquivo de até 12 MB.");
@@ -132,7 +133,7 @@ export async function readWorkoutFile(file) {
   let activity;
   try {
     const text = extension === "tcx" ? new TextDecoder("utf-8", { fatal:true }).decode(buffer) : null;
-    activity = extension === "fit" ? readFit(buffer) : readTcx(text);
+    activity = extension === "fit" ? readFit(buffer, collector) : readTcx(text);
   } catch {
     throw new Error(INVALID_ACTIVITY);
   }

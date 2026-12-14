@@ -1,3 +1,4 @@
+import {ensureFitSchema} from "../../../_lib/zepp-fit.js";
 import { parseJson, randomToken, reply, requireUser, sameOrigin, setOAuthStateCookie, sha256 } from "../../../_lib/auth.js";
 import { syncZepp, zeppAccess, zeppConfigured, zeppFitEnabled, zeppFetch, zeppNow } from "../../../_lib/zepp.js";
 
@@ -30,12 +31,14 @@ export async function onRequestGet({request,env}) {
   }
   const connection = await env.DB.prepare("SELECT id,expired,last_sync_at FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
   if (!connection) return reply({configured:true,connected:false,activities:[]});
+  await ensureFitSchema(env.DB);
   const {start,end}=zeppWindow();
-  const {results} = await env.DB.prepare(`SELECT 'zepp' AS provider,id,started_at,sport,duration_seconds,distance_meters,workout_id
+  const {results} = await env.DB.prepare(`SELECT 'zepp' AS provider,id,started_at,sport,duration_seconds,distance_meters,workout_id,
+    (SELECT summary FROM zepp_fit_data WHERE activity_id=zepp_activities.id AND part=0) AS fit_summary
     FROM zepp_activities WHERE connection_id=? AND started_at BETWEEN ? AND ? ORDER BY started_at DESC,id DESC`).bind(connection.id,new Date(start*1000).toISOString(),new Date(end*1000+999).toISOString()).all();
   const latest=await env.DB.prepare("SELECT MAX(received_at) AS received FROM zepp_activities WHERE connection_id=? AND started_at IS NOT NULL").bind(connection.id).first();
   const time=Math.max(Date.parse(connection.last_sync_at)||0,1000*Number(latest?.received||0));
-  return reply({configured:true,connected:true,fitEnabled:zeppFitEnabled(env),expired:!!connection.expired,lastSyncAt:time?new Date(time).toISOString():null,activities:connection.expired?[]:results});
+  return reply({configured:true,connected:true,fitEnabled:zeppFitEnabled(env),expired:!!connection.expired,lastSyncAt:time?new Date(time).toISOString():null,activities:connection.expired?[]:results.map(({fit_summary,...a})=>({...a,fit:fit_summary?JSON.parse(fit_summary):null}))});
 }
 
 export async function onRequestPost({request,env}) {

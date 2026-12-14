@@ -181,6 +181,18 @@ test("vincula uma atividade por treino e por atleta, preserva a prescrição e m
   assert.equal((await web(zeppEnv.ZEPP_WEBHOOK_KEY,ping)).status,204);
   await Promise.all(tasks);
   assert.equal(pulls,1);
+  const stored=db.prepare("SELECT summary,payload FROM zepp_fit_data WHERE part=0").get();
+  assert.equal(JSON.parse(stored.summary).session.totalDistance,5123.8);
+  const blocks=JSON.parse((await import("node:zlib")).gunzipSync(stored.payload).toString());
+  assert.equal(blocks[0].group,"session");
+  await web(zeppEnv.ZEPP_WEBHOOK_KEY,ping);
+  await Promise.all(tasks);
+  assert.equal(pulls,1);
+  db.exec("DELETE FROM zepp_fit_data");
+  await web(zeppEnv.ZEPP_WEBHOOK_KEY,ping);
+  await Promise.all(tasks);
+  assert.equal(pulls,2);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM zepp_fit_data").get().n,1);
   const zepp = await (await api(zeppGet,origin+"/","ana")).json();
   assert.equal(zepp.activities.length,0); // Fora da janela, preservada no histórico
   const {id:zeppActivityId} = db.prepare("SELECT id FROM zepp_activities WHERE summary_id='123-file'").get();
@@ -195,4 +207,17 @@ test("vincula uma atividade por treino e por atleta, preserva a prescrição e m
   assert.equal((await web(zeppEnv.ZEPP_WEBHOOK_KEY,revoke)).status,204);
   assert.deepEqual(await (await api(zeppGet,origin+"/","ana")).json(),{configured:true,connected:false,activities:[]});
   assert.equal(db.prepare("SELECT source FROM workout_file_imports WHERE workout_id=?").get(second).source,"zepp");
+});
+
+test("FIT Zepp preserva zeros, escalas, tempo comprimido e exclui localização",async()=>{
+  const {fitCollector}=await import("../functions/_lib/zepp-fit.js");
+  const fit=fitCollector();
+  const def={message:20,little:true,fields:[[253,4,134],[3,1,2],[4,1,2],[2,2,132],[0,4,133]].map(([number,size,type])=>({number,size,type}))};
+  fit.message(new DataView(Uint8Array.from([31,0,0,0,146,0,196,9,5,6,7,8]).buffer),0,def,0);
+  fit.message(new DataView(Uint8Array.from([255,88,201,9,5,6,7,8]).buffer),0,def,128);
+  const result=await fit.finish();
+  const data=JSON.parse((await import("node:zlib")).gunzipSync(new Uint8Array(result.chunks[0])).toString());
+  assert.deepEqual(data[0].rows[0],[31,146,0,0]);
+  assert.deepEqual(data[1].rows[0],[null,88,1,32]);
+  assert.deepEqual(JSON.parse(result.summary).coverage.record,{timestamp:2,heartRate:1,cadence:2,altitude:2});
 });

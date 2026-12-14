@@ -79,6 +79,21 @@ async function athleteIntegrationsPage(box) {
   const missing="Não informado";
   const pad=n=>String(n).padStart(2,"0");
   const clock=n=>Math.floor(n/60)+":"+pad(n%60);
+  function fitDetails(fit){
+    if(!fit)return "";
+    const labels={avgHeartRate:"FC média (bpm)",maxHeartRate:"FC máxima (bpm)",minHeartRate:"FC mínima (bpm)",
+      avgCadence:"Cadência média (ciclos/min)",maxCadence:"Cadência máxima (ciclos/min)",totalCalories:"Calorias (kcal)",
+      totalAscent:"Subida (m)",totalDescent:"Descida (m)",avgPower:"Potência média (W)",maxPower:"Potência máxima (W)",
+      totalElapsedTime:"Tempo decorrido (s)",totalCycles:"Ciclos",avgSpeed:"Velocidade média (m/s)",maxSpeed:"Velocidade máxima (m/s)",
+      avgTemperature:"Temperatura média (°C)",avgStepLength:"Passo médio (mm)"};
+    const metrics=Object.entries(labels).filter(([key])=>Number.isFinite(fit.session[key]))
+      .map(([key,label])=>label+" · "+fit.session[key].toLocaleString("pt-BR"));
+    const sources=Object.entries(fit.coverage).map(([group,fields])=>'<p>'+esc(group)+' ('+fit.counts[group]+') · '+
+      Object.entries(fields).map(([name,count])=>esc(name)+' × '+count).join(", ")+'</p>').join("");
+    return '<details style="grid-column:1/-1;overflow-wrap:anywhere"><summary>Dados do relógio</summary>'+
+      metrics.map(v=>'<p>'+v+'</p>').join("")+(fit.truncated?"<p>Série parcial</p>":"")+
+      '<details><summary>Campos FIT e amostras</summary>'+sources+'</details></details>';
+  }
   function row(a,i){
     const m=a.distance_meters, s=a.duration_seconds;
     const distance=m==null?missing:(m/1000).toLocaleString("pt-BR",{minimumFractionDigits:2})+" km";
@@ -87,7 +102,7 @@ async function athleteIntegrationsPage(box) {
     const date=a.started_at&&Number.isFinite(Date.parse(a.started_at))?new Date(a.started_at).toLocaleDateString("pt-BR",{timeZone:id==="strava"?"UTC":"America/Sao_Paulo"}):missing;
     const link=["garmin","polar","zepp"].includes(id)?"":a.linked_workout_id||a.workout_id?"Treino associado":'<button class="link-activity" data-link="'+i+'">Associar a treino</button>';
     return '<li class="activity-row"><div><strong>'+esc(a.title||({running:"Corrida",cycling:"Ciclismo",swimming:"Natação",walking:"Caminhada"})[a.sport]||a.sport||missing)+'</strong><time>'+date+'</time>'+link+'</div><div class="activity-values">'+
-      [distance,duration,pace].map((v,j)=>'<span><span class="metric-label">'+["Distância","Duração","Ritmo"][j]+' </span>'+v+'</span>').join("")+'</div></li>';
+      [distance,duration,pace].map((v,j)=>'<span><span class="metric-label">'+["Distância","Duração","Ritmo"][j]+' </span>'+v+'</span>').join("")+'</div>'+(id==="zepp"?fitDetails(a.fit):"")+'</li>';
   }
   const load=async key=>{
     const d=await api(endpoint(key));

@@ -1,3 +1,4 @@
+import {ensureFitSchema,fitCollector} from "./zepp-fit.js";
 import { openToken, sealToken } from "./wearables.js";
 import { readWorkoutFile } from "../../assets/workout-files.js";
 import { panelToday, shiftPanelDate } from "./panel.js";
@@ -82,6 +83,7 @@ export async function readLimited(request, maxBytes) {
 
 export async function receiveZeppEvents(env, events) {
   const now = zeppNow();
+  if(zeppFitEnabled(env))await ensureFitSchema(env.DB);
   const statements = [];
   const connections = new Set();
   for (const event of events) {
@@ -103,7 +105,7 @@ export async function receiveZeppEvents(env, events) {
         SELECT ?,id,?,?,? FROM zepp_connections WHERE id=?
         ON CONFLICT(connection_id,summary_id) DO UPDATE SET pull_enc=excluded.pull_enc,received_at=excluded.received_at,
         attempts=0,lease_until=0,lease_id=NULL
-        WHERE zepp_activities.started_at IS NULL AND zepp_activities.lease_until<=?
+        WHERE NOT EXISTS (SELECT 1 FROM zepp_fit_data WHERE activity_id=zepp_activities.id AND part=0) AND zepp_activities.lease_until<=?
         AND (zepp_activities.pull_enc IS NULL OR zepp_activities.received_at<?)`)
         .bind(crypto.randomUUID(),item.summaryId,await sealToken(env,url),now,connection.id,now,now-86400));
       connections.add(connection.id);
@@ -116,6 +118,7 @@ export async function receiveZeppEvents(env, events) {
 export async function syncZepp(env, connectionId, limit = 5, interactive = false) {
   if(!zeppFitEnabled(env))return;
   const db = env.DB;
+  await ensureFitSchema(db);
   const connection = await db.prepare("SELECT * FROM zepp_connections WHERE id=?").bind(connectionId).first();
   if (!connection) return;
   let access;
@@ -149,10 +152,17 @@ export async function syncZepp(env, connectionId, limit = 5, interactive = false
       }
       discard = true; // Zepp's successful download consumes the single-use URL.
       const fit = await readLimited(response,12*1024*1024);
-      const summary = await readWorkoutFile(new File([fit],"zepp.fit"));
-      await db.prepare(`UPDATE zepp_activities SET started_at=?,sport=?,duration_seconds=?,distance_meters=?,
+      const collector=fitCollector();
+      const summary = await readWorkoutFile(new File([fit],"zepp.fit"),collector);
+      const metrics=await collector.finish();
+      const writes=metrics.chunks.map((chunk,part)=>db.prepare(`INSERT INTO zepp_fit_data(activity_id,part,summary,payload)
+        SELECT id,?,?,? FROM zepp_activities WHERE id=? AND lease_id=?`)
+        .bind(part,part===0?metrics.summary:null,chunk,event.id,lease));
+      writes.push(db.prepare(`UPDATE zepp_activities SET started_at=COALESCE(started_at,?),sport=COALESCE(sport,?),
+        duration_seconds=COALESCE(duration_seconds,?),distance_meters=COALESCE(distance_meters,?),
         pull_enc=NULL,lease_id=NULL,lease_until=0 WHERE id=? AND lease_id=?`)
-        .bind(summary.startedAt,summary.sport,summary.durationSeconds,summary.distanceMeters,event.id,lease).run();
+        .bind(summary.startedAt,summary.sport,summary.durationSeconds,summary.distanceMeters,event.id,lease));
+      await db.batch(writes);
     } catch (error) {
       const retry = Math.min(3600,15*2**Math.min(event.attempts,8));
       await db.prepare(`UPDATE zepp_activities SET pull_enc=CASE WHEN ? THEN NULL ELSE pull_enc END,
