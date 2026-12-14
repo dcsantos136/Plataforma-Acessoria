@@ -128,7 +128,7 @@ async function athleteIntegrationsPage(box) {
       (!configured?'<p>Conexão indisponível no momento. Tente novamente mais tarde.</p>':"")+
       '<div role="status" class="notice">'+esc(message)+'</div>'+
       '</section><section class="panel"><h2>'+(id==="zepp"?"Atividades dos últimos 7 dias":"Últimas 5 atividades")+'</h2><p>Origem: '+p.name+'</p>'+
-      (id==="zepp"&&connected&&!expired&&!data.fitEnabled?'<p id="zepp-fit">Sincronização indisponível. O Zepp ainda não habilitou o recebimento de atividades FIT.</p>':"")+
+      (id==="zepp"&&connected&&!expired&&!data.fitEnabled?'<p id="zepp-fit">Sincronização indisponível. A Vetra precisa concluir a configuração para receber atividades do Zepp.</p>':"")+
       (activities.length?'<ul class="activity-list">'+activities.map(row).join("")+'</ul>':id==="zepp"&&connected&&!expired&&!data.fitEnabled?'':'<p>'+empty+'</p>')+'</section></div>';
     root.querySelector("h1").focus({preventScroll:true});
     for(const btn of root.querySelectorAll("[data-link]"))btn.onclick=()=>{

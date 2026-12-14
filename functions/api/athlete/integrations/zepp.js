@@ -49,7 +49,7 @@ export async function onRequestPost({request,env}) {
   if (connection.expired && body?.action!=="disconnect") return reply({error:"Renove a autorização do Zepp."},409);
   if (body?.action === "sync-workouts") return reply({error:"O atleta não pode enviar prescrições."},403);
   if (body?.action === "sync") {
-    if(!zeppFitEnabled(env))return reply({error:"Recebimento de atividades FIT não habilitado no Zepp."},403);
+    if(!zeppFitEnabled(env))return reply({error:"Recebimento de atividades do Zepp ainda não configurado na Vetra."},403);
     try {
       await syncZepp(env,connection.id,5,true);
       const {start,end}=zeppWindow();
