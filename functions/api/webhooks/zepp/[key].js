@@ -1,7 +1,7 @@
-import { readLimited, receiveZeppEvents, syncZepp, zeppConfigured } from "../../../_lib/zepp.js";
+import { readLimited, receiveZeppEvents, syncZepp, zeppWebhookConfigured } from "../../../_lib/zepp.js";
 
 export async function onRequestPost({request,env,params,waitUntil}) {
-  if (!zeppConfigured(env) || params.key !== env.ZEPP_WEBHOOK_KEY) return new Response(null,{status:404});
+  if (!zeppWebhookConfigured(env) || params.key !== env.ZEPP_WEBHOOK_KEY) return new Response(null,{status:404});
   let events;
   try {
     const payload = JSON.parse(await (await readLimited(request,256*1024)).text());

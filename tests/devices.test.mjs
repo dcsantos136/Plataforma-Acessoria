@@ -177,11 +177,12 @@ test("Galeria: conta, origem, permissões, ordem, deduplicação e revogação",
   for(const i of [3,1,7,5,2,4,6]){
     const date="2026-01-0"+i;
     db.prepare("INSERT INTO device_activities(id,user_id,provider,provider_activity_id,title,started_at) VALUES(?,'ana','strava',?,?,?)").run("s"+i,"s"+i,"s"+i,date);
-    db.prepare("INSERT INTO zepp_activities(id,connection_id,summary_id,received_at,sport,started_at) VALUES(?,'z',?,1,?,?)").run("z"+i,"z"+i,"z"+i,date);
+    db.prepare("INSERT INTO zepp_activities(id,connection_id,summary_id,received_at,sport,started_at) VALUES(?,'z',?,1,?,?)").run("z"+i,"z"+i,"z"+i,new Date(Date.now()-(7-i)*86400000-1000).toISOString());
   }
+  db.exec("INSERT INTO zepp_activities(id,connection_id,summary_id,received_at,sport,started_at) VALUES('old','z','old',1,'old','2000-01-01T00:00:00.000Z')");
   for(const [fn,provider] of [[list,"garmin"],[strava,"strava"],[zepp,"zepp"]]){
     const data=await (await call(fn)).json();
-    assert.deepEqual(data.activities.map(a=>a.title||a.sport),[7,6,5,4,3].map(i=>provider[0]+i));
+    assert.deepEqual(data.activities.map(a=>a.title||a.sport),(provider==="zepp"?[7,6,5,4,3,2,1]:[7,6,5,4,3]).map(i=>provider[0]+i));
     assert.ok(data.activities.every(a=>a.provider===provider));
     assert.doesNotMatch(JSON.stringify(data),/secret-access|secret-refresh|access_enc/);
     assert.deepEqual((await (await call(fn,"bia")).json()).activities,[]);

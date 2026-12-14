@@ -130,4 +130,35 @@ test("avaliação, zonas e planejamento respeitam escopo, publicação e divisã
   const updated=await (await athleteApi.onRequestGet({request:req("/api/athlete/running-week?week="+week,"athlete"),env})).json();
   assert.equal(updated.sessions[1].outcome,"replaced");assert.equal(updated.sessions[1].effort,6);
   assert.equal((await coachApi.onRequestGet({request:req("/api/trainer/running-planner?athleteId="+actor.otherAthlete,"coach"),env})).status,403);
+
+  // O atleta consulta dados sem autorização para enviar prescrições.
+  const zeppApi=await import("../functions/api/athlete/integrations/zepp.js");
+  const {sealToken}=await import("../functions/_lib/wearables.js");
+  const {panelToday}=await import("../functions/_lib/panel.js");
+  Object.assign(env,{ZEPP_CLIENT_ID:"fixture",ZEPP_CLIENT_SECRET:"fixture",WEARABLES_ENCRYPTION_KEY:btoa("k".repeat(32))});
+  db.prepare("INSERT INTO zepp_connections(id,user_id,zepp_user_id,access_enc,refresh_enc,expires_at,connected_at) VALUES('z',?,'external',?,'y',9999999999,1)").run(actor.athlete,await sealToken(env,"fixture"));
+  const zeppPost=action=>post("/api/athlete/integrations/zepp","athlete",{action},zeppApi);
+  assert.equal((await zeppPost("sync")).status,403);
+  assert.equal((await zeppPost("sync-workouts")).status,403);
+  Object.assign(env,{ZEPP_ACTIVITY_FIT_ENABLED:"true",ZEPP_WEBHOOK_KEY:"z".repeat(40)});
+  const original=globalThis.fetch;
+  try{
+    let query;
+    globalThis.fetch=async(url,opts)=>{
+      assert.equal(opts.headers.authorization,"Bearer fixture");
+      assert.equal(opts.body,undefined);
+      const target=new URL(url);
+      assert.equal(target.origin+target.pathname,"https://api-open.zepp.com/wellness-api/rest/backfill/activities");
+      query=target.searchParams;
+      return new Response(null,{status:202});
+    };
+    const result=await zeppPost("sync");
+    assert.deepEqual(await result.json(),{ok:true,pending:true});
+    const end=Number(query.get("summaryEndTimeInSeconds"));
+    assert.ok(Math.abs(Date.now()/1000-end)<5);
+    assert.equal(Number(query.get("summaryStartTimeInSeconds")),zeppApi.zeppWindow(end).start);
+    assert.equal(zeppApi.zeppWindow(Date.parse("2026-01-03T02:30:00Z")/1000).start,Date.parse("2025-12-27T03:00:00Z")/1000);
+    globalThis.fetch=async()=>new Response(null,{status:429});
+    assert.equal((await zeppPost("sync")).status,429);
+  }finally{globalThis.fetch=original;}
 });

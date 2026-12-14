@@ -45,7 +45,7 @@ test("envia a semana publicada à Workout V2 com alvos de ritmo e blocos", async
     {date:next,type:"continuous",intensityType:"text",loadSplit:{unit:"min"}},
   ]})}));
   const env={DB:testDb(sessions),WEARABLES_ENCRYPTION_KEY:btoa("k".repeat(32))};
-  const connection={expires_at:Math.floor(Date.now()/1000)+3600,access_enc:await sealToken(env,"test-access")};
+  const connection={user_id:"athlete-1",expires_at:Math.floor(Date.now()/1000)+3600,access_enc:await sealToken(env,"test-access")};
   const originalFetch=globalThis.fetch;
   let sent;
   globalThis.fetch=async(url,options)=>{
@@ -73,6 +73,19 @@ test("envia a semana publicada à Workout V2 com alvos de ritmo e blocos", async
 
 test("não envia uma janela vazia para não limpar treinos do Zepp", async () => {
   const env={DB:testDb([])};
-  const result=await pushZeppTrainingWeek(env,{},"athlete-1");
+  const result=await pushZeppTrainingWeek(env,{user_id:"athlete-1"},"athlete-1");
   assert.deepEqual(result,{startDate:panelToday(),endDate:shiftPanelDate(panelToday(),6),count:0});
+});
+
+test("Workout Data não exige FIT e não permite envio para outra conta",async()=>{
+  const {zeppConfigured,zeppFitEnabled,receiveZeppEvents}=await import("../functions/_lib/zepp.js");
+  const env={ZEPP_CLIENT_ID:"client",ZEPP_CLIENT_SECRET:"secret",WEARABLES_ENCRYPTION_KEY:"test"};
+  assert.equal(zeppConfigured(env),true);
+  assert.equal(zeppFitEnabled(env),false);
+  env.ZEPP_WEBHOOK_KEY="k".repeat(40);
+  assert.equal(zeppFitEnabled(env),false);
+  assert.deepEqual(await receiveZeppEvents(env,[{activityFiles:[{userId:"u",summaryId:"s",fileType:"FIT",callbackURL:"https://api-open.zepp.com/api/activity/file?id=1&token=a"}]}]),[]);
+  await assert.rejects(pushZeppTrainingWeek(env,{user_id:"another"},"athlete-1"),/inválida/);
+  env.ZEPP_ACTIVITY_FIT_ENABLED="true";
+  assert.equal(zeppFitEnabled(env),true);
 });

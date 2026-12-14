@@ -22,13 +22,12 @@ async function athleteIntegrationsPage(box) {
     },
     zepp: {
       name: "Zepp (Amazfit)", device: "Relógios Amazfit", service: "Zepp",
-      description: "Receba as atividades do seu relógio Amazfit pelo Zepp.",
+      description: "Consulte as atividades dos últimos 7 dias registradas pelo seu Amazfit.",
       steps: [
-        ["Autorize o Zepp", "Entre na conta Zepp usada no celular e autorize a Vetra a acessar as atividades."],
-        ["Sincronize o Amazfit com o Zepp", "Abra o Zepp e confirme que o app recebeu a atividade do relógio."],
-        ["Confira os dados na Vetra", "Volte a esta tela e selecione Sincronizar dados para atualizar a lista."]
+        ["Conecte o Zepp", "Entre na conta usada no celular e autorize a Vetra a receber atividades."],
+        ["Sincronize o Amazfit", "Confira se a atividade do relógio já aparece no aplicativo Zepp."],
+        ["Atualize a Vetra", "Selecione Sincronizar dados para solicitar as atividades de hoje e dos seis dias anteriores."]
       ],
-
     },
     polar: {
       name: "Polar Flow", device: "Relógios Polar", service: "Polar Flow",
@@ -60,7 +59,9 @@ async function athleteIntegrationsPage(box) {
   if(callback){
     history.replaceState(history.state,"",location.pathname+"#integrations?provider="+id);
     const result=params.get(callback);
-    if(callback==="polar"){
+    if(callback==="zepp"){
+      message=({connected:"Conta Zepp conectada.",different:"Esta conta Zepp já possui outro vínculo.",cancelled:"Conexão cancelada.",invalid:"Autorização expirada. Conecte novamente.",session:"Entre novamente na Vetra."})[result]||"Não foi possível autorizar o Zepp. Tente novamente.";
+    }else if(callback==="polar"){
       message=({connected:"Conta Polar conectada.",cancelled:"Autorização Polar cancelada.",
         origin:"Abra a integração Polar pelo endereço principal da Vetra.",
         invalid:"A autorização expirou. Inicie a conexão novamente.",
@@ -83,7 +84,7 @@ async function athleteIntegrationsPage(box) {
     const duration=s==null?missing:Math.floor(Math.round(s)/3600)+":"+pad(Math.floor(Math.round(s)/60)%60)+":"+pad(Math.round(s)%60);
     const pace=m>0&&s!=null?clock(Math.round(s*1000/m))+" /km":missing;
     const date=a.started_at&&Number.isFinite(Date.parse(a.started_at))?new Date(a.started_at).toLocaleDateString("pt-BR",{timeZone:id==="strava"?"UTC":"America/Sao_Paulo"}):missing;
-    const link=["garmin","polar"].includes(id)?"":a.linked_workout_id||a.workout_id?"Treino associado":'<button class="link-activity" data-link="'+i+'">Associar a treino</button>';
+    const link=["garmin","polar","zepp"].includes(id)?"":a.linked_workout_id||a.workout_id?"Treino associado":'<button class="link-activity" data-link="'+i+'">Associar a treino</button>';
     return '<li class="activity-row"><div><strong>'+esc(a.title||({running:"Corrida",cycling:"Ciclismo",swimming:"Natação",walking:"Caminhada"})[a.sport]||a.sport||missing)+'</strong><time>'+date+'</time>'+link+'</div><div class="activity-values">'+
       [distance,duration,pace].map((v,j)=>'<span><span class="metric-label">'+["Distância","Duração","Ritmo"][j]+' </span>'+v+'</span>').join("")+'</div></li>';
   }
@@ -115,9 +116,9 @@ async function athleteIntegrationsPage(box) {
       return;
     }
     const {connected,configured,expired,lastSyncAt}=data;
-    const activities=connected&&!expired?(data.activities||[]).slice(0,5):[];
+    const activities=connected&&!expired?(id==="zepp"?data.activities||[]:(data.activities||[]).slice(0,5)):[];
     const action=(key,text)=>'<button type="button" class="'+(key==="disconnect"?"secondary":"primary")+'" data-action="'+key+'">'+text+'</button>';
-    const actions=(configured?(connected&&!expired?action("sync","Sincronizar dados"):'<a class="primary" href="'+base+'/'+id+'?connect=1">'+(expired?"Renovar autorização":"Conectar "+p.service)+'</a>'):"")+
+    const actions=(configured?(connected&&!expired?(id==="zepp"&&!data.fitEnabled?'<button class="primary" disabled aria-describedby="zepp-fit">Sincronizar dados</button>':action("sync","Sincronizar dados")):'<a class="primary" href="'+base+'/'+id+'?connect=1">'+(expired?"Renovar autorização":"Conectar "+p.service)+'</a>'):"")+
       (connected?action("disconnect","Desconectar"):"");
     const empty=expired?"Renove a autorização para consultar as atividades.":!connected?"Conecte sua conta para ver as atividades.":id==="strava"?"Nenhuma atividade encontrada. Confira o Strava e sincronize novamente.":id==="polar"?
       "Nenhum exercício importado. Sincronize um novo exercício no Polar Flow e atualize a Vetra.":"Aguardando atividades";
@@ -125,16 +126,16 @@ async function athleteIntegrationsPage(box) {
       '<div class="detail-grid"><section class="panel"><h2>Como sincronizar</h2><ol class="steps">'+p.steps.map(([t,c])=>'<li><div><strong>'+t+'</strong>'+c+'</div></li>').join("")+'</ol><div class="connection-state">'+pill(data)+'<span>Última atualização · '+(lastSyncAt?new Date(lastSyncAt).toLocaleString("pt-BR"):missing)+'</span></div>'+
       (!configured?'<p>Conexão indisponível no momento. Tente novamente mais tarde.</p>':"")+
       '<div role="status" class="notice">'+esc(message)+'</div>'+
-      (id==="zepp"&&connected&&!expired?'<details><summary>Treinos prescritos</summary><button class="secondary" data-action="sync-workouts">Enviar treinos dos próximos 7 dias</button></details>':"")+'</section><section class="panel"><h2>Últimas 5 atividades</h2><p>Origem: '+p.name+'</p>'+
-      (activities.length?'<ul class="activity-list">'+activities.map(row).join("")+'</ul>':'<p>'+empty+'</p>')+'</section></div>';
+      '</section><section class="panel"><h2>'+(id==="zepp"?"Atividades dos últimos 7 dias":"Últimas 5 atividades")+'</h2><p>Origem: '+p.name+'</p>'+
+      (id==="zepp"&&connected&&!expired&&!data.fitEnabled?'<p id="zepp-fit">Sincronização indisponível. O Zepp ainda não habilitou o recebimento de atividades FIT.</p>':"")+
+      (activities.length?'<ul class="activity-list">'+activities.map(row).join("")+'</ul>':id==="zepp"&&connected&&!expired&&!data.fitEnabled?'':'<p>'+empty+'</p>')+'</section></div>';
     root.querySelector("h1").focus({preventScroll:true});
     for(const btn of root.querySelectorAll("[data-link]"))btn.onclick=()=>{
       const a=activities[btn.dataset.link];
-      (id==="strava"?openActivityLink(a.id):linkZeppActivity(root,a,"America/Sao_Paulo")).catch(e=>toast(e.message,true));
+      openActivityLink(a.id).catch(e=>toast(e.message,true));
     };
     for(const btn of root.querySelectorAll("[data-action]"))btn.onclick=async()=>{
       const action=btn.dataset.action;
-      if(action==="sync-workouts"&&!confirm("Enviar data, duração, ritmo e instruções dos próximos sete dias ao Zepp? Isso pode substituir treinos de outros serviços nesse período."))return;
       if(action==="disconnect"&&!confirm("Desconectar "+p.name+"? As atividades desta conexão sairão da lista. Os treinos registrados serão preservados."))return;
       const status=root.querySelector(".notice");
       const controls=root.querySelectorAll("button");
@@ -142,7 +143,7 @@ async function athleteIntegrationsPage(box) {
       status.textContent=action==="sync"?"Consultando atividades…":"Desconectando…";
       try{
         const result=await api(endpoint(id),{method:"POST",body:JSON.stringify({provider:id,action})});
-        message=action==="sync-workouts"?(result.count?result.count+" treino(s) enviados ao Zepp.":"Nenhum treino publicado nos próximos sete dias."):action==="disconnect"?"Conta desconectada.":result.pending?"Aguardando atividades":"Consulta atualizada.";
+        message=action==="disconnect"?"Conta desconectada.":result.pending?(id==="zepp"?"Solicitação recebida pelo Zepp. Aguardando atividades. Volte a esta tela em alguns minutos.":"Aguardando atividades"):"Consulta atualizada.";
         await render();
       }catch(e){
         if(e.status===409&&/autoriza/i.test(e.message)){

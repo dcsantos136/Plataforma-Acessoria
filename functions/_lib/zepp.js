@@ -5,7 +5,9 @@ import { panelToday, shiftPanelDate } from "./panel.js";
 const API = "https://api-open.zepp.com";
 export const zeppNow = () => Math.floor(Date.now()/1000);
 export const zeppConfigured = env => Boolean(env.ZEPP_CLIENT_ID && env.ZEPP_CLIENT_SECRET &&
-  /^[a-zA-Z0-9_-]{32,128}$/.test(env.ZEPP_WEBHOOK_KEY || "") && env.WEARABLES_ENCRYPTION_KEY);
+  env.WEARABLES_ENCRYPTION_KEY);
+export const zeppWebhookConfigured = env => zeppConfigured(env) && /^[a-zA-Z0-9_-]{32,128}$/.test(env.ZEPP_WEBHOOK_KEY || "");
+export const zeppFitEnabled = env => zeppWebhookConfigured(env) && env.ZEPP_ACTIVITY_FIT_ENABLED === "true";
 export const zeppCallback = env => env.APP_BASE_URL + "/api/athlete/integrations/zepp/callback";
 
 export async function zeppToken(env, fields, refresh) {
@@ -30,7 +32,7 @@ export async function zeppAccess(env, connection, force = false) {
   const [access, refresh] = await Promise.all([sealToken(env,token.access),sealToken(env,token.refresh)]);
   const updated = await env.DB.prepare(`UPDATE zepp_connections SET access_enc=?,refresh_enc=?,expires_at=?
     WHERE id=? AND refresh_enc=?`).bind(access,refresh,token.expires,connection.id,connection.refresh_enc).run();
-  if (updated.meta.changes) return token.access;
+  if (updated.meta.changes) { Object.assign(connection,{access_enc:access,refresh_enc:refresh,expires_at:token.expires});return token.access; }
   const latest = await env.DB.prepare("SELECT access_enc FROM zepp_connections WHERE id=?").bind(connection.id).first();
   if (!latest) throw new Error("A conexão Zepp foi encerrada.");
   return openToken(env,latest.access_enc);
@@ -83,7 +85,7 @@ export async function receiveZeppEvents(env, events) {
         .bind(event.userId,Math.floor(event.eventTime/1000)));
       continue;
     }
-    if (!Array.isArray(event.activityFiles)) continue;
+    if (!zeppFitEnabled(env) || !Array.isArray(event.activityFiles)) continue;
     for (const item of event.activityFiles) {
       const url = zeppPullUrl(item?.callbackURL);
       if (!url || item.fileType !== "FIT" || typeof item.userId !== "string" ||
@@ -105,6 +107,7 @@ export async function receiveZeppEvents(env, events) {
 }
 
 export async function syncZepp(env, connectionId, limit = 5, interactive = false) {
+  if(!zeppFitEnabled(env))return;
   const db = env.DB;
   const connection = await db.prepare("SELECT * FROM zepp_connections WHERE id=?").bind(connectionId).first();
   if (!connection) return;
@@ -257,20 +260,24 @@ async function toZeppWorkout(session, zones, snapshot) {
 }
 
 export async function pushZeppTrainingWeek(env, connection, athleteId) {
+  if(connection.user_id!==athleteId)throw new Error("Conexão Zepp inválida para este atleta.");
   const startDate = panelToday();
   const endDate = shiftPanelDate(startDate,6);
   const {results=[]} = await env.DB.prepare(`WITH ranked AS (
       SELECT s.id,s.workout_date,s.session_type,s.title,s.duration_minutes,s.blocks_text,s.intensity_type,
         s.intensity_text,s.pace_fast_seconds_per_km,s.pace_slow_seconds_per_km,s.notes,
         p.version,p.zones_json,p.snapshot_json,
-        ROW_NUMBER() OVER(PARTITION BY s.workout_date ORDER BY p.version DESC,p.published_at DESC,s.position DESC) AS rank
+        COUNT(*) OVER(PARTITION BY s.workout_date) AS same_day
       FROM running_publication_sessions s
       JOIN running_publications p ON p.id=s.publication_id AND p.athlete_id=s.athlete_id AND p.trainer_id=s.trainer_id
       WHERE s.athlete_id=? AND s.workout_date BETWEEN ? AND ? AND p.published_at IS NOT NULL
         AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=p.trainer_id
           AND ta.athlete_id=p.athlete_id AND ta.status='active')
+        AND NOT EXISTS (SELECT 1 FROM running_publications newer WHERE newer.athlete_id=p.athlete_id
+          AND newer.trainer_id=p.trainer_id AND newer.week_start=p.week_start AND newer.version>p.version AND newer.published_at IS NOT NULL)
         AND NOT EXISTS (SELECT 1 FROM running_session_reports r WHERE r.session_id=s.id)
-    ) SELECT * FROM ranked WHERE rank=1 ORDER BY workout_date`).bind(athleteId,startDate,endDate).all();
+    ) SELECT * FROM ranked ORDER BY workout_date`).bind(athleteId,startDate,endDate).all();
+  if(results.some(row=>row.same_day>1))throw new Error("Há mais de uma sessão no mesmo dia. Revise a agenda antes de enviar ao Zepp.");
   let workouts;
   try {
     workouts = await Promise.all(results.map(async session => {
@@ -284,11 +291,14 @@ export async function pushZeppTrainingWeek(env, connection, athleteId) {
     throw new Error("Não foi possível gerar identificadores únicos para esta semana do Zepp.");
   }
   if (!workouts.length) return {startDate,endDate,count:0};
-  const access = await zeppAccess(env,connection);
-  const response = await zeppFetch("https://api-open.zepp.com/users/-/workouts?version=2.0.0",access,{
+  const send = access => zeppFetch("https://api-open.zepp.com/users/-/workouts?version=2.0.0",access,{
     method:"POST",headers:{"content-type":"application/json",accept:"application/json"},
     body:JSON.stringify({startDate,endDate,workouts}),
   });
+  let response=await send(await zeppAccess(env,connection));
+  if(response.status===401) response=await send(await zeppAccess(env,connection,true));
+  if(response.status===401) throw Object.assign(new Error("Renove a autorização do Zepp."),{expired:true});
+  if(response.status===403) throw new Error("O Zepp não autorizou o envio. Confira a permissão Workout Data.");
   let result;
   try { result = await response.json(); } catch { throw new Error("O Zepp respondeu em formato inválido ao receber os treinos."); }
   if (!response.ok || result?.code !== 1) {

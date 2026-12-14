@@ -1,6 +1,6 @@
 import { clearOAuthStateCookie, oauthStateMatches, requireUser, sha256 } from "../../../../_lib/auth.js";
 import { sealToken } from "../../../../_lib/wearables.js";
-import { zeppCallback, zeppConfigured, zeppFetch, zeppNow, zeppToken } from "../../../../_lib/zepp.js";
+import { zeppCallback, zeppConfigured, zeppNow, zeppToken } from "../../../../_lib/zepp.js";
 
 export async function onRequestGet({request,env}) {
   const url = new URL(request.url);
@@ -21,8 +21,6 @@ export async function onRequestGet({request,env}) {
   try {
     const token = await zeppToken(env,{grant_type:"authorization_code",redirect_uri:zeppCallback(env),code});
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(token.accountId)) return finish("failed");
-    const profile = await zeppFetch("https://api-open.zepp.com/users/-/profile",token.access,{headers:{accept:"application/json"}});
-    if (!profile.ok) return finish("failed");
     const [access,refresh] = await Promise.all([sealToken(env,token.access),sealToken(env,token.refresh)]);
     const existing = await env.DB.prepare("SELECT id,zepp_user_id FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
     if (existing && existing.zepp_user_id !== token.accountId) return finish("different");

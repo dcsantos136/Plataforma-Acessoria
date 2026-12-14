@@ -140,7 +140,7 @@ test("vincula uma atividade por treino e por atleta, preserva a prescrição e m
   const notification = db.prepare("SELECT title FROM notifications WHERE resource_id=? AND recipient_user_id='carlos'").get(workoutId);
   assert.match(notification.title,/revisão 2/);
   const zeppEnv = {...env, APP_BASE_URL:"https://vetra.test",ZEPP_CLIENT_ID:"test",ZEPP_CLIENT_SECRET:"test",
-    ZEPP_WEBHOOK_KEY:"x".repeat(43),WEARABLES_ENCRYPTION_KEY:btoa("a".repeat(32))};
+    ZEPP_ACTIVITY_FIT_ENABLED:"true",ZEPP_WEBHOOK_KEY:"x".repeat(43),WEARABLES_ENCRYPTION_KEY:btoa("a".repeat(32))};
   const api = (route,url,actor,cookie="",body) => route({env:zeppEnv,request:new Request(url,{
     method:body ? "POST" : "GET",headers:{cookie:"__Host-vetra_session="+actor+"; "+cookie,origin:"https://vetra.test"},
     body:body && JSON.stringify(body),
@@ -182,8 +182,8 @@ test("vincula uma atividade por treino e por atleta, preserva a prescrição e m
   await Promise.all(tasks);
   assert.equal(pulls,1);
   const zepp = await (await api(zeppGet,origin+"/","ana")).json();
-  assert.equal(zepp.activities.length,1);
-  const {id:zeppActivityId} = zepp.activities[0];
+  assert.equal(zepp.activities.length,0); // Fora da janela, preservada no histórico
+  const {id:zeppActivityId} = db.prepare("SELECT id FROM zepp_activities WHERE summary_id='123-file'").get();
   assert.equal((await api(importWorkout,origin+"/","bia","",{zeppActivityId,workoutId:foreign})).status,404);
   assert.equal((await api(importWorkout,origin+"/","ana","",{zeppActivityId,workoutId:second,distanceMeters:1})).status,200);
   const linked = db.prepare("SELECT source,distance_meters FROM workout_file_imports WHERE workout_id=?").get(second);

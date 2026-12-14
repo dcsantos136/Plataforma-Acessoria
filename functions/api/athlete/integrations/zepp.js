@@ -1,5 +1,13 @@
 import { parseJson, randomToken, reply, requireUser, sameOrigin, setOAuthStateCookie, sha256 } from "../../../_lib/auth.js";
-import { pushZeppTrainingWeek, syncZepp, zeppAccess, zeppConfigured, zeppFetch, zeppNow } from "../../../_lib/zepp.js";
+import { syncZepp, zeppAccess, zeppConfigured, zeppFitEnabled, zeppFetch, zeppNow } from "../../../_lib/zepp.js";
+
+import { panelToday, shiftPanelDate } from "../../../_lib/panel.js";
+
+// Hoje e os seis dias anteriores, desde a meia-noite de Brasília.
+export function zeppWindow(now=zeppNow()){
+  const first=shiftPanelDate(panelToday(new Date(now*1000)),-6);
+  return {start:Date.parse(first+"T00:00:00-03:00")/1000,end:now};
+}
 
 export async function onRequestGet({request,env}) {
   const {user,error} = await requireUser(request,env,"atleta");
@@ -22,11 +30,12 @@ export async function onRequestGet({request,env}) {
   }
   const connection = await env.DB.prepare("SELECT id,expired,last_sync_at FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
   if (!connection) return reply({configured:true,connected:false,activities:[]});
+  const {start,end}=zeppWindow();
   const {results} = await env.DB.prepare(`SELECT 'zepp' AS provider,id,started_at,sport,duration_seconds,distance_meters,workout_id
-    FROM zepp_activities WHERE connection_id=? AND started_at IS NOT NULL ORDER BY started_at DESC,id DESC LIMIT 5`).bind(connection.id).all();
+    FROM zepp_activities WHERE connection_id=? AND started_at BETWEEN ? AND ? ORDER BY started_at DESC,id DESC`).bind(connection.id,new Date(start*1000).toISOString(),new Date(end*1000+999).toISOString()).all();
   const latest=await env.DB.prepare("SELECT MAX(received_at) AS received FROM zepp_activities WHERE connection_id=? AND started_at IS NOT NULL").bind(connection.id).first();
   const time=Math.max(Date.parse(connection.last_sync_at)||0,1000*Number(latest?.received||0));
-  return reply({configured:true,connected:true,expired:!!connection.expired,lastSyncAt:time?new Date(time).toISOString():null,activities:connection.expired?[]:results});
+  return reply({configured:true,connected:true,fitEnabled:zeppFitEnabled(env),expired:!!connection.expired,lastSyncAt:time?new Date(time).toISOString():null,activities:connection.expired?[]:results});
 }
 
 export async function onRequestPost({request,env}) {
@@ -37,21 +46,24 @@ export async function onRequestPost({request,env}) {
   const body = await parseJson(request);
   const connection = await env.DB.prepare("SELECT * FROM zepp_connections WHERE user_id=?").bind(user.user_id).first();
   if (!connection) return reply({error:"Conecte sua conta Zepp primeiro."},409);
-  if (body?.action === "sync-workouts") {
-    try {
-      const result = await pushZeppTrainingWeek(env,connection,user.user_id);
-      return reply({ok:true,...result});
-    } catch (error) {
-      return reply({error:error instanceof Error ? error.message : "Não foi possível enviar os treinos ao Zepp."},502);
-    }
-  }
+  if (connection.expired && body?.action!=="disconnect") return reply({error:"Renove a autorização do Zepp."},409);
+  if (body?.action === "sync-workouts") return reply({error:"O atleta não pode enviar prescrições."},403);
   if (body?.action === "sync") {
+    if(!zeppFitEnabled(env))return reply({error:"Recebimento de atividades FIT não habilitado no Zepp."},403);
     try {
-      await zeppAccess(env,connection);
       await syncZepp(env,connection.id,5,true);
-      await env.DB.prepare("UPDATE zepp_connections SET last_sync_at=? WHERE id=?").bind(new Date().toISOString(),connection.id).run();
-      const pending=await env.DB.prepare("SELECT COUNT(started_at) AS done,COUNT(pull_enc) AS waiting FROM zepp_activities WHERE connection_id=?").bind(connection.id).first();
-      return reply({ok:true,pending:!pending.done||!!pending.waiting});
+      const {start,end}=zeppWindow();
+      const query=new URLSearchParams({summaryStartTimeInSeconds:start,summaryEndTimeInSeconds:end});
+      const url="https://api-open.zepp.com/wellness-api/rest/backfill/activities?"+query;
+      const current=await env.DB.prepare("SELECT * FROM zepp_connections WHERE id=? AND user_id=?").bind(connection.id,user.user_id).first();
+      if(!current)return reply({error:"Conta desconectada."},409);
+      let response=await zeppFetch(url,await zeppAccess(env,current));
+      if(response.status===401)response=await zeppFetch(url,await zeppAccess(env,current,true));
+      if(response.status===401)throw Object.assign(new Error(),{expired:true});
+      if(response.status===403)return reply({error:"O Zepp não autorizou o histórico de atividades."},403);
+      if(response.status===429)return reply({error:"Limite de consultas do Zepp atingido. Aguarde antes de tentar novamente."},429);
+      if(response.status!==202)return reply({error:"O Zepp não confirmou a solicitação."},502);
+      return reply({ok:true,pending:true});
     } catch (e) {
       if(!e.expired)return reply({error:"Falha ao consultar o Zepp."},502);
       await env.DB.prepare("UPDATE zepp_connections SET expired=1 WHERE id=?").bind(connection.id).run();
