@@ -58,7 +58,19 @@ export function summarizePerformance(rows, today = panelToday()) {
 export async function loadAthletePerformance(env, user, today = panelToday()) {
   const start = shiftPanelDate(today, -27), end = shiftPanelDate(monday(today), 6);
   const profile = await env.DB.prepare("SELECT training_goal,weekly_availability,assistant_context_consent_at FROM athlete_profiles WHERE user_id=?").bind(user.user_id).first();
-  const workouts = await env.DB.prepare(`SELECT w.id,'workout' AS source,w.workout_date AS date,w.title,w.modality,w.status,
+  const rows = await performanceRows(env,user,start,end);
+  const summary = summarizePerformance(rows, today);
+  return { ...summary, firstName: String(user.name || "").trim().split(/\s+/)[0] || "Atleta",
+    goal: String(profile?.training_goal || "").slice(0, 160),
+    availability: (() => { try { return JSON.parse(profile?.weekly_availability || "[]"); } catch { return []; } })(),
+    insightAllowed: Boolean(profile?.assistant_context_consent_at && env.ASSISTANT_PERSONAL_CONTEXT_ENABLED === "true" && env.GEMINI_DATA_TIER === "paid"),
+    insightNotes: rows.filter(row => row.date <= today && row.date >= shiftPanelDate(today, -13) && (row.athleteComment || row.coachFeedback))
+      .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map(row => ({ date: row.date,
+        athleteComment: cleanComment(row.athleteComment, 180), coachFeedback: cleanComment(row.coachFeedback, 180) })) };
+}
+
+export async function performanceRows(env,user,start,end,coach=false,athlete=null){
+  const workouts = await env.DB.prepare(`SELECT w.athlete_id AS owner,f.id AS feedbackId,w.id,'workout' AS source,w.workout_date AS date,w.title,w.modality,w.status,
     COALESCE(w.execution_outcome,CASE WHEN w.status='completed' THEN 'completed' WHEN w.status='missed' THEN 'missed' ELSE 'unrecorded' END) AS outcome,
     CASE WHEN w.status='completed' THEN COALESCE(w.recorded_duration_minutes,d.duration_seconds/60.0) END AS actualDurationMinutes,
     CASE WHEN w.status='completed' THEN COALESCE(w.recorded_distance_km,d.distance_meters/1000.0) END AS actualDistanceKm,
@@ -69,28 +81,20 @@ export async function loadAthletePerformance(env, user, today = panelToday()) {
     LEFT JOIN device_activities d ON d.id=(SELECT item.id FROM device_activities item WHERE item.linked_workout_id=w.id AND item.user_id=w.athlete_id ORDER BY item.imported_at DESC,item.id DESC LIMIT 1)
     LEFT JOIN workout_feedback f ON f.id=(SELECT item.id FROM workout_feedback item WHERE item.workout_id=w.id AND item.athlete_id=w.athlete_id ORDER BY COALESCE(item.revision,0) DESC,item.created_at DESC,item.id DESC LIMIT 1)
     LEFT JOIN workout_coach_replies reply ON reply.feedback_id=f.id AND reply.trainer_id=w.trainer_id
-    WHERE w.athlete_id=? AND w.workout_date BETWEEN ? AND ? AND w.status IN ('released','completed','missed')
+    WHERE w.${coach?'trainer_id':'athlete_id'}=? AND (? IS NULL OR w.athlete_id=?) AND w.workout_date BETWEEN ? AND ? AND w.status IN ('released','completed','missed')
       AND w.cancelled_at IS NULL AND w.replacement_id IS NULL
       AND lower(trim(w.modality)) NOT IN ('descanso','descanso programado','rest')
       AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')
-    ORDER BY w.workout_date,w.created_at,w.id`).bind(user.user_id, start, end).all();
-  const running = await env.DB.prepare(`SELECT s.id,'running_planner' AS source,s.workout_date AS date,s.title,'Corrida' AS modality,'released' AS status,
+    ORDER BY w.workout_date,w.created_at,w.id`).bind(user.user_id, athlete, athlete, start, end).all();
+  const running = await env.DB.prepare(`SELECT s.athlete_id AS owner,s.id,'running_planner' AS source,s.workout_date AS date,s.title,'Corrida' AS modality,'released' AS status,
     COALESCE(r.outcome,'unrecorded') AS outcome,NULL AS actualDurationMinutes,NULL AS actualDistanceKm,
     r.effort,s.duration_minutes AS prescribedDurationMinutes,NULL AS prescribedDistanceKm,s.blocks_text AS prescription,
     COALESCE(r.updated_at,s.created_at) AS updatedAt,t.name AS trainerName,r.comment AS athleteComment,NULL AS coachFeedback
     FROM running_publication_sessions s JOIN running_publications p ON p.id=s.publication_id AND p.published_at IS NOT NULL
     JOIN users t ON t.id=s.trainer_id LEFT JOIN running_session_reports r ON r.session_id=s.id AND r.athlete_id=s.athlete_id
-    WHERE s.athlete_id=? AND s.workout_date BETWEEN ? AND ?
+    WHERE s.${coach?'trainer_id':'athlete_id'}=? AND (? IS NULL OR s.athlete_id=?) AND s.workout_date BETWEEN ? AND ?
       AND p.version=(SELECT MAX(latest.version) FROM running_publications latest WHERE latest.trainer_id=p.trainer_id AND latest.athlete_id=p.athlete_id AND latest.week_start=p.week_start AND latest.published_at IS NOT NULL)
       AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=s.trainer_id AND ta.athlete_id=s.athlete_id AND ta.status='active')
-    ORDER BY s.workout_date,s.position,s.id`).bind(user.user_id, start, end).all();
-  const rows = [...(workouts.results || []), ...(running.results || [])];
-  const summary = summarizePerformance(rows, today);
-  return { ...summary, firstName: String(user.name || "").trim().split(/\s+/)[0] || "Atleta",
-    goal: String(profile?.training_goal || "").slice(0, 160),
-    availability: (() => { try { return JSON.parse(profile?.weekly_availability || "[]"); } catch { return []; } })(),
-    insightAllowed: Boolean(profile?.assistant_context_consent_at && env.ASSISTANT_PERSONAL_CONTEXT_ENABLED === "true" && env.GEMINI_DATA_TIER === "paid"),
-    insightNotes: rows.filter(row => row.date <= today && row.date >= shiftPanelDate(today, -13) && (row.athleteComment || row.coachFeedback))
-      .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map(row => ({ date: row.date,
-        athleteComment: cleanComment(row.athleteComment, 180), coachFeedback: cleanComment(row.coachFeedback, 180) })) };
+    ORDER BY s.workout_date,s.position,s.id`).bind(user.user_id, athlete, athlete, start, end).all();
+  return [...(workouts.results || []), ...(running.results || [])];
 }

@@ -1,0 +1,53 @@
+.cd{--surface:white;--border:#bed0df;--ink:#102a43;--muted:#485e72;--accent:#006b62;--select:#dff9f6;--warn:#904900;color:var(--ink);font:500 14px/1.5 "DM Sans",sans-serif;max-width:1240px;margin:auto;padding-bottom:100px;overflow-wrap:anywhere}
+[data-theme=dark] .cd{--surface:#0f2936;--border:#285060;--ink:#f6f9ff;--muted:#abc0dc;--accent:#71e2d3;--select:#103f46;--warn:#ffbd65}
+.cd *{box-sizing:border-box;min-width:0}
+.cd :is(h1,h2,h3,p){margin:0;color:inherit}
+.cd h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.055em}
+.cd h2,.cd h3{font-size:20px;letter-spacing:-.035em;line-height:1.2}
+.cd h3{font-size:26px;margin:12px 0}
+.cd small,.cd footer{display:block;color:var(--muted);font-size:13px}
+.cd :is(button,input,select,textarea){border-radius:14px;border:1px solid var(--border);padding:9px 13px;font:inherit;font-weight:650;background:var(--surface);color:var(--ink);max-width:100%;min-height:40px;cursor:pointer}
+.cd button:hover,.cd [aria-pressed=true]{border-color:var(--accent);background:var(--select)}
+.cd :focus-visible{outline:3px solid #398cec;outline-offset:3px}
+.cd :disabled{opacity:.65;cursor:default}
+.cd .cd-tools button[aria-pressed=true]{background:#e5edff;color:#133956}
+.cd .cd-line,.cd .cd-tools,.cd h2,.cd .cd-row{display:flex;align-items:center;gap:10px}
+.cd .cd-tools,.cd .cd-line{flex-wrap:wrap;margin:12px 0}
+.cd .cd-line,.cd .cd-row{justify-content:space-between}
+.cd .cd-flags,.cd .cd-grid,.cd .cd-body{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}
+.cd .cd-flags button{text-align:left;font-size:13px}
+.cd .cd-flags strong{font-size:19px;color:var(--warn);margin-right:4px}
+.cd .cd-grid{grid-template-columns:repeat(6,1fr)}
+.cd .cd-grid button{display:grid;justify-items:center;gap:6px;padding:14px 4px;border-radius:18px}
+.cd .cd-face,.cd img{width:40px;height:40px;flex:none;display:inline-grid;place-items:center;border-radius:50%;background:#34558b;color:white;font-size:14px}
+.cd :nth-child(3n+2)>.cd-face{background:#116864}
+.cd :nth-child(3n)>.cd-face{background:#69448a}
+.cd .cd-body{grid-template-columns:10fr 11fr;gap:18px}
+.cd section,.cd dialog{background:var(--surface);border:1px solid var(--border);color:var(--ink);padding:clamp(16px,2vw,26px);border-radius:22px}
+.cd .cd-line:first-child{margin-top:0}
+.cd .cd-line strong{font-size:32px;letter-spacing:-.05em}
+.cd progress{width:100%;height:9px;accent-color:#249dff;display:block}
+.cd .cd-row{width:100%;padding:12px 0;border:none;border-bottom:1px solid var(--border);border-radius:0;text-align:left;font-size:14px}
+.cd .cd-row span:not(.cd-face){flex:1}
+.cd .cd-row[data-act=pending] b{color:var(--warn)}
+.cd .cd-primary{background:#71e2d3;color:#062830}
+.cd button.cd-primary:hover{background:#98fff1}
+.cd :is([data-act=profile],[data-act=feedback],[data-act=week]){color:var(--accent);padding:5px 0;border:none}
+.cd .cd-ai{background:radial-gradient(ellipse at 95% 0,#523ea2,transparent 74%),linear-gradient(130deg,#112e55,#162451);color:white;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;gap:14px}
+.cd .cd-ai:before{content:"";position:absolute;right:-22px;top:-60px;width:176px;height:211px;transform:rotate(34deg);background:repeating-radial-gradient(ellipse,transparent 0 4px,#ffffff20 5px 6px);border-radius:48%;z-index:-1;mask-image:radial-gradient(ellipse,transparent 35%,black 55%,transparent 71%)}
+.cd .cd-ai small{color:#e2e9ff}
+.cd .cd-result{font-size:16px;flex:1}
+.cd .cd-ai button{color:white;background:#142856;border-color:#8996bf}
+.cd .cd-ai [data-act=sources]{background:white;color:#214bab}
+.cd .cd-rating button{min-height:34px;padding:4px 12px}
+.cd .cd-chart{container-type:inline-size}
+.cd svg{width:100%;display:block;color:var(--accent)}
+.cd .cd-chart svg+.cd-line{margin:0;flex-wrap:nowrap;gap:3px}
+.cd [data-i][data-act=week]{position:relative;font-size:13px}
+.cd footer{grid-column:1/-1}
+.cd dialog{width:min(94vw,510px);max-height:80dvh;margin:auto}
+.cd dialog::backdrop{background:#03131fc9}
+.cd dialog textarea{width:100%;font-size:16px}
+.cd dialog :is(button,p,h2){margin:6px 0}
+@media(max-width:950px){.cd .cd-body{grid-template-columns:1fr}.cd .cd-flags{grid-template-columns:repeat(3,1fr)}.cd .cd-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:540px){.cd .cd-flags{grid-template-columns:1fr 1fr}.cd .cd-grid,.cd .cd-flags{gap:6px}.cd .cd-flags button{padding:6px}.cd input{width:100%;font-size:16px}.cd .cd-row{font-size:13px}.cd h2{font-size:18px}.cd .cd-grid small{font-size:11px}.cd .cd-line strong{font-size:26px}}

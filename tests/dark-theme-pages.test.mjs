@@ -21,10 +21,10 @@ test("tema escuro cobre acesso e os componentes reais dos dois painéis", () => 
   assert.match(html, /data-provider="google"/);
   assert.match(html, /data-provider="apple"/);
   assert.match(app, /api\("\/api\/athlete\/performance"\)/);
-  assert.match(app, /api\("\/api\/trainer\/overview"\)/);
+  assert.match(html, /coach-day.js/);
   assert.match(app, /function panelCards\(data\)/);
   assert.match(app, /function athleteDarkDashboard\(/);
-  assert.match(app, /trainer-recent-activity/);
+  assert.match(app, /window.coachDay/);
   assert.match(app, /document\.body\.dataset\.page = which/);
   assert.match(styles, /#auth-view\.central \.auth-shell\s*\{[\s\S]*grid-template-columns:minmax\(0,1fr\) minmax\(420px,1fr\)/);
   assert.match(styles, /athlete-primary-grid/);

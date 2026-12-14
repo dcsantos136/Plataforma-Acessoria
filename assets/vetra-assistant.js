@@ -91,6 +91,18 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   const contextAthleteNote = widget.querySelector("[data-context-athlete-note]");
   const contextCoachNote = widget.querySelector("[data-context-coach-note]");
   let contextSettings = null;
+  let requestedAthlete="", dayReference="";
+  const coachTitle=()=>{
+    const selected=contextAthlete.selectedOptions[0];
+    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"Vito · Analisando "+selected.textContent:"Vito · IA da Vetra";
+  };
+  window.addEventListener("vetra:coach-reset",()=>{
+    if(!requestedAthlete&&!contextAthlete.value)return;
+    requestedAthlete=dayReference=contextAthlete.value="";
+    contextInclude.checked=false;
+    contextInclude.disabled=true;
+    close();resetSession();coachTitle();
+  });
   let contextSettingsLoading = false;
   function currentPage() {
     const visibleDetail = document.querySelector("dialog.workout-details[open]");
@@ -204,7 +216,9 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
             : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";
         contextAthlete.disabled = !data.contextEnabled;
         contextInclude.checked = false;
-        contextInclude.disabled = true;
+        contextAthlete.value=requestedAthlete;
+        contextInclude.disabled = !contextAthlete.value;
+        coachTitle();
       }
       renderStarterSuggestions();
     } catch (error) {
@@ -237,6 +251,9 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     }
   });
   contextAthlete.addEventListener("change", () => {
+    requestedAthlete=contextAthlete.value;
+    dayReference="";
+    resetSession();coachTitle();
     contextInclude.checked = false;
     contextInclude.disabled = !contextAthlete.value;
   });
@@ -263,7 +280,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   }
   function syncVisibility() {
     launcher.hidden = !coachView || coachView.hidden;
-    if (launcher.hidden) { close(); resetSession(); contextSettings = null; contextPanel.hidden = true; }
+    if (launcher.hidden) { requestedAthlete=dayReference=contextAthlete.value=""; coachTitle(); close(); resetSession(); contextSettings = null; contextPanel.hidden = true; }
     else if (!contextSettings) loadContextSettings();
   }
   if (coachView) new MutationObserver(syncVisibility).observe(coachView, { attributes: true, attributeFilter: ["hidden"] });
@@ -368,6 +385,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
       if (contextSettings?.role === "treinador(a)" && includeContext) {
         requestBody.athleteId = contextAthlete.value;
+        if(dayReference&&requestedAthlete===contextAthlete.value)requestBody.message+=" (Resumo do dia: "+dayReference+")";
         contextInclude.checked = false;
       }
       const response = await fetch("/api/assistant/chat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(requestBody), signal: controller.signal });
@@ -403,6 +421,15 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   launcher.addEventListener("click", open);
   window.addEventListener("vetra:assistant-open", event => {
     if (launcher.hidden) return;
+    if(event.detail?.athleteId){
+      resetSession();
+      requestedAthlete=event.detail.athleteId;
+      dayReference=event.detail.reference||"";
+      contextAthlete.value="";
+      contextInclude.checked=false;
+      contextInclude.disabled=true;
+      coachTitle();
+    }
     currentInsightId = typeof event.detail?.insightId === "string" ? event.detail.insightId.slice(0, 80) : "";
     open();
     if (event.detail?.question) { input.value = String(event.detail.question).slice(0, 1200); send.disabled = !input.value.trim(); focusInput(); }
