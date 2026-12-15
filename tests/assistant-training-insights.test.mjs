@@ -278,3 +278,36 @@ test("Gemma exige novo consentimento e separa indicadores de nomes e comentário
   await ask("c1","a1")
   assert.equal(calls.length,2)
 })
+
+import {grounded,compact} from "../functions/_lib/gemma.js"
+test("Períodos validados não viram contagem de sessões",()=>{
+ const facts=JSON.stringify(compact({periodDays:90,agendaDays:14,agenda:[],history:{fullPeriod:{start:"2026-09-17",completed:5}}}))
+ assert.ok(grounded("Você concluiu 5 sessões nos últimos 90 dias.",facts))
+ assert.ok(grounded("Desde 17/09/2026, foram 5 sessões.",facts))
+ assert.ok(!grounded("Foram 90 sessões.",facts))
+ assert.ok(!grounded("Foram 17 sessões.",facts))
+ assert.ok(!grounded("Você melhorou 5%.",facts))
+})
+test("Sugestão sobre performance, reescrita, continuidade e limite diário",async t=>{
+ const {db,env}=await fixture(t)
+ db.exec(readFileSync(new URL("docs/vito/schema.sql",root),"utf8"))
+ db.exec("UPDATE athlete_profiles SET assistant_context_consent_at='cf1:test' WHERE user_id='a1'")
+ const calls=[]
+ Object.assign(env,{VITO_PROVIDER:"gemma",VITO_DB:env.DB,VITO_AI:{run:async(_,input)=>{
+   calls.push(input)
+   return {response:calls.length===1?"Você correu 99999 km.":"Compare o esforço em corridas parecidas nos últimos 90 dias."}
+ }}})
+ const ask=async(message,topics=[])=> (await onRequestPost({env,request:new Request(origin+"/api/assistant/chat",{method:"POST",headers:{origin,cookie:"__Host-vetra_session=a1","content-type":"application/json"},body:JSON.stringify({message,topics,includeContext:true})})})).json()
+ const q="Com base nos meus registros. Qual a sua sugestão para melhorar minha performance?"
+ const first=await ask(q)
+ assert.equal(first.mode,"retry")
+ assert.equal(first.topic,"evolucao")
+ assert.equal(calls.length,2)
+ assert.equal((await ask("Quero correr mais rápido",[first.topic,"segredo"])).topic,"ritmo")
+ assert.deepEqual(JSON.parse(calls.at(-1).messages[1].content).assuntosAnteriores,["evolucao"])
+ db.exec("UPDATE counters SET n=5000")
+ const local=await ask(q)
+ assert.equal(local.mode,"local")
+ assert.match(local.answer,/comparando o ritmo/)
+ assert.equal(calls.length,3)
+})

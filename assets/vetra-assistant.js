@@ -239,6 +239,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Não foi possível salvar sua autorização.");
+      for(const item of [...conversations,current]) item.turns=[];
       if (contextSettings) contextSettings.contextConsent = Boolean(data.contextConsent);
       status.textContent = data.contextConsent
         ? "Autorização salva. Seu contexto só será usado em perguntas sobre seu histórico."
@@ -388,18 +389,23 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         if(dayReference&&requestedAthlete===contextAthlete.value)requestBody.message+=" (Resumo do dia: "+dayReference+")";
         contextInclude.checked = false;
       }
+      const scope=includeContext ? JSON.stringify([contextSettings.role,requestBody.athleteId||"",pageState.workoutId||""]) : null;
+      if (!scope || current.scope!==scope) current.turns=[];
+      current.scope=scope;
+      if(scope) requestBody.topics=current.turns?.slice(-6)||[];
       const response = await fetch("/api/assistant/chat", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(requestBody), signal: controller.signal });
       const result = await response.json().catch(() => ({}));
       if (activeRequest !== controller) return;
       if (response.status === 401 || response.status === 403) resetSession();
       if (!response.ok) throw new Error(result.error || "Não foi possível responder agora.");
       if (typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.sources)) throw new Error("A resposta ficou indisponível. Tente novamente.");
+      current.turns=scope && result.topic ? [...(current.turns||[]),result.topic].slice(-6) : [];
       current.messages.push({
         role: "assistant", text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
         contextWasTruncated: Boolean(result.contextWasTruncated),
         suggestions: (result.sources || []).length ? followUpQuestions(contextSettings?.role || "atleta", pageState.key) : []
       });
-      status.textContent = result.answeredFromKnowledge
+      status.textContent = result.mode==="local" ? "Resposta resumida pela Vetra. A análise por IA não foi concluída." : result.answeredFromKnowledge
         ? "Resposta baseada nas fontes consultadas, exibidas abaixo." : "Resposta limitada às informações disponíveis; confira as fontes mostradas.";
     } catch (error) {
       if (activeRequest !== controller) {
