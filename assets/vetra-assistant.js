@@ -142,7 +142,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   let requestedAthlete="", dayReference="";
   const coachTitle=()=>{
     const selected=contextAthlete.selectedOptions[0];
-    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"Vito · Analisando "+selected.textContent:"Vito · IA da Vetra";
+    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"Vito · Analisando "+selected.textContent:"Vito";
   };
   window.addEventListener("vetra:coach-reset",()=>{
     if(!requestedAthlete&&!contextAthlete.value)return;
