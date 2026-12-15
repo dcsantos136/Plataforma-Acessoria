@@ -255,3 +255,7 @@ html[data-theme="light"] .vetra-chat-launcher .vito-caption {
 }
 #vetra-assistant-widget [data-trainer-context] [data-coach-confirm]:enabled {background:var(--electric);color:white}
 #vetra-assistant-widget [data-trainer-context] button:disabled {cursor:not-allowed}
+
+#vetra-assistant-widget .assistant table.vito-team {table-layout:auto;min-width:620px}
+#vetra-assistant-widget .vito-team :is(th,td):first-child {position:sticky;left:0;background:#f5f6ff;min-width:116px;max-width:165px;box-shadow:1px 0 #d8dcf1}
+#vetra-assistant-widget .vito-team :is(th,td):not(:first-child) {text-align:center}
