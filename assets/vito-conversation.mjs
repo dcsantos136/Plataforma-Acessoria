@@ -36,11 +36,17 @@ export function coachRequest(previous,text,confirmed,athletes=[]) {
   if (pending && guide.test(q)) return null;
   if(!pending && !fresh && !(prior && (all.test(q) || /^(?:e )?(?:o |a |do |da |para |de |nos |os ultimos |ontem|hoje|na semana|esta semana|semana passada|ultimos )/.test(q)))) return null;
   if (/\b(?:dor|dores|lesao|febre|tontura|sintomas?|peito|saude|remedio|senha|cpf|email|medico)\b|@/.test(q)) return null;
-  if (/^(?:cancelar|cancela|deixa|esquece|nenhum|nao|deixa pra la)$/.test(q)) return {local:say("Consulta cancelada. Nenhum registro foi consultado.")};
+  if (/^(?:cancelar|cancela|deixa|esquece(?: isso)?|nenhum(?: deles)?|nao(?: quero(?: mais)?)?|deixa pra la|pare|parar|desisti)(?: por favor)?$/.test(simple(q))) return {local:say("Consulta cancelada. Nenhum registro foi consultado.")};
   if(!fresh && /^(?:como |o que |qual |onde |por que |me explique |mudar |quero saber |agora (?:quero|vamos) )/.test(q)) return null;
   if (!fresh && /^(?:como|qual|onde|quem|por que|quando|o que)\b/.test(q)) return null;
-  if (/\b(?:exceto|menos o|menos a|tirando|excluindo|com excecao|somente quem|apenas quem)\b/.test(q))
-    return {local:audienceQuestion(pending||prior||7)};
+  // Um filtro não suportado nunca deve virar uma consulta mais ampla.
+  if (/\b(?:exceto|menos|tirando|excluindo|com excecao|somente quem|apenas quem|sem|salvo|que nao|nao quero|nao inclua|nao mostre|na verdade|quer dizer|mas|apenas os|so os|somente os)\b/.test(q)
+      || /\btodos\b.*\b(?:com|que|do grupo|da turma|da equipe|da assessoria|da categoria|da classe|da cidade)\b/.test(q)) {
+    const retry=audienceQuestion(windowFor(q,pending||prior||7)||7);
+    retry.text="Não consultei nenhum registro. Consigo consultar um atleta por vez ou a equipe inteira, sem filtros. Qual nome você quer consultar?";
+    retry.suggestions=retry.suggestions.filter(item=>item.prompt==="Cancelar");
+    return {local:retry};
+  }
   const period=windowFor(q,fresh?7:(pending||prior));
   if (!period) return {local:{...say("Posso consultar hoje, ontem, esta semana, a semana passada, este mês ou os últimos 7, 14, 28, 30, 60 ou 90 dias. Qual período você quer?"),choosePeriod:true}};
   let target=q.replace(/^e /,"").replace(periodPattern,"").replace(/[, ]+$/,"").trim();
@@ -48,16 +54,21 @@ export function coachRequest(previous,text,confirmed,athletes=[]) {
     const suffix=target.match(/(?:execuco?es|execucao|treinos?|concluidos?|realizados?|executados?|feitos?|pendentes?) (?:d[oa]s?|de|para) (.+)$/);
     target=suffix?.[1]?.replace(/^(?:treinos?|corrida) (?:d[oa]s?|de|para) /,"")||"";
     if (/^(?:treinos?|corrida|atletas?|meus atletas|treinos? com os .*|semana anterior)$/.test(target)) target="";
-    if (/\b(?:todos (?:os )?(?:meus )?atletas|toda a equipe|equipe toda|todos os alunos)\b/.test(q) || /\bde todos$/.test(q)) target="todos";
+    if (/\b(?:todos (?:os )?(?:meus )?atletas|toda a equipe|equipe toda|todos os alunos|de todos)(?: por favor)?$/.test(q.replace(periodPattern,"").trim())) target="todos";
   }
+  if (!fresh && /^(?:todo mundo|todos juntos|a turma toda|o time todo)$/.test(target)) target="todos";
+  target=target.replace(/^(?:so |apenas |somente )/,"");
   target=target.replace(/^(?:quero ver |quero |mostre |para )?(?:do |da |de |o |a )?(?:atleta )?/,"").replace(/ por favor$/,"").trim();
   const request=(kind,value)=>({request:{target:kind,value,period}});
   if (all.test(q.replace(/^e /,"")) || all.test(target) || target==="todos") return request("all");
 
   if (/^(?:anterior|ultima|com os anteriores|os|a|na|do|de|da)$/.test(target)) target="";
+  if (pending && (completed.test(simple(q)) || /^(?:ok|entendi|obrigad[oa]|valeu|pronto|sim|claro|pode ser|nao sei|quero sim)(?: obrigad[oa]| valeu)?$/.test(simple(q)))) return {local:audienceQuestion(period)};
   if (confirmed && !target) return request("id",confirmed);
   if (!target || /^(?:sim|ok|ainda nao|ele|ela|um atleta|alguem)$/.test(target)) return {local:audienceQuestion(period)};
   const known=athletes.some(a=>fold(a.name)===target || fold(a.name).startsWith(target+" "));
+  if (!known && pending && (/\b(?:primeir[ao]|segund[ao]|terceir[ao]|ambos|ambas|dois|duas|e|outro|outra|obrigad[oa]|ninguem|talvez|voce|depois|tanto faz)\b/.test(target) || /^nao /.test(target)))
+    return {local:audienceQuestion(period)};
   if (!known && !fresh && !pending && !/^(?:e )?(?:o |a |do |da |para |de )/.test(q)) return null;
   if (!known && /\b(?:ritmo|pace|agenda|velocidade|distancia|relatorios|esforco|feedback|meu|minha|como|qual|treinos|calculadora)\b/.test(target) && !fresh) return null;
   if (!/^[a-z][a-z '-]{0,119}$/.test(target)) return {local:audienceQuestion(period)};
@@ -65,6 +76,11 @@ export function coachRequest(previous,text,confirmed,athletes=[]) {
 }
 
 const themes = [
+  ["horario",/horario/,"horário","Confira quais sessões coincidiram com compromissos e converse com o treinador sobre os horários disponíveis."],
+  ["disposicao",/disposicao/,"disposição","Registre como estava sua disposição antes da corrida e como se sentiu no fim. Observe se o padrão se repete."],
+  ["movimento",/tempo em movimento/,"tempo em movimento","Compare a duração em movimento em percursos semelhantes e confira em que momento o esforço aumentou."],
+  ["relogio",/relogio|sincroniz|dispositivo|garmin|strava/,"sincronização","Confira a conexão em **Relógios e apps** e a atividade no aplicativo de origem. Depois, sincronize novamente."],
+
   ["sustentar",/manter (?:o )?(?:ritmo|pace)|sustentar|ritmo ate o fim/,"manter o ritmo","Compare o começo e o fim de percursos parecidos. Veja se o ritmo caiu perto de uma subida ou se o esforço aumentou mesmo no plano."],
   ["ritmo",/velocidade|mais rapid|\bpace\b|\britmo\b/,"ritmo","Compare o tempo por quilômetro em percursos parecidos. Se o tempo diminuiu com esforço semelhante, isso pode indicar progresso."],
   ["distancia",/distancia|mais longe|resistencia|quilometr|tempo em movimento/,"resistência","Observe em que trecho fica difícil manter o esforço confortável. Compare esse ponto entre corridas de duração e percurso semelhantes."],
@@ -73,7 +89,6 @@ const themes = [
   ["evolucao",/progresso|evolucao|desempenho|performance|melhorar/,"evolução","Escolha um indicador por vez. Compare o ritmo, a distância ou o esforço em condições semelhantes antes de concluir se houve mudança."],
   ["agenda",/agenda|proximo treino|semana|planejad/,"agenda","Abra a Agenda, selecione o dia e confira se há uma sessão publicada para essa data.","calendar"],
   ["registros",/execu|regist|treino|sessao|historico/,"execução de treinos","Confira o que estava previsto e o que foi registrado. Uma sessão sem registro não significa que o treino foi perdido.","records"],
-  ["relogio",/relogio|sincroniz|dispositivo/,"sincronização","Confira a conexão em Relógios e apps e a atividade no aplicativo de origem. Depois, sincronize novamente."],
   ["feedback",/feedback|comentario/,"feedback","Abra a conversa da sessão e descreva como o treino foi realizado e em que trecho o esforço mudou.","feedback"],
   ["recuperacao",/descanso|recupera|sono/,"recuperação","Anote como foi o descanso e compare o esforço em sessões parecidas. Discuta os registros com o treinador antes de ajustar a rotina."],
   ["planejamento",/calculadora|planejamento|prescricao|publicar/,"planejamento","Confira o objetivo da sessão e a semana selecionada antes de conferir a publicação na Agenda."],
@@ -82,48 +97,220 @@ const themes = [
   ["perfil",/perfil|conta/,"perfil","Abra o menu da conta e escolha Meu perfil para conferir as informações cadastradas.","profile"]
 ];
 const findTheme = key=>themes.find(t=>t[0]===key);
-const infer = text=>themes.find(t=>t[1].test(text));
+const infer = text=>{
+  if (/feedback|comentario/.test(text)) return findTheme("feedback");
+  if (/privacidade|permissao|consentimento/.test(text)) return findTheme("dados");
+  if (/registrar|registro de|execucao/.test(text)) return findTheme("registros");
+  return themes.find(t=>t[1].test(text));
+};
 function askLine(answer) {
   const clean=String(answer||"").replace(/^>.*$/gm,"").replace(/\[([^\]]+)\]\(#[^)]+\)/g,"$1").trim();
-  return /\?[*_\s]*$/.test(clean) ? fold(clean.split(/[.!;\n?]+/).filter(x=>fold(x)).at(-1)) : "";
+  const end=clean.lastIndexOf("?");
+  if (end<0) return "";
+  const tail=fold(clean.slice(end+1));
+  if (tail && !/^(?:confira se|lembre|converse com|se preferir|se for uma duvida)/.test(tail)) return "";
+  return fold(clean.slice(0,end).split(/[.!;\n?]+/).at(-1));
 }
+// Só a etapa da instrução atravessa mensagens. Não inferir que um clique concluiu a ação.
+const screens = [
+  [/\bagenda\b/, "Agenda", "calendar", "Escolha o dia do treino e toque na sessão para ver os detalhes.", "agenda"],
+  [/\bmeus treinos\b/, "Meus treinos", "workouts", "Selecione o treino para abrir os detalhes da sessão.", "registros"],
+  [/\brelatorios\b/, "Relatórios", "reports", "Escolha o período que você quer acompanhar.", "evolucao"],
+  [/\bfeedbacks?\b/, "Feedbacks", "feedback", "Abra a conversa referente ao treino.", "feedback"],
+  [/\bmeu perfil\b/, "Meu perfil", "profile", "Confira os dados do seu perfil.", "perfil"],
+  [/\bmeus atletas\b/, "Meus atletas", "athletes", "Escolha o atleta que você quer acompanhar.", "planejamento"]
+];
+const simple = text=>plain(text).replace(/[.,!?:;…\s]+/g," ").replace(/[👍✅🙏😊👏🏻🏼🏽🏾🏿]+$/u,"").trim();
+const completed = /^(?:(?:sim|ok|agora|ja|eu|pronto|beleza|certo|otimo|finalmente) )*(?:achei|consegui|encontrei|abri|entrei|acessei|localizei|cheguei|deu certo|funcionou|agora foi|(?:estou|to) (?:aqui|la|nela|dentro)|resolvi|feito|fiz isso|acabei de (?:entrar|abrir))(?: sim| agora| aqui)?$/;
+const negative = /^(?:(?:ok|mas|eu|ainda|nao|agora) )*nao(?: (?:consegui|consigo|achei|encontrei|localizei|vi|aparece|apareceu|sei|abri|entendi|deu certo|funcionou|abre|abriu|estou vendo))?(?: (?:achar|encontrar|localizar|abrir|acessar|entrar|ver))?(?: ainda)?$/;
+const nextStep = /^(?:e agora|e depois|o que faco agora|qual (?:e )?o proximo passo|como prossigo|o que faco em seguida)$/;
+function screenFrom(text,question) {
+  const line=question || plain(text).split(/[.!?;\n]+/).map(s=>s.trim()).find(s=>/\b(?:abra|acesse|entre|toque em|selecione|va ate|va em|clique em)\b/.test(s));
+  if (!line || /\b(?:quer|gostaria|prefere|posso|ou|deseja)\b/.test(line)) return;
+  if (question && !/\b(?:localizar|localizou|encontrar|encontrou|achar|achou|abrir|abriu|acessar|acessou|visualizar|visualizou|ver|viu|entrou|entrar)\b/.test(line)) return;
+  const matches=screens.filter(([pattern])=>pattern.test(line));
+  if (matches.length===1) return matches[0][2];
+}
+function navigationReply(previous,q,role,question) {
+  const state=previous.memory?.navigation;
+  const route=state?.route || screenFrom(previous.text,question);
+  const coach=role==="treinador(a)";
+  if (!route || (route==="athletes" && !coach)) return null;
+  const [,name,,next,topic]=screens.find(item=>item[2]===route);
+  const stage=state?.stage || "open";
+  const button={label:"Abrir "+name,route,closeChat:true};
+  const respond=(text,stage,suggestions=[])=>({...say(text,suggestions),memory:{topic,options:[],navigation:{route,stage}}});
+  const sessions=route==="calendar" || route==="workouts";
+  const missing=()=>respond(coach
+    ?"Confira a data, o atleta selecionado e se a semana foi publicada para ele. A sessão aparece como rascunho?"
+    :"Confira se selecionou o dia certo. Se a sessão também não aparecer em **Meus treinos**, confirme com seu treinador se a semana foi publicada.",
+    "missing",coach?[]:[{label:"Abrir Meus treinos",route:"workouts",closeChat:true}]);
+  // Só remover o nome da própria tela. Uma pergunta nova precisa chegar intacta ao servidor.
+  const target=fold(name);
+  const removeTarget=s=>s.replace(new RegExp(" (?:(?:a|o|na|no|em|os|nos) )?(?:aba de |tela de |aba |tela )?"+target+"$"),"");
+  if (/^(?:cliquei|toquei|voltei|apertei|cliquei no botao)$/.test(q))
+    return respond("Você conseguiu abrir **"+name+"**?", "retry",[button]);
+  if (/^(?:(?:entrei|abri|cliquei|toquei|consegui) (?:mas |e )?)?(?:a tela |o botao )?(?:nao carrega|nao carregou|travou|esta em branco|ta em branco|deu erro|nao acontece nada|fica carregando)$/.test(q))
+    return respond("Tente abrir **"+name+"** novamente pelo menu. Se continuar assim, aparece uma mensagem de erro ou a tela fica em branco?", "support");
+  const match=q.match(/^(.+?) (?:mas |porem |so que |e )?(?:ela |a agenda )?((?:o )?treino nao aparece|nao (?:achei|encontrei|aparece|apareceu|vejo|tem|consigo ver|vi).+|esta vazia|ta vazia|nao aparece|nao tem nada|e agora|agora o que faco|o que faco agora|qual o proximo passo|como (?:faco para )?(?:registrar|registro).*)$/);
+  const prefix=removeTarget((match?.[1]||q).replace(/ (?:obrigad[oa]|valeu|agradeco)$/,""));
+  const success=completed.test(prefix) || completed.test(prefix.replace(/ (?:abrir|acessar|entrar|ver|localizar|encontrar)$/,"")) ||
+    /^(?:(?:ok|sim|agora|ja|eu) )*(?:estou|to)$/.test(prefix) && prefix!==q ||
+    /^(?:sim|sim ja|ja sim|agora sim|sim consegui|consegui sim|apareceu|agora apareceu)$/.test(prefix);
+  const detail=(match && success ? match[2] : q).replace(/^ainda nao /,"nao ");
+  if (sessions && /^(?:(?:o )?treino nao aparece|(?:esta|ta) vazia|nao (?:achei|encontrei|aparece|apareceu|vejo|tem|consigo ver|vi)(?: (?:o |a |meu |minha |nenhum )?(?:treinos?|sessao|nada)(?: de hoje)?)?)$/.test(detail)
+      && (stage==="inside" || match && success || /treino|sessao|vazia|nada/.test(detail))) return missing();
+  if (sessions && /^(?:como (?:faco para )?(?:registrar|registro)|onde registro)(?: (?:o |meu |esse )?treino)?$/.test(detail))
+    return say(coach?"O atleta registra a execução na sessão publicada. Você pode acompanhar o resultado nos registros dele.":"Abra a sessão em **Meus treinos**, escolha a opção de registrar o treino e informe como foi a execução.",coach?[]:[{label:"Abrir Meus treinos",route:"workouts",closeChat:true}]);
+  if (match && success && !nextStep.test(detail) && detail!=="agora o que faco") return null;
+  const failed=negative.test(prefix) || /^(?:onde fica|como faco|onde clico|como abro)$/.test(prefix);
+  if (stage==="open" || stage==="retry") {
+    if (failed) {
+      if(stage==="retry") return respond("O que acontece ao tocar em **Abrir "+name+"**? O botão não aparece ou a tela não abre?", "blocked",[button]);
+      return respond("Toque em **Abrir "+name+"** abaixo. Se preferir, abra o menu da Vetra e selecione **"+name+"**.", "retry",[button]);
+    }
+    if (success) return respond("Ótimo! "+next+(sessions?" **A sessão aparece para você?**":""),"inside");
+    if (nextStep.test(q)) return respond("Ao abrir **"+name+"**, siga este passo. "+next,"inside");
+  }
+  if (stage==="blocked") {
+    if (success) return respond("Ótimo! "+next,"inside");
+    if (failed || /^(?:(?:o botao|a tela) )?nao (?:aparece|abre|abriu)$/.test(q))
+      return respond("Tente abrir **"+name+"** pelo menu da Vetra. Se a tela continuar indisponível, informe à equipe qual tela aparece ao tentar abrir **"+name+"**.", "support");
+  }
+  if (sessions && (stage==="inside" || stage==="missing")) {
+    if (failed && stage==="inside") return missing();
+    if (stage==="missing" && coach && /^(?:sim|nao)$/.test(q)) return say(q==="sim"?"Revise a semana e confirme a publicação para o atleta correto.":"Confirme o atleta e a data da publicação e verifique se a sessão está na semana selecionada.");
+    if (success || nextStep.test(q) || /^(?:sim )?(?:achei|encontrei|abri|vi|aparece)(?: (?:a sessao|o treino|sim))?$/.test(q))
+      return respond(coach?"Confira a prescrição e o registro de execução do atleta na sessão.":"Nos detalhes da sessão, confira a duração ou a distância prevista. Depois do treino, registre como foi a execução.", "details");
+  }
+  if (stage==="missing" && (failed || /^(?:tambem nao|continua sem aparecer|ainda nada)$/.test(q)))
+    return say(coach?"Confira com a equipe se a publicação está vinculada ao atleta selecionado.":"Peça ao treinador que confirme a publicação para a data selecionada. Você pode escrever “Não encontrei a sessão na Agenda nem em Meus treinos. Pode conferir a publicação?”");
+  if (stage==="support" && /^(?:em branco|fica em branco|tela em branco|erro|mensagem de erro|aparece um erro)$/.test(q))
+    return say("Informe à equipe da Vetra que isso acontece em **"+name+"**. Descreva a mensagem de erro ou a tela em branco, sem enviar dados pessoais.");
+  if (success) return say("Que bom que deu certo! Se precisar de ajuda com **"+name+"**, é só perguntar.");
+  return null;
+}
+
+function choiceKeys(question) {
+  if (!question.includes(" ou ")) return [];
+  const parts=question.split(/\s+[—–:]\s+|:\s+/).at(-1).split(/,|\bou\b/).map(s=>s.trim()).filter(Boolean);
+  const keys=parts.map(s=>{
+    if (/atividade do relogio/.test(s)) return "relogio";
+    if (/treino planejado/.test(s)) return "agenda";
+    if (/horario/.test(s)) return "horario";
+    if (/disposicao/.test(s)) return "disposicao";
+    if (/tempo em movimento/.test(s)) return "movimento";
+    if (/entender um treino/.test(s)) return "registros";
+    return infer(s)?.[0] || null;
+  });
+  // Nunca comprimir a lista e deslocar o índice de uma alternativa desconhecida.
+  if (keys.length>2 && !keys[0] && /^(?:o que |qual |em que |quando )/.test(parts[0])) keys.shift();
+  return keys;
+}
+function afterInstruction(previous,q,role) {
+  const question=askLine(previous.text);
+  const memory=previous.memory || remember({answer:previous.text},"");
+  const topic=findTheme(memory.topic);
+  if (!topic || previous.executionPeriod || previous.choosePeriod) return null;
+  const coach=role==="treinador(a)";
+  const success=completed.test(q) || /^(?:sim )?(?:ja )?(?:sincronizei|conectei|registrei|enviei|salvei|selecionei|publiquei|fiz isso)$/.test(q);
+  const failed=negative.test(q);
+  if (!success && !failed && !nextStep.test(q)) return null;
+  if (question && /\b(?:quer|gostaria|posso|prefere|deseja|ou)\b/.test(question)) return null;
+  if (!question && !/\b(?:abra|toque|confira|escolha|selecione|registre|envie|verifique|compare|acesse|conecte|sincronize|va em|publicar|registrar|sincronizar)\b/.test(plain(previous.text))) return null;
+  const steps={
+    relogio:["Confira se a atividade aparece na Vetra com a data e a duração esperadas.","A atividade aparece no aplicativo de origem do relógio?"],
+    feedback:["Você pode acompanhar as respostas na conversa do treino.","Você conseguiu abrir a sessão ou a dificuldade está em enviar a mensagem?"],
+    registros:[coach?"Confira se o resultado aparece para o atleta e o dia escolhidos.":"Confira se a sessão mostra o resultado que você informou.","A sessão aparece em **Meus treinos** ou falta a opção de registrar?"],
+    planejamento:["Confira se a semana e o atleta selecionados estão corretos.","Em qual etapa você parou, na seleção do atleta ou na publicação da semana?"],
+    dados:["Confira o estado exibido em **Dados**. Suas permissões só mudam pelo painel.","O botão **Dados** não aparece ou a dificuldade está na confirmação?"],
+    convite:["Confira se o vínculo aparece na Vetra.","O convite não chegou ou houve um problema para aceitá-lo?"]
+  };
+  const step=steps[topic[0]];
+  if (step && !previous.memory?.checked) return {...say((success?"Ótimo! ":"")+step[failed?1:0]),memory:{...memory,checked:true,options:[],originCheck:failed && topic[0]==="relogio"}};
+  if (success) return say("Que bom que deu certo! Se quiser, podemos continuar falando sobre "+topic[2]+".");
+  if (failed && !question) return say("Em que parte você teve dificuldade com "+topic[2]+"?");
+  return null;
+}
+
 export function remember(result,text) {
   const question=askLine(result.answer);
-  const options=question.includes(" ou ") ? question.split(/,|\bou\b/).map(x=>infer(x)?.[0]).filter(Boolean) : [];
-  const theme=findTheme(result.goal)||findTheme(result.topic)||infer(plain(text))||infer(question)||infer(plain(result.answer));
-  return {topic:theme?.[0],options:[...new Set(options)],question:!!question};
+  const options=choiceKeys(question);
+  if (result.goal==="evolucao" && /qual desses pontos/.test(question) && /velocidade.*resistencia/.test(plain(result.answer))) options.push("ritmo","distancia");
+  const theme=findTheme(result.goal)||findTheme(result.continuation)||findTheme(result.topic)||infer(plain(text))||infer(question)||infer(plain(result.answer));
+  return {topic:theme?.[0],options,question:!!question};
 }
 
 export function continueReply(previous,text,role) {
-  if (!previous || previous.role!=="assistant" || previous.retry || previous.pendingExecution) return null;
-  const q=plain(text);
+  if (!previous || previous.role!=="assistant" || previous.retry || previous.endContext || previous.pendingExecution || previous.choosePeriod || previous.executionPeriod) return null;
+  // Um agradecimento ou um emoji não aceita uma proposta e não descarta a etapa pendente.
+  if (previous.anchor) previous=previous.anchor;
+  const clean=simple(text).replace(/^na verdade /,"").replace(/^n /,"nao ");
+  const q=clean.replace(/ por favor$/,"");
   const question=askLine(previous.text);
+  if (/^[👍✅🙏😊👏🏻🏼🏽🏾🏿]+$/u.test(text.trim()) || /^(?:ok|entendi|certo|beleza|show|perfeito|obrigad[oa]|valeu)(?: (?:obrigad[oa]|valeu))?$/.test(q))
+    return {...say(/obrigad|valeu/.test(q)?"Por nada!":"Combinado!"),anchor:previous};
+  if (/\?/.test(text) && completed.test(q))
+    return say("Não consigo verificar sua tela. O que apareceu depois da última etapa?");
+  if (/\b(?:dor|dores|doendo|lesao|sintomas?|remedio|medicamento|saude|febre|tontura|emergencia|diagnostico|senha|email|cpf|peito|doenca)\b|@/.test(q+" "+question)) return null;
+  const nav=navigationReply(previous,q,role,question);
+  if (nav) return nav;
+  if (previous.memory?.originCheck && /^(?:sim|nao|ainda nao|aparece|nao aparece)$/.test(q))
+    return say(/nao/.test(q)?"Primeiro sincronize o relógio com o aplicativo de origem. Quando a atividade aparecer lá, atualize os dados na Vetra.":"Em **Relógios e apps**, confira a conexão com o serviço e use **Sincronizar dados**.");
+  const instruction=!previous.memory?.navigation && afterInstruction(previous,q,role);
+  if (instruction) return instruction;
+  if (/^(?:tudo certo|deu certo|resolvido)$/.test(q)) return say("Que bom que deu certo!");
   const memory=previous.memory || remember({answer:previous.text},"");
   const choices=memory.options||[];
-  const ordinal=q.match(/^(?:a |o |quero a |prefiro a )?(primeir[oa]|segund[oa]|terceir[oa]|1|2|3)(?: opcao)?$/);
+  const choice=q.replace(/^(?:(?:prefiro |quero )?a (?:primeira|segunda|terceira) (?:na verdade|quer dizer|melhor) )/,"")
+    .replace(/^(?:volta na |so a |apenas a |vou de |fico com a |quero a |prefiro a |a |o )/,"")
+    .replace(/ opcao$/,"").replace(/^([123])[ªº]$/,"$1");
+  const ordinal=choice.match(/^(primeir[oa]|segund[oa]|terceir[oa]|1|2|3|ultim[ao])$/);
   const yes=/^(?:sim|claro|pode|pode ser|quero|quero sim|ja consegui|consegui|sim por favor|sim, por favor|isso|pode mostrar|por favor)$/.test(q);
-  const no=/^(?:ainda nao|nao|nao consegui|nao sei|nao achei|nao encontrei|nem sempre|nao quero)$/.test(q);
-  const explain=/^(?:por que|como assim|como faco|como fazer|mais detalhes|explique(?: melhor)?|me explica|pode explicar|nao entendi|de um exemplo|um exemplo|e depois|detalhe|pode detalhar|e agora)$/.test(q);
+  const no=negative.test(q) || /^(?:ainda nao|nao|nao consegui|nao sei|nao achei|nao encontrei|nem sempre|nao quero)$/.test(q);
+  const explain=/^(?:me da um exemplo|pode dar um exemplo|por que|como assim|como faco|como fazer|mais detalhes|explique(?: melhor)?|me explica|pode explicar|nao entendi|de um exemplo|um exemplo|e depois|detalhe|pode detalhar|e agora)$/.test(q);
   const brief=/^(?:(?:quero|prefiro|e|o|a|mais|melhorar|ganhar) )*(?:velocidade|rapido|mais rapido|correr mais rapido|correr mais longe|ir mais longe|longe|distancia|resistencia|ritmo|pace|manter o ritmo(?: ate o fim)?|menos esforco|esforco|regularidade|consistencia|desempenho|evolucao|descanso|recuperacao|agenda|horario|disposicao|treino planejado|atividade do relogio|no inicio|no meio|no fim|no final|na subida|tempo em movimento)$/.test(q);
   // Somente o assunto reconhecido é retomado. Não interpolar nomes ou texto da resposta anterior.
   const ongoing=findTheme(memory.topic);
   if (ongoing && !previous.executionPeriod && /^(?:e se |e (?:para|no|na|nos|nas|com|em) |como (?:faco|posso) (?:isso|esse|essa)|isso (?:vale|muda|funciona)|pode (?:explicar|detalhar) )/.test(q)
       && !/\b(?:dor|lesao|saude|sintoma|febre|senha|medicamento|doenca|cpf|outro assunto|agenda|treinador|atleta|perfil|conta|feedback|treinos|historico|registros|semana|ontem|hoje)\b|@/.test(q)
       && (!infer(q) || infer(q)[0]===ongoing[0]) && text.length<240) {
-    return {requestText:text+" (assunto: "+ongoing[2]+")"};
+    return {requestText:text,continuation:ongoing[0]};
   }
+  if (choices.length>1) {
+    const distinct=choices.every(Boolean) && new Set(choices).size===choices.length;
+    if (/^(?:nenhum[ao](?: d[oa]s duas)?|nenhum dos dois|outra coisa|mudei de ideia|nenhuma dessas)$/.test(q))
+      return say("Tudo bem. O que você gostaria de fazer em vez disso?");
+    if (/^(?:(?:quero|pode ser|prefiro) )?(?:as duas|os dois|ambas|ambos|a primeira e a segunda|todas|todos)$/.test(q)) {
+      if (!distinct || !choices.every(k=>["sustentar","ritmo","esforco","distancia","horario","disposicao","movimento","regularidade"].includes(k)))
+        return say("Por qual alternativa você quer começar?");
+      const selected=/^(todas|todos)$/.test(q)?choices:choices.slice(0,2);
+      return {...say(selected.map(k=>{const t=findTheme(k);return "**"+t[2]+"** — "+t[3]}).join("\n\n")),memory};
+    }
+    if (distinct && /^(?:nao sei|tanto faz|por onde comeco|qual voce recomenda|qual e melhor)$/.test(q))
+      return {...say("Podemos começar por **"+findTheme(choices[0])[2]+"**. "+findTheme(choices[0])[3]),memory};
+  }
+  if (completed.test(q) && !yes) return say("Que bom que deu certo!");
   if (!(yes||no||ordinal||brief||explain||/^(?:os |nos |dos )?(?:ultimos )?(?:7|28)(?: dias)?$/.test(q))) return null;
-  if ((yes||no||ordinal) && !question) return null;
-  if (/\b(?:dor|lesao|sintoma|medicamento|saude|emergencia|diagnostico|senha|email|cpf)\b/.test(question)) return null;
+  if ((yes||no||ordinal) && !question && !(ordinal && choices.length)) {
+    if (!ongoing || !previous.memory || !infer(plain(previous.text))) return null;
+    if (yes && completed.test(q)) return say("Que bom que deu certo!");
+    return say("Qual parte de **"+ongoing[2]+"** você quer retomar?");
+  }
+
   const periods = [...question.matchAll(/\b(7|28)\b/g)].map(m=>m[1]);
   const periodChoice = q.match(/^(?:os |nos |dos )?(?:ultimos )?(7|28)(?: dias)?$/);
-  if (question && /dias/.test(question) && /compar|periodo|execu|treino/.test(question) &&
+  if (question && !(ordinal && /terceir|3/.test(choice)) && /dias/.test(question) && /compar|periodo|execu|treino/.test(question) &&
       (periodChoice || (ordinal && periods.length===2))) {
-    const days = periodChoice?.[1] || periods[/primeir|1/.test(q)?0:1];
+    const days = periodChoice?.[1] || periods[/primeir|1/.test(choice)?0:1];
     return {requestText:"Compare as execuções dos últimos "+days+" dias com os "+days+" dias anteriores."};
   }
-  if (periodChoice || (ordinal && choices.length<2)) return null;
-  const idx=ordinal && ["primeiro","primeira","1"].includes(ordinal[1])?0:ordinal && ["segundo","segunda","2"].includes(ordinal[1])?1:2;
+  if (periodChoice) return null;
+  if (periods.length===2 && /dias/.test(question) && (yes || ordinal || no))
+    return say("Qual período você quer comparar, "+periods[0]+" ou "+periods[1]+" dias?",periods.map(n=>({label:n+" dias",prompt:n+" dias"})));
+  if (ordinal && (choices.length<2 || choices.some(k=>!k) || new Set(choices).size!==choices.length))
+    return say("Pode escrever o nome da opção que você escolheu? Assim consigo identificar qual delas você quer explorar.");
+  const idx=ordinal && /^ultim/.test(choice)?choices.length-1:ordinal && ["primeiro","primeira","1"].includes(ordinal[1])?0:ordinal && ["segundo","segunda","2"].includes(ordinal[1])?1:2;
   const selected=ordinal?findTheme(choices[idx]):brief?infer(q.replace(/^mais rapido$/,"velocidade").replace(/^longe$/,"mais longe")):null;
   const theme=selected||infer(question)||findTheme(memory.topic);
   if (!theme || (!question && brief && !memory.topic)) return null;
@@ -131,6 +318,7 @@ export function continueReply(previous,text,role) {
   const [key,,title,tip,route]=theme;
   const answer=(body,suggestions=[])=>({...say(body,suggestions),memory:{topic:key,options:[]}});
   if (choices.length>1 && (yes||no||ordinal&&!selected)) {
+    if (choices.some(k=>!k) || new Set(choices).size!==choices.length) return say("Qual das alternativas você prefere? Escreva o nome da opção.");
     const labels=choices.map(t=>findTheme(t)[2]);
     return {...answer("Qual opção você prefere: "+labels.join(" ou ")+"?",labels.map(label=>({label,prompt:label}))),memory};
   }
@@ -139,14 +327,18 @@ export function continueReply(previous,text,role) {
     return answer("Use o botão abaixo para abrir a tela.",[{label:"Abrir "+(route==="calendar"?"Agenda":title),route,closeChat:true}]);
   }
   if (no && offer && q!=="nao sei") return answer("Tudo bem. Podemos deixar esse ponto de lado. O que você quer explorar agora?");
+  if (yes && offer && /compar/.test(question) && /ritmo|pace|distancia|esforco/.test(question))
+    return answer(tip);
+  if (yes && completed.test(q) && offer) return say("Que bom que deu certo!");
   if (yes && offer && /\b(analisar|comparar|consultar|buscar|mostrar|ver)\b/.test(question) && /\b(seus|suas|historico|registros|atleta|semana|periodos|treinos)\b/.test(question)) {
     const prompt=/compar/.test(question)?(question.includes("28")?"Compare as execuções dos últimos 28 dias com os 28 dias anteriores.":"Compare as execuções dos últimos 7 dias com os 7 dias anteriores."):coach?"Quero ver as execuções dos treinos.":"Mostre meus treinos recentes.";
     return {requestText:prompt};
   }
+  if (/terreno e o ritmo de entrada/.test(question) && (yes||no))
+    return answer(yes?"Com terreno e ritmo de entrada parecidos, compare como o esforço mudou nesse trecho nas duas corridas.":"Escolha trechos com inclinação e ritmo de entrada semelhantes antes de comparar o esforço.");
   if (/\b(no inicio|no meio|no fim|no final|na subida)\b/.test(q)) {
     return answer("Como a mudança aconteceu "+q+", compare esse trecho com o mesmo ponto de outra corrida. O terreno e o ritmo de entrada eram parecidos?");
   }
-  if (brief && /horario|disposicao/.test(q)) return answer(/horario/.test(q)?"Confira na Agenda quais sessões coincidiram com compromissos. Leve ao treinador os horários em que consegue manter a rotina.":"Registre como estava sua disposição antes de correr e como se sentiu no fim. Veja se o padrão se repete nos mesmos dias.");
   if (key==="agenda" && no && /treino|sessao/.test(question))
     return answer(coach?"Confira a data e se a semana foi publicada para o atleta escolhido.":"Confira o dia na **Agenda**. Se o treino não aparecer, pergunte ao treinador se a semana já foi publicada.",[{label:"Abrir Agenda",route:"calendar",closeChat:true}]);
   const actions=route?[{label:"Abrir "+(route==="calendar"?"Agenda":title),route,closeChat:true}]:[];
