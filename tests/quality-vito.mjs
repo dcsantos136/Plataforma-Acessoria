@@ -43,13 +43,13 @@ export async function audit({coachRequest,continueReply,remember,executionSummar
     ["duração","time"],["minutos registrados","time"],["quilometragem total","distance"],
     ["km","distance"],["distâncias percorridas","distance"],["pace médio","pace"]
   ];
-  const persons=[["da equipe","Todos os atletas","all"],["do João","O João","a"],["da Ana Santos","Ana Santos","b"]];
+  const persons=[["da equipe","equipe automática","all"],["do João","O João","a"],["da Ana Santos","Ana Santos","b"]];
   for(const [day,label,ta,da,tb,dbb] of ranges){
     const prompt="Quero ver as execuções de treino "+day;
     const pending=await turn(null,prompt);
-    verify("selecao",prompt,pending?.text==="**Para qual atleta?**" && pending?.suggestions?.length===2,pending?.text);
+    verify("selecao",prompt,pending?.executionContext?.target==="all" && pending?.analysisPeriod===label && pending?.table?.rows.length===3,pending?.text);
     for(const [suffix,reply,id] of persons){
-      const summary=await turn(pending,reply);
+      const summary=id==="all"?pending:await turn(pending,reply);
       const rowsFor=kind=>{
         const row=(name,min,km,pace)=>[name,...(kind==="both"?[min+" min",km+" km"]:kind==="time"?[min+" min"]:kind==="distance"?[km+" km"]:[pace+" min/km"])];
         const a=row("João Silva",ta,da,"6:00"),b=row("Ana Santos",tb,dbb,"5:00");
