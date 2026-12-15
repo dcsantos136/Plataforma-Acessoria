@@ -48,13 +48,13 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     <div class="vetra-chat-context" data-context-panel hidden>
       <div data-athlete-context hidden>
         <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-consent><span>Permitir que o Vito use meus dados de treino</span></label>
-        <p data-context-athlete-note>Ao autorizar, suas perguntas de treino podem enviar ao Google Gemini nomes do vínculo, resumos dos últimos 90 dias, até 16 registros recentes e até 8 sessões de agenda. Isso pode incluir duração, distância, esforço e comentários. Você pode revogar aqui.</p>
+        <p data-context-athlete-note>Ao autorizar, você permite que o Vito processe resumos de até 90 dias de treinos e 14 dias de agenda no Cloudflare Workers AI para responder a você e ao treinador vinculado e gerar insights diários. Treinos ligados a dispositivos e comentários ficam de fora. Revogue aqui quando quiser.</p>
       </div>
       <div data-trainer-context hidden>
         <label for="vetra-chat-athlete">Atleta autorizado para esta análise</label>
         <select id="vetra-chat-athlete" data-context-athlete><option value="">Resposta geral, sem dados de atleta</option></select>
         <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-include disabled><span>Incluir histórico e comentários autorizados nesta pergunta</span></label>
-        <p data-context-coach-note>Somente atletas com vínculo ativo e autorização própria aparecem nesta lista. Até 16 registros de histórico dos últimos 90 dias e 8 sessões previstas nos próximos 14 dias podem ser enviados à API Gemini do Google apenas quando você marcar a opção para a pergunta.</p>
+        <p data-context-coach-note>Selecione um atleta vinculado que autorizou o uso de indicadores. Confirme o envio ao Cloudflare Workers AI a cada pergunta.</p>
       </div>
     </div>
     <div class="vetra-chat-section" data-suggestions><p class="vetra-chat-section-label">Sugestões para começar</p>
@@ -68,7 +68,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     <div class="vetra-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
     <p class="vetra-chat-status" role="status" aria-live="polite"></p>
     <div class="vetra-chat-composer"><form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="2" maxlength="1200" placeholder="Pergunte ao Vito..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
-      <p class="vetra-chat-disclaimer">A API Gemini do Google processa a pergunta e as fontes usadas. Dados pessoais de treino só entram com o plano Paid configurado e conforme as autorizações acima. Não use a resposta como diagnóstico nem como alteração automática do treino.</p></div>
+      <p class="vetra-chat-disclaimer">O Vito usa Gemma 4 na Cloudflare. Evite nomes e dados de saúde na pergunta. Confira as respostas com seu treinador.</p></div>
     <div class="vetra-chat-history" hidden><strong>Conversas desta sessão</strong><div data-history-list></div></div>`;
   document.body.append(launcher, widget);
   const input = widget.querySelector(".vetra-chat-input");
@@ -210,7 +210,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
           contextAthlete.append(option);
         }
         contextCoachNote.textContent = (data.athletes || []).length
-          ? "Selecione um atleta com vínculo ativo e autorização. Ao marcar a opção para a pergunta, o Google Gemini pode receber resumos de 90 dias, até 16 registros recentes e até 8 sessões de agenda desse atleta."
+          ? "Selecione um atleta com vínculo ativo e autorização. Confirme a inclusão de indicadores a cada pergunta."
           : data.contextEnabled
             ? "Nenhum atleta vinculado autorizou o uso de contexto no Vito. Você ainda pode fazer perguntas gerais sem dados pessoais."
             : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";
@@ -235,7 +235,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     try {
       const response = await fetch("/api/assistant/context", {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ allowContext: requested })
+        body: JSON.stringify({ allowContext: requested, version:"cf1" })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Não foi possível salvar sua autorização.");

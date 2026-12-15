@@ -49,7 +49,7 @@ test('assuntos protegidos e preços em validação dispensam modelo e não expõ
 test('cache público, minimização do prompt e métricas sem duplicar voto',async t=>{
   const {ask,post,calls,db}=setup(t)
   const a=await ask('sou atleta nomeinventado')
-  assert.equal(a.source,'mistral')
+  assert.equal(a.source,'gemma')
   assert.equal((await ask('sou atleta')).source,'cache')
   assert.equal(calls.length,1)
   assert.doesNotMatch(JSON.stringify(calls),/nomeinventado|cadastro|GEMINI/)
@@ -60,11 +60,11 @@ test('cache público, minimização do prompt e métricas sem duplicar voto',asy
 })
 test('última reserva é atômica e o restante recebe resposta local',async t=>{
   const {db,ask,calls}=setup(t)
-  db.exec("INSERT INTO counters VALUES(date('now'),'reserved',7936)")
+  db.exec("INSERT INTO counters VALUES(date('now'),'reserved',1980)")
   const results=await Promise.all([ask('Sou atleta'),ask('Sou treinador')])
   assert.equal(calls.length,1)
-  assert.deepEqual(results.map(r=>r.source).sort(),['local','mistral'])
-  assert.equal(db.prepare("SELECT n FROM counters WHERE k='reserved'").get().n,8000)
+  assert.deepEqual(results.map(r=>r.source).sort(),['gemma','local'])
+  assert.equal(db.prepare("SELECT n FROM counters WHERE k='reserved'").get().n,1982)
 })
 test('sem banco, em domínio incompatível ou com saída inesperada não há geração livre',async t=>{
   const {env,ask,post,calls}=setup(t)
@@ -108,7 +108,7 @@ test('produção exige domínio e ambiente corretos e compartilha somente a rese
   env.VITO_FREE='production'
   assert.equal((await ask('Sou treinador')).source,'local')
   const real=await send({message:'Sou atleta',start:true})
-  assert.equal(real.source,'mistral')
+  assert.equal(real.source,'gemma')
   assert.equal((await send({message:'Sou atleta'})).source,'cache')
   assert.equal((await send({event:'sim',receipt:preview.receipt})).ok,false)
   assert.equal((await send({event:'sim',receipt:real.receipt})).ok,true)
@@ -116,7 +116,7 @@ test('produção exige domínio e ambiente corretos e compartilha somente a rese
   const value=k=>db.prepare('SELECT n FROM counters WHERE k=?').get(k).n
   assert.equal(value('prod:messages'),2)
   assert.equal(value('messages'),1)
-  assert.equal(value('reserved'),128)
+  assert.equal(value('reserved'),4)
   assert.equal(value('prod:event:sim'),1)
   db.exec(sql('metricas'))
   env.TURNSTILE_SITE_KEY='live'

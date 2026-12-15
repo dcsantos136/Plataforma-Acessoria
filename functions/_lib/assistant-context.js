@@ -1,3 +1,4 @@
+import {enabled,authorized,gemma} from "./gemma.js";
 import { panelToday, shiftPanelDate, summarizeExecutions } from "./panel.js";
 
 const HEALTH_COMMENT_PATTERN = /\b(dor(?:es)?|les(?:[aã]o|[oõ]es|ionad[oa]s?)|machucad[oa]s?|ferid[oa]s?|sintomas?|febre|tontura|desmaio|falta de ar|dor no peito|medicamentos?|rem[eé]dios?|diagn[oó]sticos?|doen[cç]as?|press[aã]o alta|tratamento m[eé]dico)\b/i;
@@ -74,13 +75,14 @@ export async function loadAuthorizedAssistantContext(env, user, athleteId, focus
   }
 
   if (!athlete) return { status: "not_found" };
-  if (!athlete.assistant_context_consent_at) return { status: "consent_required" };
+  if (!authorized(env,athlete.assistant_context_consent_at)) return { status: "consent_required" };
 
   const today = panelToday();
   const historyStart = shiftPanelDate(today, -89);
   const agendaEnd = shiftPanelDate(today, 14);
   const activeWorkoutLink = "EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')";
-  const workoutScope = `w.athlete_id=? ${user.role === "treinador(a)" ? "AND w.trainer_id=?" : ""} AND ${activeWorkoutLink}`;
+  const workoutScope = `w.athlete_id=? ${user.role === "treinador(a)" ? "AND w.trainer_id=?" : ""} AND ${activeWorkoutLink}
+    ${gemma(env) ? "AND NOT EXISTS (SELECT 1 FROM device_activities private WHERE private.linked_workout_id=w.id AND private.user_id=w.athlete_id)" : ""}`;
   const workoutBindings = user.role === "atleta" ? [athlete.id] : [athlete.id, trainerId];
 
   let focusedWorkout = null;

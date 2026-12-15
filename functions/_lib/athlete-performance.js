@@ -1,3 +1,4 @@
+import {enabled,authorized,gemma} from "./gemma.js";
 import { panelToday, shiftPanelDate } from "./panel.js";
 import { cleanComment } from "./assistant-context.js";
 
@@ -55,21 +56,21 @@ export function summarizePerformance(rows, today = panelToday()) {
   };
 }
 
-export async function loadAthletePerformance(env, user, today = panelToday()) {
+export async function loadAthletePerformance(env, user, today = panelToday(), forAI=false) {
   const start = shiftPanelDate(today, -27), end = shiftPanelDate(monday(today), 6);
   const profile = await env.DB.prepare("SELECT training_goal,weekly_availability,assistant_context_consent_at FROM athlete_profiles WHERE user_id=?").bind(user.user_id).first();
-  const rows = await performanceRows(env,user,start,end);
+  const rows = await performanceRows(env,user,start,end,false,null,forAI);
   const summary = summarizePerformance(rows, today);
   return { ...summary, firstName: String(user.name || "").trim().split(/\s+/)[0] || "Atleta",
     goal: String(profile?.training_goal || "").slice(0, 160),
     availability: (() => { try { return JSON.parse(profile?.weekly_availability || "[]"); } catch { return []; } })(),
-    insightAllowed: Boolean(profile?.assistant_context_consent_at && env.ASSISTANT_PERSONAL_CONTEXT_ENABLED === "true" && env.GEMINI_DATA_TIER === "paid"),
+    insightAllowed: authorized(env,profile?.assistant_context_consent_at) && enabled(env),
     insightNotes: rows.filter(row => row.date <= today && row.date >= shiftPanelDate(today, -13) && (row.athleteComment || row.coachFeedback))
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map(row => ({ date: row.date,
         athleteComment: cleanComment(row.athleteComment, 180), coachFeedback: cleanComment(row.coachFeedback, 180) })) };
 }
 
-export async function performanceRows(env,user,start,end,coach=false,athlete=null){
+export async function performanceRows(env,user,start,end,coach=false,athlete=null,forAI=false){
   const workouts = await env.DB.prepare(`SELECT w.athlete_id AS owner,f.id AS feedbackId,w.id,'workout' AS source,w.workout_date AS date,w.title,w.modality,w.status,
     COALESCE(w.execution_outcome,CASE WHEN w.status='completed' THEN 'completed' WHEN w.status='missed' THEN 'missed' ELSE 'unrecorded' END) AS outcome,
     CASE WHEN w.status='completed' THEN COALESCE(w.recorded_duration_minutes,d.duration_seconds/60.0) END AS actualDurationMinutes,
@@ -82,7 +83,7 @@ export async function performanceRows(env,user,start,end,coach=false,athlete=nul
     LEFT JOIN workout_feedback f ON f.id=(SELECT item.id FROM workout_feedback item WHERE item.workout_id=w.id AND item.athlete_id=w.athlete_id ORDER BY COALESCE(item.revision,0) DESC,item.created_at DESC,item.id DESC LIMIT 1)
     LEFT JOIN workout_coach_replies reply ON reply.feedback_id=f.id AND reply.trainer_id=w.trainer_id
     WHERE w.${coach?'trainer_id':'athlete_id'}=? AND (? IS NULL OR w.athlete_id=?) AND w.workout_date BETWEEN ? AND ? AND w.status IN ('released','completed','missed')
-      AND w.cancelled_at IS NULL AND w.replacement_id IS NULL
+      ${forAI ? "AND d.id IS NULL" : ""} AND w.cancelled_at IS NULL AND w.replacement_id IS NULL
       AND lower(trim(w.modality)) NOT IN ('descanso','descanso programado','rest')
       AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')
     ORDER BY w.workout_date,w.created_at,w.id`).bind(user.user_id, athlete, athlete, start, end).all();

@@ -1,6 +1,6 @@
 import { passages, retrieve, answer } from '../../../marketing/vito-base.mjs'
 
-const MODEL='@cf/mistralai/mistral-small-3.1-24b-instruct'
+import {infer} from '../../_lib/gemma.js'
 const enc=new TextEncoder()
 const reply=(obj,status=200)=>Response.json(obj,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}})
 const safeTopics=new Set(['limite','desconhecido','planos','suporte','privacidade','entrar','saudacao','zepp','agradecimento','pagamento'])
@@ -29,15 +29,11 @@ export async function compose(db,ai,match,day,now,stats,scope){
   ]
   const payload=JSON.stringify(messages)
   if(enc.encode(payload).length>1600)return {}
-  const key=scope+'rag3:'+await hash(payload)
+  const key=scope+'gemma1:'+await hash(payload)
   const cache=await db.prepare('SELECT n FROM ephemeral WHERE k=? AND expires>?').bind(key,now).first()
   if(cache)return {selection:String(cache.n).split('').map(n=>Number(n)-1),source:'cache'}
-  // 1600 bytes + margem de 256 tokens de moldura, 48 de saída. Nunca reembolsar chamadas interrompidas.
-  const reserved=await db.prepare("INSERT INTO counters(day,k,n) VALUES(?,'reserved',64) ON CONFLICT(day,k) DO UPDATE SET n=n+64 WHERE n<=7936 RETURNING n").bind(day).first()
-  if(!reserved){stats.quota=1;return {}}
-  let timer
   try {
-    const output=await Promise.race([ai.run(MODEL,{messages,temperature:0.1,max_tokens:48}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),9500)})])
+    const output=await infer(db,ai,'public',messages,48)
     stats.input=Number(output.usage?.prompt_tokens)||0
     stats.output=Number(output.usage?.completion_tokens)||0
     if(!stats.input)stats.unmetered=1
@@ -46,8 +42,8 @@ export async function compose(db,ai,match,day,now,stats,scope){
     if(match.topics.length===2&&(!ids[1]||ids[1]<firstSize))throw new Error('missing')
     const code=Number(ids.map(i=>i+1).join(''))
     await db.prepare('INSERT OR REPLACE INTO ephemeral(k,n,expires) VALUES(?,?,?)').bind(key,code,now+86400).run()
-    return {selection:ids,source:'mistral'}
-  } catch {stats.failed=1;return {}} finally {clearTimeout(timer)}
+    return {selection:ids,source:'gemma'}
+  } catch(e){stats[e.message==='quota'?'quota':'failed']=1;return {}}
 }
 async function handle(request,{db,ai,site,secret,scope}){
   const started=Date.now(), now=Math.floor(started/1000), day=new Date(started).toISOString().slice(0,10)

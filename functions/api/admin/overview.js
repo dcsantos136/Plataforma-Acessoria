@@ -38,7 +38,7 @@ export async function onRequestGet({request,env}){
       SELECT channel AS name,count(*) AS n FROM firsts WHERE pos=1 GROUP BY channel ORDER BY n DESC`),
     rows(`SELECT day AS name,count(DISTINCT visitor) AS n FROM audience WHERE ${window} GROUP BY day ORDER BY day`),
     rows("SELECT substr(k,6) AS name,sum(n) AS n FROM counters WHERE day>=date('now',?) AND k LIKE 'prod:%' GROUP BY k ORDER BY n DESC"),
-    db.prepare("SELECT n FROM counters WHERE day=date('now') AND k='reserved'").first()
+    db.prepare("SELECT SUM(n) AS n FROM counters WHERE day=date('now') AND k IN ('reserved','reserved:chat','reserved:insight')").first()
   ])
   return reply({days,accounts,summary,features,channels,series,stats,budget:budget?.n||0,updatedAt:new Date().toISOString()})
 }

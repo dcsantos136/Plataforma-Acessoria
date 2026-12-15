@@ -251,3 +251,30 @@ test("retorno oficial atualiza pendências, notifica e respeita vínculo e asses
  db.exec("UPDATE assessment_trainers SET status='active' WHERE trainer_id='c1'; UPDATE trainer_athletes SET status='inactive' WHERE athlete_id='a1' AND trainer_id='c1'");
  assert.equal((await read()).status,403);
 });
+test("Gemma exige novo consentimento e separa indicadores de nomes e comentários", async t=>{
+  const {db,env}=await fixture(t)
+  db.exec(readFileSync(new URL("docs/vito/schema.sql",root),"utf8"))
+  const calls=[]
+  Object.assign(env,{VITO_PROVIDER:"gemma",GEMINI_DATA_TIER:"free",VITO_DB:env.DB,VITO_AI:{run:async(model,input)=>{
+    assert.equal(model,"@cf/google/gemma-4-26b-a4b-it")
+    calls.push(JSON.stringify(input))
+    return {choices:[{message:{content:"Confira os períodos completos."}}],usage:{prompt_tokens:900,completion_tokens:20}}
+  }}})
+  const ask=(id,athleteId)=>onRequestPost({env,request:new Request(origin+"/api/assistant/chat",{method:"POST",
+    headers:{origin,cookie:"__Host-vetra_session="+id,"content-type":"application/json"},
+    body:JSON.stringify({message:"Como foi minha evolução?",includeContext:true,athleteId})})})
+  await ask("a1","a1")
+  assert.equal(calls.length,0)
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at='cf1:2026-12-15' WHERE user_id='a1'")
+  assert.equal((await ask("c1","a2")).status,404)
+  for(const role of ["a1","c1"]) {
+    const result=await (await ask(role,"a1")).json()
+    assert.equal(result.answer,"Confira os períodos completos.")
+  }
+  assert.equal(calls.length,2)
+  assert.match(calls[0],/previousSevenDays/)
+  assert.doesNotMatch(calls.join(""),/Alfa|Beta|Norte|CAMPOSENSIVEL/)
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL WHERE user_id='a1'")
+  await ask("c1","a1")
+  assert.equal(calls.length,2)
+})

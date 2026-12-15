@@ -4,7 +4,7 @@ import {panelToday,shiftPanelDate as shift} from "../../_lib/panel.js";
 import {vitoFetch} from "../../_lib/vito.js";
 
 const member="EXISTS(SELECT 1 FROM assessment_trainers m WHERE m.trainer_id=ta.trainer_id AND m.status='active')";
-const allowed=env=>env.GEMINI_DATA_TIER==="paid" && env.ASSISTANT_PERSONAL_CONTEXT_ENABLED==="true";
+const allowed=env=>env.VITO_PROVIDER!=="gemma" && env.GEMINI_DATA_TIER==="paid" && env.ASSISTANT_PERSONAL_CONTEXT_ENABLED==="true";
 const round=n=>Math.round(n*100)/100;
 function summary(rows){
   const done=rows.filter(r=>r.outcome==="completed");
@@ -83,7 +83,7 @@ export async function onRequestGet({request,env}){
     const {results}=await env.DB.prepare(`SELECT u.id,u.name,ta.daily_grant IS NOT NULL AS granted,ap.assistant_context_consent_at IS NOT NULL AS consent
       FROM trainer_athletes ta JOIN users u ON u.id=ta.trainer_id JOIN athlete_profiles ap ON ap.user_id=ta.athlete_id
       WHERE ta.athlete_id=? AND ta.status='active' AND (${member} OR ta.daily_grant IS NOT NULL)`).bind(user.user_id).all();
-    return reply({permissions:results});
+    return reply({permissions:results,legacyDisabled:env.VITO_PROVIDER==="gemma"});
   }
   if(user.role!=="treinador(a)")return denied();
   const id=new URL(request.url).searchParams.get("id")||null;
@@ -115,6 +115,7 @@ export async function onRequestPost({request,env}){
   const data=await parseJson(request),id=data?.id,actor=user.user_id;
   if(typeof id!=="string"||!id||id.length>80)return denied();
   if(user.role==="atleta"&&data.action==="grant"&&typeof data.value==="boolean"){
+    if(data.value && env.VITO_PROVIDER==="gemma")return denied();
     const result=await env.DB.prepare(`UPDATE trainer_athletes AS ta SET daily_grant=? WHERE athlete_id=? AND trainer_id=? AND status='active'
       AND (?=0 OR (${member} AND EXISTS(SELECT 1 FROM athlete_profiles WHERE user_id=? AND assistant_context_consent_at IS NOT NULL)))`)
       .bind(data.value?crypto.randomUUID():null,actor,id,+data.value,actor).run();

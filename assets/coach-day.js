@@ -13,8 +13,13 @@ window.coachPermissions=async(box,api,e)=>{
  box.append(node);
  node.innerHTML="<h2>Vito · análise diária</h2><p>Autorize por treinador o envio recorrente de indicadores e pendências dos últimos 28 dias ao Google Gemini. A análise pode ser atualizada quando os registros mudarem. Revogue aqui a qualquer momento. Requer consentimento de contexto no Vito.</p>";
  try{
-  const {permissions}=await api(path);
+  const {permissions,legacyDisabled}=await api(path);
+  if(legacyDisabled){
+    if(!permissions.some(p=>p.granted)){node.remove();return;}
+    node.querySelector("p").textContent="A análise recorrente anterior está desativada. Você pode revogar autorizações antigas aqui.";
+  }
   for(const p of permissions){
+   if(legacyDisabled&&!p.granted)continue;
    const label=document.createElement("label");
    label.innerHTML='<input type="checkbox" '+(p.granted?"checked":"")+(!p.consent&&!p.granted?" disabled":"")+'> '+e(p.name)+' <span role="status"></span>';
    node.append(label);
@@ -22,7 +27,7 @@ window.coachPermissions=async(box,api,e)=>{
     target.disabled=true;
     try{await post(api,{action:"grant",id:p.id,value:target.checked});label.lastChild.textContent=target.checked?"Autorizado":"Revogado";}
     catch{target.checked=!target.checked;label.lastChild.textContent="Falha ao salvar. Tente novamente.";}
-    target.disabled=false;
+    target.disabled=legacyDisabled&&!target.checked;
    };
   }
   if(!permissions.length)node.append("Nenhum treinador vinculado.");
