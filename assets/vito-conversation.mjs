@@ -253,6 +253,13 @@ export function continueReply(previous,text,role) {
   if (/\?/.test(text) && completed.test(q))
     return say("Não consigo verificar sua tela. O que apareceu depois da última etapa?");
   if (/\b(?:dor|dores|doendo|lesao|sintomas?|remedio|medicamento|saude|febre|tontura|emergencia|diagnostico|senha|email|cpf|peito|doenca)\b|@/.test(q+" "+question)) return null;
+  // Só lembrar a data. Cada nova pergunta revalida autorização e publicação no servidor.
+  if (role==="atleta" && /^\d{4}-\d{2}-\d{2}$/.test(previous.planDate || "")) {
+    const day=q.match(/^(?:e )?(?:para |pra |o de |no dia )?(hoje|amanha|depois de amanha)$/);
+    if (day) return {requestText:"Quais dicas para o treino de "+day[1]+"?"};
+    if (/^(?:(?:e |qual |quais |como |me |de |quero |mais |pode |tem |sao |sera |devo |o |a |os |as |que |esse |essa |nesse |neste |do |da |meu |minha )*(?:pace|ritmo|zona|intensidade|duracao|distancia|tempo|blocos?|etapas?|aquecimento|desaquecimento|intervalos?|tiros|recuperacao|dicas?|sugestoes|detalhes|objetivo|prescricao|repeticoes)(?: desse treino| previsto| prevista| para ele| devo seguir| do treino| recomendada)?|me explica|pode detalhar|como faco isso|como executar|e se for na subida)$/.test(q))
+      return {requestText:text+" (treino de "+previous.planDate+")"};
+  }
   const nav=navigationReply(previous,q,role,question);
   if (nav) return nav;
   if (previous.memory?.originCheck && /^(?:sim|nao|ainda nao|aparece|nao aparece)$/.test(q))
