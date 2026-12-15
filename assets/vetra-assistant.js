@@ -1,4 +1,4 @@
-import {coachRequest, continueReply, remember} from "./vito-conversation.mjs?v=104";
+import {coachRequest, continueReply, remember} from "./vito-conversation.mjs?v=105";
 import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
   if (document.querySelector("#vetra-assistant-widget")) return;
@@ -67,9 +67,9 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     </header>
     <div class="vetra-chat-intro"><strong data-vera-greeting>Olá! Sou o Vito, assistente de IA da Vetra.</strong><p data-vera-intro>Posso orientar sobre corrida e os recursos da Vetra. Dados de treino só entram quando você autorizar.</p></div>
     <dialog class="vito-modal" data-trainer-context aria-labelledby="vito-coach-title">
-      <h3 id="vito-coach-title">Dados do atleta</h3>
+      <h3 id="vito-coach-title">Dados da equipe</h3>
       <p data-context-coach-note id="vito-coach-note"></p>
-      <label for="vetra-chat-athlete">Atleta autorizado</label>
+      <label for="vetra-chat-athlete">Filtrar por aluno (opcional)</label>
       <select id="vetra-chat-athlete" data-context-athlete aria-describedby="vito-coach-note"></select>
       <button type="button" data-coach-confirm>Usar na próxima pergunta</button>
       <button type="button" data-dismiss>Cancelar</button>
@@ -112,7 +112,9 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     const coach = contextSettings?.role === "treinador(a)";
     dataButton.hidden = !coach && !(contextSettings?.role === "atleta" && contextSettings.contextEnabled);
     dataButton.disabled = busy || saving || contextSettingsLoading;
-    dataButton.querySelector("span").textContent = (coach ? confirmedAthlete : contextSettings?.contextConsent) ? "Dados ativos" : "Dados";
+    dataButton.querySelector("span").textContent = coach && contextSettings.contextEnabled
+      ? (confirmedAthlete ? "Aluno" : "Equipe")
+      : contextSettings?.contextConsent ? "Dados ativos" : "Dados";
   }
   function reviewConsent(question = null) {
     if (contextSettings?.role !== "atleta" || dataButton.hidden || permissions.open || saving) return;
@@ -143,7 +145,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   let confirmedAthlete = "";
   const contextCoachNote = widget.querySelector("[data-context-coach-note]");
   let contextSettings = null;
-  let requestedAthlete="", dayReference="";
+  let requestedAthlete="", dayReference="", openingAthlete="";
   function isAuthorized(id) {
     return Boolean(id && contextSettings?.role === "treinador(a)" && contextSettings.contextEnabled
       && contextSettings.athletes?.some(athlete => String(athlete.id) === id));
@@ -156,7 +158,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   }
   window.addEventListener("vetra:coach-reset", () => {
     if (!requestedAthlete && !trainerContextPanel.open && !confirmedAthlete && !current.messages.some(m=>m.executionPeriod || m.pendingExecution)) return;
-    requestedAthlete = dayReference = "";
+    requestedAthlete = dayReference = openingAthlete = "";
     close();
     resetSession();
   });
@@ -171,7 +173,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   function starterQuestions(role, page) {
     if (role === "treinador(a)" && page === "dashboard") return [
       { title: "Pendências", note: "Consultar registros e retornos.", prompt: "Como consulto os registros pendentes dos atletas?", icon: "guide" },
-      { title: "Analisar execuções", note: "Consulte um atleta ou a equipe.", prompt: "Quero ver as execuções dos treinos dos últimos 7 dias.", icon: "trend" },
+      { title: "Analisar execuções", note: "Confira os últimos 7 dias da equipe.", prompt: "Quero ver as execuções dos treinos dos últimos 7 dias.", icon: "trend" },
       { title: "Agenda", note: "Abrir a agenda semanal.", route: "calendar", icon: "calendar" },
     ];
     if (role === "atleta" && ["dashboard", "running-week"].includes(page)) return [
@@ -233,7 +235,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     wrap.className="vetra-chat-table-wrap"
 
     const table=document.createElement("table")
-    if(data.caption==="Execuções de treino"){table.className="vito-team";wrap.tabIndex=0;wrap.setAttribute("aria-label","Execuções de treino. Role para ver todas as colunas.")}
+    if(data.caption==="Execuções de treino" || data.caption==="Agenda da equipe"){table.className="vito-team";wrap.tabIndex=0;wrap.setAttribute("aria-label",data.caption+". Role para ver todas as colunas.")}
 
     if(data.headers[0]==="Data")table.className="vito-sessions"
 
@@ -288,14 +290,14 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       if (data.role === "atleta") data.contextConsent = data.contextConsent === true;
       greeting.textContent = `Oi${data.firstName ? ", "+data.firstName : ""}! Eu sou o Vito, assistente da Vetra.`;
       introText.textContent = data.role === "treinador(a)"
-        ? "Posso ajudar você a acompanhar seus atletas, analisar indicadores e organizar sua rotina de treinos. O que vamos analisar hoje?"
+        ? "Consulto todos os alunos autorizados da sua equipe. Para ver apenas um, diga o nome."
         : "Posso ajudar você a entender seus treinos, acompanhar sua evolução e revisar sua semana. Como posso ajudar hoje?";
       clearCoachSelection();
       contextAthlete.replaceChildren();
       if (data.role === "treinador(a)") {
         const general = document.createElement("option");
         general.value = "";
-        general.textContent = "Sem dados de atleta";
+        general.textContent = "Todos os alunos autorizados";
         contextAthlete.append(general);
         for (const athlete of data.athletes || []) {
           const option = document.createElement("option");
@@ -304,14 +306,20 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
           contextAthlete.append(option);
         }
         contextCoachNote.textContent = (data.athletes || []).length
-          ? "Somente atletas vinculados que autorizaram o Vito aparecem aqui. A confirmação vale para uma pergunta e envia os indicadores autorizados ao Cloudflare Workers AI."
+          ? "Por padrão, consulto toda a equipe autorizada. Para filtrar, diga o nome no chat ou escolha um aluno abaixo."
           : data.contextEnabled
             ? "Nenhum atleta vinculado autorizou o uso de contexto no Vito. Você ainda pode fazer perguntas gerais sem dados pessoais."
             : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";
         contextAthlete.disabled = !data.contextEnabled || !data.athletes?.length;
-        if (requestedAthlete && !isAuthorized(requestedAthlete)) {
-          requestedAthlete = dayReference = "";
+        if (!data.athletes?.length) introText.textContent = contextCoachNote.textContent;
+        if (openingAthlete && isAuthorized(openingAthlete)) {
+          confirmedAthlete = openingAthlete;
+          openingAthlete = "";
+        } else if (requestedAthlete && !isAuthorized(requestedAthlete)) {
+          const unavailable = Boolean(openingAthlete);
+          requestedAthlete = dayReference = openingAthlete = "";
           resetSession();
+          if (unavailable) status.textContent = "O aluno desta tela não está disponível para consulta. O chat voltou à equipe autorizada.";
         }
       }
       renderStarterSuggestions();
@@ -367,12 +375,12 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   });
   function updateCoachChoice() {
     const id = contextAthlete.value;
-    coachConfirm.disabled = id ? !isAuthorized(id) : !requestedAthlete;
-    coachConfirm.textContent = id ? "Usar na próxima pergunta" : "Continuar sem dados";
+    coachConfirm.disabled = id ? !isAuthorized(id) : !contextSettings?.contextEnabled;
+    coachConfirm.textContent = id ? "Filtrar próxima pergunta" : "Usar equipe";
   }
   function reviewCoachData() {
     if (busy || contextSettingsLoading || trainerContextPanel.open) return;
-    contextAthlete.value = isAuthorized(requestedAthlete) ? requestedAthlete : "";
+    contextAthlete.value = isAuthorized(confirmedAthlete) ? confirmedAthlete : "";
     updateCoachChoice();
     trainerContextPanel.showModal();
   }
@@ -382,7 +390,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (!trainerContextPanel.open || busy || contextSettings?.role !== "treinador(a)" || (id && !isAuthorized(id))) return;
     const draft = input.value;
     trainerContextPanel.close();
-    if (id !== requestedAthlete) {
+    if (id !== requestedAthlete || (!id && current.messages.at(-1)?.executionContext?.target==="id")) {
       resetSession();
       dayReference = "";
       requestedAthlete = id;
@@ -422,7 +430,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       generation++;
       contextSettingsLoading = saving = saveConsent.disabled = dismiss.disabled = false;
       dataButton.hidden = true;
-      requestedAthlete=dayReference=contextAthlete.value=""; close(); resetSession(); contextSettings = null; contextAthlete.replaceChildren(); dataButton.hidden = true; }
+      requestedAthlete=dayReference=openingAthlete=contextAthlete.value=""; close(); resetSession(); contextSettings = null; contextAthlete.replaceChildren(); dataButton.hidden = true; }
     else if (!contextSettings) loadContextSettings();
   }
   if (coachView) new MutationObserver(syncVisibility).observe(coachView, { attributes: true, attributeFilter: ["hidden"] });
@@ -538,14 +546,16 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   function close() {
     const last=current.messages.at(-1);
     if (last?.executionContext || last?.pendingExecution) last.endContext=true;
+    openingAthlete = "";
     clearCoachSelection();
     pendingQuestion = null;
     for (const dialog of [options, permissions, about]) if (dialog.open) dialog.close();
     widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
-  function newConversation() { clearCoachSelection(); if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
+  function newConversation() { requestedAthlete=dayReference=openingAthlete=""; clearCoachSelection(); if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   // A pergunta anterior fica no navegador. Uma resposta curta não concede acesso a dados.
   async function ask(question, retry = false) {
     const text = String(question || "").trim(); if (!text || busy || permissions.open || trainerContextPanel.open) return;
+    if (openingAthlete && contextSettingsLoading) return;
     const pageState = currentPage();
     const previous = current.messages.at(-1)?.endContext ? null : current.messages.at(-1);
     const role = contextSettings?.role;
@@ -578,22 +588,21 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     messages.scrollTop = messages.scrollHeight;
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
-      const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
-        ? contextSettings?.contextConsent
-        : isAuthorized(confirmedAthlete);
+      const coachEnabled=role==="treinador(a)" && contextSettings.contextEnabled;
+      const includeContext = Boolean(contextSettings?.contextEnabled && (coachEnabled || contextSettings?.contextConsent));
       status.textContent = "✨ Vito está escrevendo";
       status.classList.add("is-writing");
       const requestBody = { message: questionText, includeContext, pageContext: pageState.key };
       if (follow?.continuation && !execution) requestBody.continuation=follow.continuation;
       if (currentInsightId && contextSettings?.role === "atleta" && includeContext) requestBody.insightId = currentInsightId;
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
-      if (contextSettings?.role === "treinador(a)" && includeContext) {
+      if (coachEnabled && isAuthorized(confirmedAthlete)) {
         requestBody.athleteId = confirmedAthlete;
         if (dayReference && requestedAthlete === confirmedAthlete) requestBody.message += " (Resumo do dia: " + dayReference + ")";
         clearCoachSelection();
       }
       if (execution) {
-        // Only the explicit selection is used for this one request, never a previous athlete.
+        // A seleção de execuções é independente do treino aberto na página.
         clearCoachSelection();
         delete requestBody.athleteId;
         delete requestBody.focusedWorkoutId;
@@ -601,7 +610,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         requestBody.execution = execution;
         requestBody.message = "Execuções de treino";
       }
-      const scope=includeContext && !execution ? JSON.stringify([contextSettings.role,requestBody.athleteId||"",pageState.workoutId||""]) : null;
+      const scope=includeContext && !execution && (!coachEnabled || requestBody.athleteId) ? JSON.stringify([contextSettings.role,requestBody.athleteId||"",pageState.workoutId||""]) : null;
       if (!scope || current.scope!==scope) current.turns=[];
       current.scope=scope;
       if(scope) requestBody.topics=current.turns?.slice(-6)||[];
@@ -667,7 +676,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (launcher.hidden || permissions.open || trainerContextPanel.open) return;
     if(event.detail?.athleteId){
       resetSession();
-      requestedAthlete=event.detail.athleteId;
+      requestedAthlete=openingAthlete=String(event.detail.athleteId);
       dayReference=event.detail.reference||"";
     }
     currentInsightId = typeof event.detail?.insightId === "string" ? event.detail.insightId.slice(0, 80) : "";
