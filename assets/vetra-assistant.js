@@ -489,6 +489,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
           for (const suggestion of message.suggestions) {
             const button = document.createElement("button"); button.type = "button"; button.className = "vetra-chat-followup"; button.textContent = suggestion.label;
             if (suggestion.route) button.dataset.suggestRoute = suggestion.route;
+            if (suggestion.closeChat) button.dataset.closeChat = "true";
             if (suggestion.prompt) button.dataset.prompt = suggestion.prompt;
             actions.append(button);
           }
@@ -533,10 +534,50 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     for (const dialog of [options, permissions, about]) if (dialog.open) dialog.close();
     widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
   function newConversation() { clearCoachSelection(); if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
+  // A pergunta anterior fica no navegador. Uma resposta curta não concede acesso a dados.
+  function navigationReply(previous, text, role) {
+    if (previous?.role !== "assistant" || previous.retry || !previous.text) return null;
+    const normalize = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
+    const reply = normalize(text).replace(/[.!?…]+$/, "");
+    const negative = /^(?:ainda )?(?:nao(?: (?:consegui|achei|encontrei|localizei|vi|aparece|sei|abri|entendi))?|nao consegui (?:achar|encontrar|localizar|abrir)|nao achei ainda|nao encontrei ainda|onde fica|como faco)$/.test(reply);
+    const positive = /^(?:sim(?:,? (?:ja )?(?:achei|consegui|encontrei|abri))?|(?:ja )?(?:achei|consegui|encontrei|abri|localizei|sim))$/.test(reply);
+    if (!negative && !positive) return null;
+    const clean = previous.text.replace(/\[([^\]]+)\]\(#[^)]+\)/g, "$1").trim();
+    const last = clean.split(/[.!;\n?]+/).map(s=>normalize(s)).filter(Boolean).at(-1);
+    if (!last || !/\?[*_\s]*$/.test(clean) || !/\b(?:localizar|localizou|encontrar|encontrou|achar|achou|abrir|abriu|acessar|acessou|visualizar|visualizou|ver|viu)\b/.test(last)) return null;
+    const coach = role === "treinador(a)";
+    const screens = [
+      [/\bagenda\b/, "Agenda", "calendar", "Escolha o dia do treino e toque na sessão para ver os detalhes."],
+      [/\bmeus treinos\b/, "Meus treinos", "workouts", "Selecione o treino para abrir os detalhes da sessão."],
+      [/\brelatorios\b/, "Relatórios", "reports", "Escolha o período que você quer acompanhar."],
+      [/\bfeedbacks?\b/, "Feedbacks", "feedback", "Abra a conversa referente ao treino."],
+      [/\bmeu perfil\b/, "Meu perfil", "profile", "Confira os dados do seu perfil."],
+      ...(coach ? [[/\bmeus atletas\b/, "Meus atletas", "athletes", "Escolha o atleta que você quer acompanhar."]] : [])
+    ];
+    const match = screens.filter(([pattern])=>pattern.test(last));
+    if (match.length !== 1 || /\b(?:quer|gostaria|prefere|posso|ou)\b/.test(last)) return null;
+    const [,name,route,next] = match[0];
+    const answer = positive ? "Ótimo! " + next
+      : "Toque em **Abrir " + name + "** abaixo para ir direto à tela. Se preferir, abra o menu da Vetra e selecione **" + name + "**. " + next;
+    return {role:"assistant",text:answer,suggestions:[{label:"Abrir " + name,route,closeChat:true}]};
+  }
   async function ask(question, retry = false) {
     const text = String(question || "").trim(); if (!text || busy || permissions.open || trainerContextPanel.open) return;
     const pageState = currentPage();
+    const navigation = !retry && navigationReply(current.messages.at(-1), text, contextSettings?.role);
     showHistory(false);
+    if (navigation) {
+      current.messages.push({role:"user", text}, navigation);
+      current.turns = [];
+      current.scope = null;
+      clearCoachSelection();
+      input.value = status.textContent = input.style.height = "";
+      send.disabled = true;
+      drawMessages();
+      focusInput();
+      return;
+    }
     if (!conversations.includes(current)) conversations.push(current);
     busy = true; updateDataButton(); input.style.height = ""; input.value = ""; input.readOnly = true; focusInput(); send.disabled = true;
     widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = true; });
@@ -629,7 +670,11 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     const prompt = event.target.closest("[data-prompt]");
     if (prompt) { historyPanel.hidden = true; ask(prompt.dataset.prompt); return; }
     const route = event.target.closest("[data-suggest-route]")?.dataset.suggestRoute;
-    if (route) { location.hash = route; return; }
+    if (route) {
+      if (event.target.closest("[data-suggest-route]").dataset.closeChat === "true") close();
+      location.hash = route;
+      return;
+    }
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (event.target.closest("[data-dismiss]")) {
       if (permissions.open) cancelConsent();
