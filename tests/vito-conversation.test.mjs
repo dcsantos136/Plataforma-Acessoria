@@ -298,3 +298,151 @@ test("API • contexto mínimo, assunto desconhecido, indisponibilidade e confir
   assert.equal(outage.mode,"local");
   assert.match(outage.answer,/ritmo/);
 });
+
+import {planRequest} from "../functions/_lib/vito-plan.js";
+import {panelToday,shiftPanelDate} from "../functions/_lib/panel.js";
+const tipsTomorrow="Quais dicas você me dá para o treino de amanhã?";
+test("Agenda • datas locais, virada do ano e continuação sem reutilizar outra sessão",()=>{
+  assert.equal(planRequest("treino de amanha","2026-12-31").start,"2027-01-01");
+  assert.equal(planRequest("treino de 1/1","2026-12-31").start,"2027-01-01");
+  assert.equal(planRequest("treino de depois de amanha","2026-12-31").start,"2027-01-02");
+  assert.equal(planRequest("treino de hoje","2026-12-15").end,T);
+  assert.ok(planRequest("treino de 31/02","2026-12-15").clarify);
+  assert.ok(planRequest("treino de 30/12","2026-12-15").clarify);
+  assert.ok(planRequest("treino de hoje e amanha","2026-12-15").clarify);
+  assert.equal(planRequest("como consulto a agenda de amanha?"),null);
+  assert.equal(planRequest("como foi meu treino de hoje?"),null);
+  const p={...bot("Sessão publicada."),planDate:"2026-12-16"};
+  for (const q of ["E o pace?","Qual a duração?","E os blocos?","Mais dicas","Pode detalhar?"])
+    assert.match(go(p,q).requestText,/treino de 2026-12-16/);
+  assert.match(go(p,"E hoje?").requestText,/treino de hoje/);
+  assert.equal(go(p,"Como troco minha senha?"),null);
+  assert.equal(go({...p,endContext:true},"E o pace?"),null);
+});
+
+async function agendaTest(t) {
+  const {env,db}=await setup(t);
+  const today=panelToday(),tomorrow=shiftPanelDate(today,1);
+  db.exec(`
+    DELETE FROM workouts;
+    DELETE FROM running_publication_sessions;
+    DELETE FROM running_publications;
+    ALTER TABLE trainer_athletes ADD COLUMN created_at TEXT;
+    ALTER TABLE trainer_athletes ADD COLUMN is_primary INTEGER;
+    ALTER TABLE workouts ADD COLUMN title TEXT;
+    ALTER TABLE workouts ADD COLUMN created_at TEXT;
+    ALTER TABLE workouts ADD COLUMN duration_minutes INTEGER;
+    ALTER TABLE workouts ADD COLUMN distance_km REAL;
+    ALTER TABLE workouts ADD COLUMN prescription TEXT;
+    ALTER TABLE running_publication_sessions ADD COLUMN title TEXT;
+    ALTER TABLE running_publication_sessions ADD COLUMN session_type TEXT;
+    ALTER TABLE running_publication_sessions ADD COLUMN blocks_text TEXT;
+    ALTER TABLE running_publication_sessions ADD COLUMN duration_minutes INTEGER;
+    ALTER TABLE running_publication_sessions ADD COLUMN intensity_type TEXT;
+    ALTER TABLE running_publication_sessions ADD COLUMN intensity_text TEXT;
+    ALTER TABLE running_publication_sessions ADD COLUMN pace_fast_seconds_per_km INTEGER;
+    ALTER TABLE running_publication_sessions ADD COLUMN pace_slow_seconds_per_km INTEGER;
+    ALTER TABLE running_publication_sessions ADD COLUMN notes TEXT;
+    ALTER TABLE running_publication_sessions ADD COLUMN position INTEGER;
+  `);
+  const add=(id,date,athlete="a",trainer="coach",status="released",modality="Corrida")=>db.prepare(
+    "INSERT INTO workouts(id,title,workout_date,athlete_id,trainer_id,status,modality,duration_minutes,distance_km,prescription) VALUES(?,?,?,?,?,?,?,30,5,'Rodagem confortável')"
+  ).run(id,id,date,athlete,trainer,status,modality);
+  const calls=[];
+  env.VITO_DB={prepare:()=>({bind:()=>({first:()=>({n:1})})})};
+  env.VITO_AI={run:async (_,args)=>{
+    calls.push(JSON.parse(args.messages[1].content));
+    return {response:"Compare a regularidade das repetições pelo esforço percebido."};
+  }};
+  const call=async (message=tipsTomorrow,extra={},id="a")=>{
+    const r=await onRequestPost({env,request:new Request("https://vetra.test/api/assistant/chat",{
+      method:"POST",headers:{Origin:"https://vetra.test",Cookie:"__Host-vetra_session="+id},
+      body:JSON.stringify({message,includeContext:true,...extra})
+    })});
+    return {status:r.status,...await r.json()};
+  };
+  return {call,add,db,today,tomorrow,calls,env};
+}
+
+test("Pergunta da imagem • última publicação correta, detalhes, insights e indisponibilidade do modelo",async t=>{
+  const {call,add,db,today,tomorrow,calls,env}=await agendaTest(t);
+  for(let i=0;i<12;i++) add("Hoje "+i,today);
+  db.exec(`INSERT INTO running_publications VALUES('old','coach','a','week',1,'ok'),('new','coach','a','week',2,'ok'),('draft','coach','a','week',3,NULL);`);
+  for(const pub of ["old","new","draft"]) db.prepare(`INSERT INTO running_publication_sessions
+    VALUES(?,?,'coach','a',?,?,'quality','10 min de aquecimento, 6 x 400 m e 90 s de recuperação',42,'pace',NULL,285,300,'Observe a postura. email@example.com',1)`)
+    .run(pub,pub,tomorrow,pub==="new"?"Intervalado do João":"Obsoleto");
+  let r=await call(tipsTomorrow,{focusedWorkoutId:"Hoje 1"});
+  assert.equal(r.planDate,tomorrow);
+  for(const literal of ["Intervalado","6 x 400 m","42 min","4:45–5:00 min/km","Observe a postura","regularidade das repetições"])
+    assert.ok(r.answer.includes(literal),r.answer);
+  assert.doesNotMatch(r.answer,/Obsoleto|Hoje|email@example|Abrir Agenda/);
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].etapas.includes("400 m"));
+  assert.doesNotMatch(JSON.stringify(calls),/João|postura|@|Hoje/);
+  env.VITO_AI.run=async()=>{throw Error("unavailable")};
+  assert.match((await call()).answer,/Conte cada repetição/);
+  env.VITO_AI.run=async()=>({response:"Compare com a meta de 30 tiros."});
+  assert.doesNotMatch((await call()).answer,/30 tiros/);
+  db.exec("INSERT INTO running_session_reports VALUES('new','a','completed')");
+  assert.match((await call()).answer,/Não encontrei/);
+});
+
+test("Publicação, múltiplas sessões, descanso e ausência de treino não se confundem",async t=>{
+  const {call,add,db,today,tomorrow,calls}=await agendaTest(t);
+  add("Hoje",today);
+  add("Futuro",shiftPanelDate(today,2));
+  add("Rascunho",tomorrow,"a","coach","planned");
+  add("Outro atleta",tomorrow,"b");
+  add("Outro vínculo",tomorrow,"a","other");
+  add("Cancelado",tomorrow);
+  add("Relógio",tomorrow);
+  add("Substituído",tomorrow);
+  db.exec("UPDATE workouts SET cancelled_at='x' WHERE id='Cancelado'; INSERT INTO device_activities VALUES('Relógio','a'); UPDATE workouts SET replacement_id='w2' WHERE id='Substituído'");
+  const empty=await call();
+  assert.match(empty.answer,/Não encontrei/);
+  assert.equal(calls.length,0);
+  add("Folga",tomorrow,"a","coach","released","Descanso");
+  assert.match((await call()).answer,/Descanso programado/);
+  assert.equal(calls.length,0);
+  db.exec("DELETE FROM workouts WHERE id='Folga'");
+  add("Rodagem",tomorrow);
+  add("Mobilidade",tomorrow,"a","coach","released","Mobilidade");
+  const r=await call();
+  assert.match(r.answer,/Rodagem/);
+  assert.match(r.answer,/Mobilidade/);
+  assert.match(r.answer,/30 min · 5 km/);
+  assert.doesNotMatch(r.answer,/Hoje|Futuro|Rascunho|Outro|Cancelado|Relógio|Substituído/);
+  assert.match((await call("Qual meu próximo treino?")).answer,/Hoje/);
+  assert.match((await call("Qual o pace do treino de amanhã?")).answer,/Não encontrei um pace/);
+});
+
+test("Consulta diária • consentimento, troca de atleta e limites do treinador",async t=>{
+  const {call,add,db,tomorrow,calls}=await agendaTest(t);
+  add("Autorizado",tomorrow);
+  add("Privado",tomorrow,"a","other");
+  db.exec("INSERT INTO trainer_athletes(trainer_id,athlete_id,status) VALUES('other','a','active')");
+  assert.equal((await call(tipsTomorrow,{includeContext:false})).consentRequired,true);
+  assert.equal((await call(tipsTomorrow,{athleteId:"b"})).status,403);
+  assert.match((await call(tipsTomorrow,{},"coach")).answer,/Qual atleta/);
+  assert.equal((await call(tipsTomorrow,{athleteId:"c"},"coach")).status,404);
+  assert.equal(calls.length,0);
+  const r=await call(tipsTomorrow,{athleteId:"a"},"coach");
+  assert.match(r.answer,/Autorizado/);
+  assert.doesNotMatch(r.answer,/Privado/);
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL WHERE user_id='a'");
+  assert.equal((await call()).consentRequired,true);
+  assert.doesNotMatch((await call(tipsTomorrow,{athleteId:"a"},"coach")).answer,/Autorizado/);
+});
+
+test("Sessão aberta • detalhes da sessão certa e precedência de data explícita",async t=>{
+  const {call,add,today,tomorrow}=await agendaTest(t);
+  add("Manhã",today);
+  add("Tarde",today);
+  add("Amanhã",tomorrow);
+  add("Privado",today,"b");
+  const r=await call("Detalhe este treino e organize as etapas da prescrição.",{focusedWorkoutId:"Tarde"});
+  assert.match(r.answer,/Tarde/);
+  assert.doesNotMatch(r.answer,/Manhã|Amanhã|Privado/);
+  assert.match((await call(tipsTomorrow,{focusedWorkoutId:"Tarde"})).answer,/Amanhã/);
+  assert.doesNotMatch((await call("Detalhe este treino",{focusedWorkoutId:"Privado"})).answer,/Privado|Tarde|Manhã/);
+});
