@@ -48,8 +48,8 @@ export const kb = {
     ['Você pode falar com a equipe da Vetra pelo e-mail administracao@vetrafit.com.br.','Se a dúvida for sobre um dispositivo, informe a marca e o modelo, sem incluir credenciais.'],'equipe',['cadastro','planos']],
   saudacao:['oi ola bom dia tarde noite obrigado obrigada valeu',
     ['Que bom ter você aqui! Quer conhecer a Vetra como atleta, treinador ou responsável por uma assessoria?'],null,['atleta','treinador','assessoria']],
-  limite:['',['Posso explicar a Vetra, mas não posso consultar contas, alterar dados, prescrever treinos ou orientar sobre saúde.'],null,['treino','vetra']],
-  desconhecido:['',['Não tenho informações confirmadas sobre isso. A equipe da Vetra pode esclarecer sua dúvida.'],'equipe',['vetra','suporte']]
+  limite:['',['Posso mostrar como a Vetra funciona. Para conversar sobre uma sessão específica, entre na sua conta e abra a conversa com seu treinador. Para avaliar sintomas, procure um profissional de saúde.'],null,['treino','vetra']],
+  desconhecido:['',['Quero te ajudar a encontrar a resposta. Você quer conhecer os recursos para atletas, treinadores ou assessorias?'],'equipe',['vetra','suporte']]
 }
 const prompts = {vetra:'O que é a Vetra?',atleta:choices[0],treinador:choices[1],assessoria:choices[2],relogios:choices[3],planos:choices[4],cadastro:choices[5],convite:'Como funciona o convite?',treino:'Como prescrever um treino?',calculadora:'Como funciona a calculadora de corrida?',evolucao:'Como acompanhar a evolução?',vito:'O que o Vito faz?',privacidade:'Como protegem meus dados?',conversas:'Como conversar sobre um treino?',suporte:'Falar com a equipe',execucao:'Como concluir um treino?',entrar:'Como acessar minha conta?'}
 const roles=['atleta','treinador','assessoria']

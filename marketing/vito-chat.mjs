@@ -1,4 +1,4 @@
-import {answer,retrieve,links,choices} from './vito-base.mjs?v=2'
+import {answer,retrieve,links,choices} from './vito-base.mjs?v=3'
 const $=s=>document.querySelector(s)
 const log=$('#messages'), field=$('#visitor'), form=$('#ask-vito'), dialog=$('#chat')
 const storage='vetra-public-1', welcome='✨ Vito\n\nOlá! 👋 Sou o assistente virtual da Vetra.\n\nPosso ajudar você a conhecer a plataforma e descobrir como ela pode facilitar sua rotina de treinos.\n\nComo posso ajudar?'

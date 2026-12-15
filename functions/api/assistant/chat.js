@@ -1,3 +1,4 @@
+import {localHelp,productHelp} from "../../_lib/vito-help.js";
 import {performanceRows} from "../../_lib/athlete-performance.js";
 import {shiftPanelDate} from "../../_lib/panel.js";
 import {tableIntent,tableAnswer,weekly,paceExample} from "../../_lib/vito-tables.js";
@@ -9,6 +10,10 @@ import { assistantPageLabel, buildVeraInstructions } from "../../_lib/assistant-
 
 import {gemma,enabled,infer,compact,grounded} from "../../_lib/gemma.js";
 const knowledge = [
+  {id:"rotina",title:"Rotina e motivação",keywords:"motivacao desmotivado desmotivada rotina regularidade disciplina constancia tempo organizar conciliar",text:"Escolha um horário que realmente cabe na sua rotina. Confira a agenda da semana e converse com seu treinador sobre os dias mais difíceis de cumprir. O que costuma atrapalhar mais, o horário ou a disposição?"},
+  {id:"recuperacao",title:"Recuperação e descanso",keywords:"descanso recuperacao sono cansaco fadiga cansado cansada",text:"Observe como foi seu descanso e como percebeu o esforço em sessões parecidas. Anote se o cansaço foi pontual ou se vem se repetindo. Leve essas observações ao treinador antes de mudar a rotina."},
+  {id:"corrida",title:"Estratégia de corrida",keywords:"corrida prova provas maratona resistencia iniciante iniciantes respiracao aquecimento intervalado tiros longao rodagem",text:"Antes da corrida, confira o objetivo da sessão com seu treinador. Observe o ritmo no início, no meio e no fim e registre como percebeu o esforço. Em treinos intervalados, diferencie os trechos de esforço das recuperações ao comparar ritmos."},
+  {id:"tecnica",title:"Indicadores de corrida",keywords:"cadencia passada passadas tecnica elevacao terreno subida descida altimetria",text:"Cadência é a quantidade de passos por minuto. Ao comparar corridas, observe também o ritmo e o relevo. Uma subida pode mudar a passada. Evite adotar um valor de referência isolado como meta pessoal e converse com seu treinador."},
   {id:"relogios", title:"Relógios e apps", keywords:"relogio relogios amazfit zepp garmin polar conectar sincronizar integracao strava",
    text:"Em Meu espaço → Relógios e apps, escolha o serviço e selecione Configurar conexão. Autorize o acesso, sincronize o relógio com o aplicativo de origem e selecione Sincronizar dados na Vetra."},
   {id:"conversas",title:"Mensagens",keywords:"mensagens conversar conversa mensagem chat",
@@ -32,12 +37,6 @@ const knowledge = [
     text: "A prescrição individual, incluindo ritmo, volume, intensidade e ajustes de carga, deve ser combinada com o treinador responsável, que conhece o contexto e os objetivos do atleta. O Vito não deve criar, alterar ou substituir um plano individual."
   },
   {
-    id: "limites-saude",
-    title: "Limites de orientação sobre saúde",
-    keywords: "dor doendo dores dolorido dolorida doloroso incomodo desconforto lesão lesões lesionado machucado sintoma saúde medicamento doença diagnóstico médica joelho perna panturrilha tornozelo quadril tendão falta tontura",
-    text: "O Vito da Vetra oferece informações gerais do produto e de treino que estejam na base aprovada. Ele não avalia sintomas, não diagnostica lesões nem recomenda medicamentos. Em caso de dor, lesão ou outro sintoma, interrompa a atividade se necessário e procure um profissional de saúde; converse também com o treinador antes de retomar ou modificar o treino."
-  },
-  {
     id: "planejamento-corrida",
     title: "Planejamento e relatos das sessões de corrida",
     sourcePath: "docs/RUNNING-ASSESSMENT-PLANNER.md",
@@ -57,7 +56,6 @@ const normalize = value => String(value || "").toLocaleLowerCase("pt-BR").normal
 const terms = value => [...new Set(normalize(value).match(/[a-z0-9]{3,}/g) || [])];
 const PERSONAL_CONTEXT_INTENT = /\b(historic\w*|coment\w*|cansad\w*|fadig\w*|insight\w*|analis\w*|evolu\w*|desempenho|progresso|relato\w*|ultim\w*|execu\w*|resultados?|registros?|compar\w*|consistencia|aderencia|pendencias?|agenda|calendario|hoje|amanha|proxim\w*|semanas?|que dia|como fui|como (?:ele|ela) foi|corri|treinei|completei|conclui|faltei|ritmo medio|pace medio)\b|\b(?:meus? treinos?|meus dados de treino|meu ritmo|minhas? corridas?|minhas? sessoes?|este treino|essa sessao|quant[oa]s? (?:km|quilometros?|treinos?|sessoes?|minutos?|horas?))\b/;
 const PRODUCT_GUIDE_INTENT = /^(?:como|onde) (?:consulto|consultar|vejo|ver|encontro|encontrar|acesso|acessar|abro|abrir|registro|registrar|publico|publicar|sincronizo|sincronizar)\b/;
-const HEALTH_QUERY = /\b(dor(?:es)?|lesao|machucad[oa]|sintoma|febre|tontura|desmaio|falta de ar|dor no peito|remedio|medicamento|diagnostico|doenca|pressao alta|observacao de saude)\b/;
 
 function retrieve(query) {
   const tokens = terms(query).filter(word => !["como","para","que","uma","meu","minha","nao","dos","com","vetra"].includes(word));
@@ -91,27 +89,25 @@ export async function onRequestPost({ request, env }) {
   const focusedWorkoutId = typeof data?.focusedWorkoutId === "string" ? data.focusedWorkoutId.trim() : "";
   if (focusedWorkoutId && focusedWorkoutId.length > 80) return reply({ error: "Treino não encontrado nesta tela." }, 400);
   const page = assistantPageLabel(data?.pageContext, user.role);
-  const asksForPersonalContext = !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && PERSONAL_CONTEXT_INTENT.test(normalizedMessage);
+  const generalQuestion=/^(como|onde|o que|para que|qual a diferenca|dicas)\b/.test(normalizedMessage) &&
+    /\b(funciona|significa|registrar|registro|interpreto|interpretar|lidar|acompanhar|organizar|melhorar|recuperar|esforco|comentario|feedback|cansaco|cadencia|descanso)\b/.test(normalizedMessage) &&
+    !/\b(meus|minhas|historico|ultim\w*|hoje|ontem|semana passada|treino de|compar\w*)\b/.test(normalizedMessage)
+  const asksForPersonalContext = !generalQuestion && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && PERSONAL_CONTEXT_INTENT.test(normalizedMessage);
   const asksForOwnCoach = user.role === "atleta" && /\b(?:quem (?:e|seria) (?:o )?meu treinador|quem (?:e|seria) (?:a )?minha treinadora|quem me acompanha)\b/.test(normalizedMessage);
   const explicitlyIncludesContext = data?.includeContext === true;
   const hasFocusedWorkout = Boolean(focusedWorkoutId);
 
   const personalContextEnabled = enabled(env);
-  if (HEALTH_QUERY.test(normalizedMessage)) {
-    return reply({ answer: "Não consigo avaliar sintomas nem comentários de saúde. Acolha o relato e converse com um profissional de saúde; ajustes de treino devem ser revistos com o treinador.", sources: [], answeredFromKnowledge: false });
-  }
-  const withoutDates = normalizedMessage.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/g, " ");
-  if (/@|\d{5,}|(?:\d[ ().-]*){10}|\b(cpf|telefone|senha|email|doenca|medico|pressao|batimentos|sintomas|remedio|exame|diagnostico)\b/.test(withoutDates)) {
-    return reply({ answer: "Por privacidade, remova dados pessoais ou de saúde da pergunta. Você pode perguntar sem incluir identificadores.", sources: [], answeredFromKnowledge: false });
-  }
-
   if (user.role === "atleta" && data?.athleteId && data.athleteId !== user.user_id) return reply({ error: "Acesso não autorizado." }, 403);
+  const help=localHelp(normalizedMessage.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/g," "),user.role)
+  if(help) return reply({answer:help,sources:[],answeredFromKnowledge:true})
+
   const athleteMentions = await findLinkedAthleteMentions(env, user, normalizedMessage);
   const dialog=dialogue(normalizedMessage,data?.topics)
   const tableKind=gemma(env) && !focusedWorkoutId && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && tableIntent(normalizedMessage)
   const continuing=gemma(env) && explicitlyIncludesContext && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) &&
     (dialog.follow || /minha performance|quero melhorar|meu desempenho|minha regularidade/.test(normalizedMessage))
-  const tip=gemma(env) && user.role==="atleta" && !hasFocusedWorkout ? guidance(normalizedMessage,dialog.topic) : null
+  const tip=gemma(env) && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && user.role==="atleta" && !hasFocusedWorkout ? guidance(normalizedMessage,dialog.topic) : null
   const generalTip=tip && !/registros|histori|analise|meus treinos|como foi|quanto|ultim|compar.*meu|evolu|desempenho|performance/.test(normalizedMessage)
     && (!explicitlyIncludesContext || !dialog.follow)
   const needsContext = Boolean(tableKind) || !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
@@ -128,13 +124,13 @@ export async function onRequestPost({ request, env }) {
   }
   let personalContext = null;
   if (user.role === "treinador(a)" && needsContext && !selectedAthleteId) {
-    return reply({ answer: "Para analisar dados de uma pessoa, selecione um atleta autorizado no campo de contexto antes de enviar a pergunta.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Qual atleta você gostaria de acompanhar? Selecione o nome dele na lista de atletas autorizados e eu confiro os registros disponíveis.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "treinador(a)" && needsContext && !explicitlyIncludesContext) {
-    return reply({ answer: "Marque a opção para incluir o contexto do atleta selecionado nesta pergunta.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Marque a opção de incluir os dados do atleta nesta pergunta. Assim posso responder com base nos registros que ele autorizou.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "atleta" && needsContext && !explicitlyIncludesContext) {
-    return reply({ consentRequired: true, answer: "Para consultar seus treinos, agenda ou execuções, autorize o uso dos seus dados de treino em Dados.", sources: [], answeredFromKnowledge: false });
+    return reply({ consentRequired: true, answer: "Posso conferir isso para você. Abra **Dados** e autorize a consulta aos seus treinos, se quiser. Também posso explicar como consultar a agenda sem acessar seu histórico.", sources: [], answeredFromKnowledge: false });
   }
 
   if (needsContext && explicitlyIncludesContext) {
@@ -144,7 +140,7 @@ export async function onRequestPost({ request, env }) {
     if (resolved.status === "workout_not_found") return reply({ error: "O treino aberto não está disponível para esta conta ou vínculo." }, 404);
     if (resolved.status === "consent_required") {
       return reply({ consentRequired: user.role === "atleta", answer: user.role === "atleta"
-        ? "O compartilhamento de contexto está desativado. Ative a opção no Vito para usar seus registros."
+        ? "O compartilhamento de contexto está desativado. Se quiser uma análise pessoal, você pode ativá-lo em **Dados**. Também posso ajudar com orientações gerais."
         : "Este atleta ainda não autorizou o uso de seus dados de treino pelo Vito. Posso responder sem acessar esses dados.", sources: [], answeredFromKnowledge: false });
     }
     personalContext = resolved.data;
@@ -184,15 +180,16 @@ export async function onRequestPost({ request, env }) {
     }
   }
   const sources = retrieve(message);
-  if (sources.some(source => source.id === "limites-saude")) {
-    return reply({ answer: "Não consigo avaliar sintomas nem comentários de saúde. Acolha o relato e converse com um profissional de saúde; ajustes de treino devem ser revistos com o treinador.", sources: [], answeredFromKnowledge: false });
+  if(!personalContext && !tip && (!sources.length || PRODUCT_GUIDE_INTENT.test(normalizedMessage))){
+    const guide=productHelp(normalizedMessage,user.role)
+    if(guide) sources.push({id:"guia-vetra",title:"Guia de recursos da Vetra",text:guide})
   }
   if(tip) {
     const keep=sources.filter(s=>s.id!=="orientacao-individual")
     sources.splice(0,sources.length,{id:"orientacao-esportiva",title:"Orientações gerais de corrida da Vetra",text:tip.text},...keep)
   }
   if (!sources.length && !personalContext) return reply({
-    answer: "Ainda não encontrei orientação Vetra suficiente para responder. Posso ajudar com corrida, sessões registradas e recursos da Vetra ligados ao treino. Para decisões individuais, converse com o treinador.",
+    answer: "Quero entender melhor para te ajudar. Você está tentando usar algum recurso da **Vetra** ou quer uma sugestão sobre seus treinos? Se for uma dúvida sobre o aplicativo, me diga qual tela está aberta.",
     sources: [],
     answeredFromKnowledge: false
   });

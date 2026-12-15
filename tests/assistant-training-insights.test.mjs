@@ -345,3 +345,20 @@ test("Agenda da semana exige autorização e vínculo e cobre sete dias",async t
    assert.match(result.table.rows.at(-1)[0],/^Dom/)
  }
 })
+
+test("Vito distingue relato pessoal, apoio ao treinador, suporte e dados sensíveis",async t=>{
+ const {env}=await fixture(t)
+ let calls=0
+ Object.assign(env,{VITO_PROVIDER:"gemma",VITO_DB:env.DB,VITO_AI:{run:()=>{calls++;throw Error("unexpected")}}})
+ const ask=async(id,message)=> (await (await onRequestPost({env,request:new Request(origin+"/api/assistant/chat",{method:"POST",headers:{origin,cookie:"__Host-vetra_session="+id,"content-type":"application/json"},body:JSON.stringify({message})})})).json()).answer
+ assert.match(await ask("a1","Falta um treino na agenda"),/localizar/)
+ assert.match(await ask("a1","Como registrar meu esforço?"),/Meus treinos/)
+ assert.match(await ask("a1","Como relato uma dor na perna?"),/comentário do treino/)
+ assert.match(await ask("c1","Meu aluno relatou dor na perna"),/responder ao atleta/)
+ assert.match(await ask("a1","Sinto falta de ar"),/192/)
+ assert.match(await ask("a1","Esqueci minha senha"),/Esqueci minha senha/)
+ assert.match(await ask("a1","Onde vejo os batimentos?"),/Relógios e apps/)
+ assert.match(await ask("c1","Como publicar a semana?"),/Calculadora/)
+ assert.match(await ask("a1","Como revogar autorização do Vito?"),/Dados/)
+ assert.equal(calls,0)
+})

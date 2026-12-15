@@ -561,8 +561,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
           {label:"🎯 Menos esforço",prompt:"Quero terminar a corrida com menos esforço."}
         ] : (result.sources || []).length ? followUpQuestions(contextSettings?.role || "atleta", pageState.key) : []
       });
-      status.textContent = result.mode==="local" ? "Resposta resumida pela Vetra. A análise por IA não foi concluída." : result.answeredFromKnowledge
-        ? "" : "Resposta limitada às informações disponíveis; confira as fontes mostradas.";
+      status.textContent = result.mode==="local" ? "Preparei um resumo local. Você pode tentar a análise por IA novamente em instantes." : "";
     } catch (error) {
       if (activeRequest !== controller) {
         if (!activeRequest && !launcher.hidden) status.textContent = error.message;
