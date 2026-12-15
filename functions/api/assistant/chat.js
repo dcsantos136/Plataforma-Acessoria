@@ -1,3 +1,4 @@
+import {planRequest,loadPlans,planAnswer} from "../../_lib/vito-plan.js";
 import {executionSummary} from "../../_lib/vito-executions.js";
 import {localHelp,productHelp} from "../../_lib/vito-help.js";
 import {performanceRows} from "../../_lib/athlete-performance.js";
@@ -6,7 +7,7 @@ import {tableIntent,tableAnswer,weekly,paceExample} from "../../_lib/vito-tables
 import {continuationLabel,dialogue,localAnswer,instructions,guidance,usefulTip} from "../../_lib/vito-dialog.js";
 import { vitoFetch } from '../../_lib/vito.js';
 import { reply, requireUser, sameOrigin, parseJson, rateLimit } from "../../_lib/auth.js";
-import { findLinkedAthleteMentions, formatAssistantContext, loadAuthorizedAssistantContext } from "../../_lib/assistant-context.js";
+import { authorizeAssistantAthlete, findLinkedAthleteMentions, formatAssistantContext, loadAuthorizedAssistantContext } from "../../_lib/assistant-context.js";
 import { assistantPageLabel, buildVeraInstructions } from "../../_lib/assistant-presentation.js";
 
 import {gemma,enabled,infer,compact,grounded} from "../../_lib/gemma.js";
@@ -108,6 +109,8 @@ export async function onRequestPost({ request, env }) {
   const help=localHelp(normalizedMessage.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/g," "),user.role)
   if(help) return reply({answer:help,sources:[],answeredFromKnowledge:true})
 
+  const plan=planRequest(normalizedMessage,undefined,focusedWorkoutId);
+  if (plan?.clarify) return reply({answer:plan.clarify,sources:[],answeredFromKnowledge:false});
   const athleteMentions = await findLinkedAthleteMentions(env, user, normalizedMessage);
   const dialog=dialogue(normalizedMessage,data?.topics)
   const tableKind=gemma(env) && !focusedWorkoutId && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && tableIntent(normalizedMessage)
@@ -116,7 +119,7 @@ export async function onRequestPost({ request, env }) {
   const tip=gemma(env) && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && user.role==="atleta" && !hasFocusedWorkout ? guidance(normalizedMessage,dialog.topic) : null
   const generalTip=tip && !/registros|histori|analise|meus treinos|como foi|quanto|ultim|compar.*meu|evolu|desempenho|performance/.test(normalizedMessage)
     && (!explicitlyIncludesContext || !dialog.follow)
-  const needsContext = Boolean(tableKind) || !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
+  const needsContext = Boolean(plan) || Boolean(tableKind) || !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
     (user.role === "treinador(a)" && Boolean(selectedAthleteId) && explicitlyIncludesContext &&
       !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && /\b(treinos?|sessoes?|corrida|volume|frequencia|esforco)\b/.test(normalizedMessage)));
   if (!personalContextEnabled && needsContext) {
@@ -141,13 +144,18 @@ export async function onRequestPost({ request, env }) {
 
   if (needsContext && explicitlyIncludesContext) {
     const athleteId = user.role === "atleta" ? user.user_id : selectedAthleteId;
-    const resolved = await loadAuthorizedAssistantContext(env, user, athleteId, focusedWorkoutId || null);
+    const resolved = plan ? await authorizeAssistantAthlete(env,user,athleteId)
+      : await loadAuthorizedAssistantContext(env, user, athleteId, focusedWorkoutId || null);
     if (resolved.status === "not_found") return reply({ error: "Atleta não encontrado no seu vínculo ativo." }, 404);
     if (resolved.status === "workout_not_found") return reply({ error: "O treino aberto não está disponível para esta conta ou vínculo." }, 404);
     if (resolved.status === "consent_required") {
       return reply({ consentRequired: user.role === "atleta", answer: user.role === "atleta"
         ? "O compartilhamento de contexto está desativado. Se quiser uma análise pessoal, você pode ativá-lo em **Dados**. Também posso ajudar com orientações gerais."
         : "Este atleta ainda não autorizou o uso de seus dados de treino pelo Vito. Posso responder sem acessar esses dados.", sources: [], answeredFromKnowledge: false });
+    }
+    if (plan) {
+      const sessions=await loadPlans(env,resolved.athlete.id,resolved.trainerId,plan);
+      return reply(await planAnswer(env,plan,sessions));
     }
     personalContext = resolved.data;
     if(tableKind==="week"){
