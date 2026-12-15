@@ -47,7 +47,7 @@ export async function findLinkedAthleteMentions(env, user, normalizedMessage) {
   });
 }
 
-export async function loadAuthorizedAssistantContext(env, user, athleteId, focusedWorkoutId = null) {
+export async function authorizeAssistantAthlete(env, user, athleteId) {
   let athlete;
   let trainerId;
   let trainerName = null;
@@ -77,6 +77,13 @@ export async function loadAuthorizedAssistantContext(env, user, athleteId, focus
   if (!athlete) return { status: "not_found" };
   if (!authorized(env,athlete.assistant_context_consent_at)) return { status: "consent_required" };
 
+  return {status:"ok",athlete,trainerId,trainerName};
+}
+
+export async function loadAuthorizedAssistantContext(env, user, athleteId, focusedWorkoutId = null) {
+  const access=await authorizeAssistantAthlete(env,user,athleteId);
+  if (access.status!=="ok") return access;
+  const {athlete,trainerId,trainerName}=access;
   const today = panelToday();
   const historyStart = shiftPanelDate(today, -89);
   const agendaEnd = shiftPanelDate(today, 14);
