@@ -246,3 +246,12 @@ html[data-theme="light"] .vetra-chat-launcher .vito-caption {
 #vetra-assistant-widget .is-writing::after{content:"…";animation:vitoDots 1s ease-in-out infinite alternate}
 @keyframes vitoDots{from{opacity:.35}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#vetra-assistant-widget .is-writing::after{animation:none}}
+
+#vetra-assistant-widget [data-trainer-context] {width:min(368px,calc(100vw - 28px))}
+#vetra-assistant-widget [data-trainer-context] label {display:block;font-weight:650;margin-bottom:5px;color:var(--ink-vito)}
+#vetra-assistant-widget [data-trainer-context] select {
+  width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #acb4db;
+  border-radius:10px;background:white;color:var(--ink-vito);font:inherit;font-size:16px;
+}
+#vetra-assistant-widget [data-trainer-context] [data-coach-confirm]:enabled {background:var(--electric);color:white}
+#vetra-assistant-widget [data-trainer-context] button:disabled {cursor:not-allowed}
