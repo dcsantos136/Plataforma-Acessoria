@@ -15,7 +15,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     expand: '<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/>',
     shrink: '<path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"/>',
     close: '<path d="m18 6-12 12M6 6l12 12"/>',
-    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    send: '<path d="M12 20V4M5 11l7-7 7 7"/>',
     trend: '<path d="m3 17 6-6 4 4 8-9"/><path d="M15 6h6v6"/>',
     calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
     guide: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01"/>'
@@ -29,7 +29,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   launcher.setAttribute("aria-label", "Conversar com Vito");
   launcher.setAttribute("aria-expanded", "false");
   launcher.setAttribute("aria-controls", "vetra-assistant-widget");
-  launcher.innerHTML = svg("vito");
+  launcher.innerHTML = '<span class="vito-caption" aria-hidden="true">Vito</span>' + svg("vito");
 
   const widget = document.createElement("section");
   widget.className = "vetra-chat-widget";
@@ -472,9 +472,8 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa com Vito") current.title = text.slice(0, 54); }
     current.messages = current.messages.filter(message => !message.retry);
     drawMessages();
-    const pendingText = loadingText(text, pageState.key, Boolean(contextSettings?.contextConsent || contextInclude.checked));
-    status.textContent = pendingText;
-    const pending = document.createElement("p"); pending.className = "vetra-chat-pending"; pending.textContent = pendingText; messages.append(pending); messages.scrollTop = messages.scrollHeight;
+    status.textContent = loadingText(text, pageState.key, Boolean(contextSettings?.contextConsent || contextInclude.checked));
+    messages.scrollTop = messages.scrollHeight;
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
       const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
@@ -528,7 +527,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       window.clearTimeout(timer);
       if (activeRequest !== controller) return;
       activeRequest = null;
-      messages.querySelector(".vetra-chat-pending")?.remove(); drawMessages();
+      drawMessages();
       busy = false; updateDataButton(); input.readOnly = false; send.disabled = !input.value.trim();
       widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = false; });
 
