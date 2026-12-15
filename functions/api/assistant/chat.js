@@ -117,17 +117,17 @@ export async function onRequestPost({ request, env }) {
     return reply({ answer: "O contexto pessoal do Vito ainda não está habilitado neste ambiente. Posso responder perguntas gerais sem consultar históricos ou comentários.", sources: [], answeredFromKnowledge: false });
   }
   if (athleteMentions.length > 1) {
-    return reply({ answer: "Para proteger os dados, analise uma pessoa por vez. Selecione um atleta autorizado no campo de contexto.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Para proteger os dados, analise uma pessoa por vez. Abra **Dados** e selecione um atleta autorizado.", sources: [], answeredFromKnowledge: false });
   }
   if (athleteMentions.length === 1 && athleteMentions[0].id !== selectedAthleteId) {
-    return reply({ answer: "Selecione no campo de contexto o mesmo atleta citado na pergunta. Assim, só consulto o vínculo correto.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Em **Dados**, selecione o mesmo atleta citado na pergunta. Assim, só consulto o vínculo correto.", sources: [], answeredFromKnowledge: false });
   }
   let personalContext = null;
   if (user.role === "treinador(a)" && needsContext && !selectedAthleteId) {
-    return reply({ answer: "Qual atleta você gostaria de acompanhar? Selecione o nome dele na lista de atletas autorizados e eu confiro os registros disponíveis.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Qual atleta você gostaria de acompanhar? Abra **Dados**, selecione o atleta autorizado e confirme o uso na próxima pergunta.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "treinador(a)" && needsContext && !explicitlyIncludesContext) {
-    return reply({ answer: "Marque a opção de incluir os dados do atleta nesta pergunta. Assim posso responder com base nos registros que ele autorizou.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Abra **Dados** e confirme o uso dos indicadores na próxima pergunta. Assim posso responder com base nos registros que ele autorizou.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "atleta" && needsContext && !explicitlyIncludesContext) {
     return reply({ consentRequired: true, answer: "Posso conferir isso para você. Abra **Dados** e autorize a consulta aos seus treinos, se quiser. Também posso explicar como consultar a agenda sem acessar seu histórico.", sources: [], answeredFromKnowledge: false });
