@@ -210,13 +210,16 @@ body button.vetra-chat-launcher[aria-controls="vetra-assistant-widget"] {
   #vetra-assistant-widget .vetra-chat-messages {padding:14px}
 }
 
-/* Uma única mensagem de estado, alinhada ao campo de envio. */
-#vetra-assistant-widget .vetra-chat-status:not(:empty) {
-  padding: 0 1.15rem;
+/* O status fica imediatamente acima do campo, fora do histórico rolável. */
+#vetra-assistant-widget .vetra-chat-composer > .vetra-chat-status {
+  margin: 0;
+  padding: 0 12px 4px;
   font-size: 13px;
   line-height: 1.4;
 }
-#vetra-assistant-widget .vetra-chat-status:not(:empty) + .vetra-chat-composer {
-  border-top: 0;
-  padding-top: 4px;
+#vetra-assistant-widget .vetra-chat-status:empty,
+#vetra-assistant-widget .vetra-chat-messages .vetra-chat-pending,
+#vetra-assistant-widget .vetra-chat-messages .vetra-chat-status,
+#vetra-assistant-widget .vetra-chat-composer > .vetra-chat-status ~ .vetra-chat-status {
+  display: none !important;
 }

@@ -1,5 +1,6 @@
 import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
+  if (document.querySelector("#vetra-assistant-widget")) return;
   const conversations = [];
   let current = makeConversation();
   let busy = false, activeRequest;
@@ -81,8 +82,9 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       </div>
     </div>
     <div class="vetra-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
-    <p class="vetra-chat-status" role="status" aria-live="polite"></p>
-    <div class="vetra-chat-composer"><form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="1" maxlength="1200" placeholder="Pergunte ao Vito..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
+    <div class="vetra-chat-composer">
+      <p class="vetra-chat-status" role="status" aria-atomic="true"></p>
+      <form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="1" maxlength="1200" placeholder="Pergunte ao Vito..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
     </div>
     <div class="vetra-chat-history" hidden><strong>Conversas desta sessão</strong><div data-history-list></div></div>`;
   document.body.append(launcher, widget);
@@ -217,14 +219,10 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       title.textContent = item.title; note.textContent = item.note; copy.append(title, note); button.append(iconNode, copy); grid.append(button);
     }
   }
-  function loadingText(question, page, includeContext) {
+  function loadingText(question, includeContext) {
     if (!includeContext) return "Vito está escrevendo…";
-    const normalized = question.toLocaleLowerCase("pt-BR");
-    if (/compar|anterior|varia[cç]|evolu[cç]|indicador/.test(normalized)) return "Comparando os períodos…";
-    if (includeContext || ["calendar", "workout-detail", "running-week", "workouts"].includes(page)) return "Consultando seus treinos…";
-    if (page === "reports") return "Analisando seus indicadores…";
-    if (["athlete-profile", "calculator"].includes(page)) return "Analisando as informações disponíveis…";
-    return "Vito está escrevendo…";
+    return /compar|anterior|varia[cç]|evolu[cç]|indicador/i.test(question)
+      ? "Comparando os períodos…" : "Consultando seus treinos…";
   }
   async function loadContextSettings(force = false) {
     if (saving || contextSettingsLoading || (contextSettings && !force)) return;
@@ -472,13 +470,13 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa com Vito") current.title = text.slice(0, 54); }
     current.messages = current.messages.filter(message => !message.retry);
     drawMessages();
-    status.textContent = loadingText(text, pageState.key, Boolean(contextSettings?.contextConsent || contextInclude.checked));
     messages.scrollTop = messages.scrollHeight;
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
       const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
         ? contextSettings?.contextConsent
         : contextSettings?.contextEnabled && contextSettings?.role === "treinador(a)" && contextInclude.checked && Boolean(contextAthlete.value);
+      status.textContent = loadingText(text, includeContext);
       const requestBody = { message: text, includeContext, pageContext: pageState.key };
       if (currentInsightId && contextSettings?.role === "atleta" && includeContext) requestBody.insightId = currentInsightId;
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
@@ -522,7 +520,8 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         return;
       }
       const unavailable = error.name === "AbortError" ? "A resposta demorou demais. Verifique sua conexão e tente novamente." : (error.message || "Não foi possível responder agora. Tente novamente.");
-      current.messages.push({ role: "assistant", text: unavailable, retry: true, retryQuestion: text }); status.textContent = "A solicitação não foi concluída. Você pode tentar novamente.";
+      status.textContent = "";
+      current.messages.push({ role: "assistant", text: unavailable, retry: true, retryQuestion: text });
     } finally {
       window.clearTimeout(timer);
       if (activeRequest !== controller) return;
