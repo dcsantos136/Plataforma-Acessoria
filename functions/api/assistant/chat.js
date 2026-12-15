@@ -1,3 +1,4 @@
+import {tableIntent,tableAnswer} from "../../_lib/vito-tables.js";
 import {dialogue,localAnswer,instructions,guidance,usefulTip} from "../../_lib/vito-dialog.js";
 import { vitoFetch } from '../../_lib/vito.js';
 import { reply, requireUser, sameOrigin, parseJson, rateLimit } from "../../_lib/auth.js";
@@ -105,12 +106,13 @@ export async function onRequestPost({ request, env }) {
   if (user.role === "atleta" && data?.athleteId && data.athleteId !== user.user_id) return reply({ error: "Acesso não autorizado." }, 403);
   const athleteMentions = await findLinkedAthleteMentions(env, user, normalizedMessage);
   const dialog=dialogue(normalizedMessage,data?.topics)
+  const tableKind=gemma(env) && !focusedWorkoutId && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && tableIntent(normalizedMessage)
   const continuing=gemma(env) && explicitlyIncludesContext && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) &&
     (dialog.follow || /minha performance|quero melhorar|meu desempenho|minha regularidade/.test(normalizedMessage))
   const tip=gemma(env) && user.role==="atleta" && !hasFocusedWorkout ? guidance(normalizedMessage,dialog.topic) : null
   const generalTip=tip && !/registros|histori|analise|meus treinos|como foi|quanto|ultim|compar.*meu|evolu|desempenho|performance/.test(normalizedMessage)
     && (!explicitlyIncludesContext || !dialog.follow)
-  const needsContext = !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
+  const needsContext = Boolean(tableKind) || !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
     (user.role === "treinador(a)" && Boolean(selectedAthleteId) && explicitlyIncludesContext &&
       !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && /\b(treinos?|sessoes?|corrida|volume|frequencia|esforco)\b/.test(normalizedMessage)));
   if (!personalContextEnabled && needsContext) {
@@ -144,6 +146,14 @@ export async function onRequestPost({ request, env }) {
         : "Este atleta ainda não autorizou o uso de seus dados de treino pelo Vito. Posso responder sem acessar esses dados.", sources: [], answeredFromKnowledge: false });
     }
     personalContext = resolved.data;
+    if(tableKind) {
+      const recent=tableKind==="recent"
+      const result=tableAnswer(personalContext,tableKind,normalizedMessage)
+      return reply({...result,answeredFromKnowledge:true,topic:tableKind==="agenda"?"agenda":"registros",
+        sources:[{id:"contexto-pessoal-autorizado",title:"Registros de corrida autorizados, sem sessões vinculadas a dispositivos"}],
+        analysisPeriod:describePeriod(personalContext),contextWasTruncated:recent?
+          personalContext.workoutsTruncated || personalContext.runningReportsTruncated : tableKind==="agenda" && personalContext.agendaTruncated})
+    }
     const hasTrainingRecords = personalContext.workouts.length || personalContext.runningReports.length ||
       personalContext.agenda.length || personalContext.focusedWorkout;
     if (!hasTrainingRecords && !tip && !(asksForOwnCoach && personalContext.trainerName)) {

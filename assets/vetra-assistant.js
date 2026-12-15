@@ -36,7 +36,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   widget.setAttribute("aria-label", "Vito, assistente de inteligência artificial da Vetra");
   widget.innerHTML = `
     <header class="vetra-chat-header"><div class="vetra-chat-avatar" aria-hidden="true"><img src="/assets/vito-chat.svg" alt=""></div>
-      <div class="vetra-chat-title"><strong>Vito · IA da Vetra</strong><small>Corrida e acompanhamento</small></div>
+      <div class="vetra-chat-title"><strong>✨ Vito</strong><small>Corrida e acompanhamento</small></div>
       <div class="vetra-chat-controls">
         <button class="vetra-chat-icon" type="button" data-action="history" aria-label="Ver conversas desta sessão" title="Conversas desta sessão">${svg("history")}</button>
         <button class="vetra-chat-icon" type="button" data-action="new" aria-label="Nova conversa com Vito" title="Nova conversa com Vito">${svg("plus")}</button>
@@ -94,7 +94,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   let requestedAthlete="", dayReference="";
   const coachTitle=()=>{
     const selected=contextAthlete.selectedOptions[0];
-    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"Vito · Analisando "+selected.textContent:"Vito · IA da Vetra";
+    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"✨ Vito · Analisando "+selected.textContent:"✨ Vito";
   };
   window.addEventListener("vetra:coach-reset",()=>{
     if(!requestedAthlete&&!contextAthlete.value)return;
@@ -120,7 +120,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (role === "atleta" && ["dashboard", "running-week"].includes(page)) return [
       { title: "Próximo treino", note: "Consultar a próxima sessão.", prompt: "Qual é meu próximo treino?", icon: "guide" },
       { title: "Minha semana", note: "Rever sessões registradas.", prompt: "Como foi minha semana?", icon: "trend" },
-      { title: "Agenda", note: "Abrir seus treinos.", route: "calendar", icon: "calendar" },
+      { title: "Meus treinos", note: "Ver sessões publicadas.", prompt: "Mostre meus próximos treinos", icon: "calendar" },
     ];
     if (page === "reports") return [
       { title: "Comparar períodos", note: "Verificar se há dados suficientes.", prompt: "Compare meus registros dos últimos 28 dias com os 28 dias anteriores.", icon: "trend" },
@@ -147,11 +147,11 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   function followUpQuestions(role, page) {
     if (role === "treinador(a)") return page === "athlete-profile"
       ? [{ label: "Abrir registros", route: "records" }, { label: "Voltar à carteira", route: "athletes" }]
-      : [{ label: "Consultar pendências", route: "records" }, { label: "Abrir agenda", route: "calendar" }];
-    if (page === "reports") return [{ label: "Abrir agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
+      : [{ label: "Consultar pendências", route: "records" }, { label: "📅 Abrir agenda", route: "calendar" }];
+    if (page === "reports") return [{ label: "📅 Abrir agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
     if (page === "workout-detail") return [{ label: "Ver agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
-    if (page === "integrations") return [{ label: "Abrir agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
-    return [{ label: "Abrir agenda", route: "calendar" }, { label: "Consultar evolução", route: "reports" }];
+    if (page === "integrations") return [{ label: "📅 Abrir agenda", route: "calendar" }, { label: "Ver meus treinos", route: "workouts" }];
+    return [{ label: "📅 Abrir agenda", route: "calendar" }, { label: "📊 Consultar evolução", route: "reports" }];
   }
   function renderStarterSuggestions() {
     if (!contextSettings) return;
@@ -169,13 +169,27 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       title.textContent = item.title; note.textContent = item.note; copy.append(title, note); button.append(iconNode, copy); grid.append(button);
     }
   }
-  function loadingText(question, page, includeContext) {
-    const normalized = question.toLocaleLowerCase("pt-BR");
-    if (/compar|anterior|varia[cç]|evolu[cç]|indicador/.test(normalized)) return "Comparando os períodos…";
-    if (includeContext || ["calendar", "workout-detail", "running-week", "workouts"].includes(page)) return "Consultando seus treinos…";
-    if (page === "reports") return "Analisando seus indicadores…";
-    if (["athlete-profile", "calculator"].includes(page)) return "Analisando as informações disponíveis…";
-    return "Vito está escrevendo…";
+  function renderDataTable(body,data) {
+    const wrap=document.createElement("div")
+    wrap.className="vetra-chat-table-wrap"
+    const table=document.createElement("table")
+    if(data.headers[0]==="Data")table.className="vito-sessions"
+    table.createCaption().textContent=data.caption
+    const header=table.createTHead().insertRow()
+    for(const title of data.headers){
+      const th=document.createElement("th")
+      th.scope="col"; th.textContent=title; header.append(th)
+    }
+    const rows=table.createTBody()
+    for(const values of data.rows){
+      const row=rows.insertRow()
+      for(const value of values) row.insertCell().textContent=value
+    }
+    wrap.append(table); body.append(wrap)
+    if(data.note){
+      const note=document.createElement("em")
+      note.textContent=data.note; body.append(note)
+    }
   }
   async function loadContextSettings(force = false) {
     if (contextSettingsLoading || (contextSettings && !force)) return;
@@ -267,6 +281,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     }
   }
   function resetSession() {
+    status.classList.remove("is-writing");
     activeRequest?.abort();
     activeRequest = null;
     conversations.length = 0;
@@ -301,11 +316,12 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         const node = document.createElement("article");
         node.className = `vetra-chat-message ${message.role}`;
         const label = document.createElement("strong");
-        label.textContent = message.role === "user" ? "Você" : "Vito";
+        label.textContent = message.role === "user" ? "Você" : "✨ Vito";
         const body = document.createElement("div"); body.className = "vetra-chat-answer";
         if (message.role === "assistant") renderVeraMarkdown(body, message.text, { role: contextSettings?.role || "atleta" });
         else body.textContent = message.text;
         node.append(label, body);
+        if(message.table) renderDataTable(body,message.table);
         if(message.indicators?.length){
           const grid=document.createElement("dl");
           grid.className="vito-stats";
@@ -394,9 +410,8 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa com Vito") current.title = text.slice(0, 54); }
     current.messages = current.messages.filter(message => !message.retry);
     drawMessages();
-    const pendingText = loadingText(text, pageState.key, Boolean(contextConsent.checked || contextInclude.checked));
-    status.textContent = pendingText;
-    const pending = document.createElement("p"); pending.className = "vetra-chat-pending"; pending.textContent = pendingText; messages.append(pending); messages.scrollTop = messages.scrollHeight;
+    status.textContent = "✨ Vito está escrevendo";
+    status.classList.add("is-writing");
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
       const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
@@ -422,12 +437,12 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       if (typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.sources)) throw new Error("A resposta ficou indisponível. Tente novamente.");
       current.turns=scope && result.topic ? [...(current.turns||[]),result.topic].slice(-6) : [];
       current.messages.push({
-        role: "assistant", indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
+        role: "assistant", table:result.table, indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
         contextWasTruncated: Boolean(result.contextWasTruncated),
         suggestions: result.goal==="evolucao" ? [
-          {label:"Correr mais rápido",prompt:"Quero correr mais rápido. Como avaliar meu pace?"},
-          {label:"Correr mais longe",prompt:"Quero correr mais longe. Como acompanhar minha distância?"},
-          {label:"Menos esforço",prompt:"Quero terminar a corrida com menos esforço."}
+          {label:"⚡ Correr mais rápido",prompt:"Quero correr mais rápido. Como avaliar meu pace?"},
+          {label:"🏃 Correr mais longe",prompt:"Quero correr mais longe. Como acompanhar minha distância?"},
+          {label:"🎯 Menos esforço",prompt:"Quero terminar a corrida com menos esforço."}
         ] : (result.sources || []).length ? followUpQuestions(contextSettings?.role || "atleta", pageState.key) : []
       });
       status.textContent = result.mode==="local" ? "Resposta resumida pela Vetra. A análise por IA não foi concluída." : result.answeredFromKnowledge
@@ -443,7 +458,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       window.clearTimeout(timer);
       if (activeRequest !== controller) return;
       activeRequest = null;
-      messages.querySelector(".vetra-chat-pending")?.remove(); drawMessages();
+      status.classList.remove("is-writing"); drawMessages();
       busy = false; input.readOnly = false; send.disabled = !input.value.trim();
       widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = false; });
 
