@@ -1,4 +1,4 @@
-import {coachRequest, continueReply, remember} from "./vito-conversation.mjs?v=102";
+import {coachRequest, continueReply, remember} from "./vito-conversation.mjs?v=103";
 import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
   if (document.querySelector("#vetra-assistant-widget")) return;
@@ -618,12 +618,13 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       }
       current.turns=scope && result.topic ? [...(current.turns||[]),result.topic].slice(-6) : [];
       current.messages.push({
-        role: "assistant", memory:remember(result,questionText),
+        role: "assistant", memory:remember(result,questionText), planDate:result.planDate,
         pendingExecution:result.askExecutionTarget ? execution?.period : null,
         executionPeriod:execution && result.table ? execution.period : null,
         table:result.table, indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
         contextWasTruncated: Boolean(result.contextWasTruncated),
         suggestions: result.askExecutionTarget ? [{label:"Todos os atletas",prompt:"Todos os atletas"},{label:"Cancelar",prompt:"Cancelar"}]
+          : result.planDate ? [{label:"Abrir Agenda",route:"calendar",closeChat:true}]
           : execution ? [] : result.goal==="ritmo" ? [
           {label:"⚡ Ganhar velocidade",prompt:"Como posso acompanhar minha velocidade em percursos semelhantes?"},
           {label:"🏃 Manter o ritmo",prompt:"Como manter o ritmo até o fim da corrida?"},
