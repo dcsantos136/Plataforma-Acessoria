@@ -1,10 +1,11 @@
+import {trainingHelp} from "./vito-training-help.mjs";
 // A memória pertence à conversa aberta. O histórico de mensagens não é enviado ao modelo.
 const fold = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
   .replace(/[*_`]/g,"").replace(/\s+/g," ").trim();
 const plain = s => fold(s).replace(/[.?!,… ]+$/,"");
 const say = (text,suggestions=[]) => ({role:"assistant",text,suggestions});
 const all = /^(?:(?:quero |gostaria de |pode )?(?:ver|consultar|mostrar|analisar|mostre|liste|traga) (?:as execucoes |os treinos )?)?(?:(?:de|para) )?(?:todos|todas|todos os (?:meus )?(?:atletas|alunos|altetas)|todas as atletas|(?:a )?(?:equipe|turma)(?: toda| inteira)?|toda a (?:minha )?equipe)$/;
-const execution = /\b(?:execucoes|execucao|treinos? (?:executados?|realizados?|feitos?|concluidos?|pendentes?)|quem (?:treinou|correu|concluiu|executou)|cumprimento dos treinos)\b/;
+const execution = /\b(?:execucoes|execucao|treinos? (?:foram )?(?:executados?|realizados?|feitos?|concluidos?|pendentes?)|quem (?:treinou|correu|concluiu|executou)|cumprimento dos treinos)\b/;
 const guide = /^(?:como (?:eu )?(?:registro|registrar|consulto|consultar|vejo|ver|acesso|funciona)|onde |o que (?:e|significa)|como orientar)/;
 const periodPattern = /\b(?:nos |dos |nas |das |na |da |de |os |no |do |n)?(?:ultimos? \d+ dias?|\d+ dias?|hoje|ontem|esta semana|essa semana|ultima semana|semana passada|semana atual|este mes|esse mes|semana|mes atual)\b/g;
 function windowFor(q, fallback) {
@@ -22,57 +23,92 @@ function windowFor(q, fallback) {
   if (/\bmes\b/.test(q)) return "month";
   return fallback;
 }
-const audienceQuestion = period => ({
-  ...say("**Para qual atleta?** Responda com o nome, por exemplo “o João”, ou diga “todos os atletas”. Vou consultar apenas os registros autorizados para esta pergunta.",
+const audienceQuestion = (period,view="summary",metric="both") => ({
+  ...say("**Para qual atleta?**",
     [{label:"Todos os atletas",prompt:"Todos os atletas"},{label:"Cancelar",prompt:"Cancelar"}]),
-  pendingExecution:period
+  pendingExecution:period,pendingView:view,pendingMetric:metric
 });
 
-export function coachRequest(previous,text,confirmed,athletes=[]) {
-  const q=plain(text);
-  const pending=previous?.pendingExecution || (previous?.choosePeriod && 7);
-  const prior=previous?.executionPeriod;
-  const fresh=execution.test(q) && !guide.test(q);
-  if (pending && guide.test(q)) return null;
-  if(!pending && !fresh && !(prior && (all.test(q) || /^(?:e )?(?:o |a |do |da |para |de |nos |os ultimos |ontem|hoje|na semana|esta semana|semana passada|ultimos )/.test(q)))) return null;
-  if (/\b(?:dor|dores|lesao|febre|tontura|sintomas?|peito|saude|remedio|senha|cpf|email|medico)\b|@/.test(q)) return null;
-  if (/^(?:cancelar|cancela|deixa|esquece(?: isso)?|nenhum(?: deles)?|nao(?: quero(?: mais)?)?|deixa pra la|pare|parar|desisti)(?: por favor)?$/.test(simple(q))) return {local:say("Consulta cancelada. Nenhum registro foi consultado.")};
-  if(!fresh && /^(?:como |o que |qual |onde |por que |me explique |mudar |quero saber |agora (?:quero|vamos) )/.test(q)) return null;
-  if (!fresh && /^(?:como|qual|onde|quem|por que|quando|o que)\b/.test(q)) return null;
-  // Um filtro não suportado nunca deve virar uma consulta mais ampla.
-  if (/\b(?:exceto|menos|tirando|excluindo|com excecao|somente quem|apenas quem|sem|salvo|que nao|nao quero|nao inclua|nao mostre|na verdade|quer dizer|mas|apenas os|so os|somente os)\b/.test(q)
-      || /\btodos\b.*\b(?:com|que|do grupo|da turma|da equipe|da assessoria|da categoria|da classe|da cidade)\b/.test(q)) {
-    const retry=audienceQuestion(windowFor(q,pending||prior||7)||7);
-    retry.text="Não consultei nenhum registro. Consigo consultar um atleta por vez ou a equipe inteira, sem filtros. Qual nome você quer consultar?";
-    retry.suggestions=retry.suggestions.filter(item=>item.prompt==="Cancelar");
-    return {local:retry};
-  }
-  const period=windowFor(q,fresh?7:(pending||prior));
-  if (!period) return {local:{...say("Posso consultar hoje, ontem, esta semana, a semana passada, este mês ou os últimos 7, 14, 28, 30, 60 ou 90 dias. Qual período você quer?"),choosePeriod:true}};
-  let target=q.replace(/^e /,"").replace(periodPattern,"").replace(/[, ]+$/,"").trim();
-  if (fresh) {
-    const suffix=target.match(/(?:execuco?es|execucao|treinos?|concluidos?|realizados?|executados?|feitos?|pendentes?) (?:d[oa]s?|de|para) (.+)$/);
-    target=suffix?.[1]?.replace(/^(?:treinos?|corrida) (?:d[oa]s?|de|para) /,"")||"";
-    if (/^(?:treinos?|corrida|atletas?|meus atletas|treinos? com os .*|semana anterior)$/.test(target)) target="";
-    if (/\b(?:todos (?:os )?(?:meus )?atletas|toda a equipe|equipe toda|todos os alunos|de todos)(?: por favor)?$/.test(q.replace(periodPattern,"").trim())) target="todos";
-  }
-  if (!fresh && /^(?:todo mundo|todos juntos|a turma toda|o time todo)$/.test(target)) target="todos";
-  target=target.replace(/^(?:so |apenas |somente )/,"");
-  target=target.replace(/^(?:quero ver |quero |mostre |para )?(?:do |da |de |o |a )?(?:atleta )?/,"").replace(/ por favor$/,"").trim();
-  const request=(kind,value)=>({request:{target:kind,value,period}});
-  if (all.test(q.replace(/^e /,"")) || all.test(target) || target==="todos") return request("all");
+const timeWords=/\b(?:tempos?|duracao|duracoes|minutos?|horas?|minutagem)\b/;
+const distanceWords=/\b(?:km|kms|quilometros?|quilometragem|quilometragens|distancias?|volume)\b/;
+const sessionWords=/\b(?:por (?:treino|sessao|dia|execucao)|cada (?:treino|sessao|dia|execucao)|treino a treino|individualmente|dia a dia|detalh\w*|separad\w*)\b/;
+const teamWords=/\b(?:todos(?: os (?:meus )?(?:atletas|alunos|altetas))?|todas as atletas|todo mundo|equipe(?: inteira| toda)?|turma(?: inteira| toda)?|time todo)$/;
+const otherTopic=/\b(?:dor|dores|lesao|febre|tontura|sintomas?|peito|saude|remedio|senha|cpf|email|medico|clima|previsao|chuva|chover|agenda|prescrit\w*|previst\w*|planejad\w*|amanha|melhorar|aumentar|reduzir|feedback|calculadora|sincronizar|relogio|recuperacao|prova|privacidade|permissao|outra coisa|mudar de assunto)\b|@/;
+const unsupportedFilter=/\b(?:exceto|menos|tirando|excluindo|com excecao|somente quem|apenas quem|sem|salvo|que nao|nao quero|nao inclua|nao mostre|na verdade|quer dizer|mas|(?:apenas|so|somente) os (?!kms?\b|tempos?\b|minutos?\b|quilometros?\b))\b|\btodos\b.*\b(?:com|que|do grupo|da turma|da equipe|da assessoria|da categoria|da classe|da cidade)\b/;
 
-  if (/^(?:anterior|ultima|com os anteriores|os|a|na|do|de|da)$/.test(target)) target="";
-  if (pending && (completed.test(simple(q)) || /^(?:ok|entendi|obrigad[oa]|valeu|pronto|sim|claro|pode ser|nao sei|quero sim)(?: obrigad[oa]| valeu)?$/.test(simple(q)))) return {local:audienceQuestion(period)};
-  if (confirmed && !target) return request("id",confirmed);
-  if (!target || /^(?:sim|ok|ainda nao|ele|ela|um atleta|alguem)$/.test(target)) return {local:audienceQuestion(period)};
-  const known=athletes.some(a=>fold(a.name)===target || fold(a.name).startsWith(target+" "));
-  if (!known && pending && (/\b(?:primeir[ao]|segund[ao]|terceir[ao]|ambos|ambas|dois|duas|e|outro|outra|obrigad[oa]|ninguem|talvez|voce|depois|tanto faz)\b/.test(target) || /^nao /.test(target)))
-    return {local:audienceQuestion(period)};
-  if (!known && !fresh && !pending && !/^(?:e )?(?:o |a |do |da |para |de )/.test(q)) return null;
-  if (!known && /\b(?:ritmo|pace|agenda|velocidade|distancia|relatorios|esforco|feedback|meu|minha|como|qual|treinos|calculadora)\b/.test(target) && !fresh) return null;
-  if (!/^[a-z][a-z '-]{0,119}$/.test(target)) return {local:audienceQuestion(period)};
-  return request("name",target);
+function executionTarget(text,athletes) {
+  // Remover apenas termos da consulta. Uma referência nova não pode cair na última seleção.
+  const reduced=text.replace(periodPattern," ").replace(/\s+/g," ").trim()
+    .replace(/^(?:e |agora |tambem )+/,"").replace(/(?:,? por favor| tambem)$/,"").trim();
+  if (all.test(reduced)) return {target:"all"};
+  const names=[...new Set(athletes.map(person=>fold(person.name)).filter(Boolean))];
+  const full=names.filter(n=>(" "+reduced+" ").includes(" "+n+" "));
+  if (full.length>1 || full.length && teamWords.test(reduced)) return {ambiguous:true};
+  if (full.length===1 && reduced.endsWith(full[0]) && !/\b(?:e|ou) (?:o |a )?[a-z]+ (?:e|ou) /.test(reduced) && !/\b(?:todos|equipe|turma)\b/.test(reduced)){
+    const before=reduced.slice(0,-full[0].length).trim();
+    if (!before || /\b(?:do|da|de|para|atleta|o|a)$/.test(before) && !/\b(?:ou|e) (?:o|a)$/.test(before.replace(/^e /,"")))
+      return {target:"name",value:full[0],known:true};
+  }
+  const candidate=reduced
+    .replace(/\b(?:por (?:treino|sessao|dia|execucao|atleta)|treino a treino|dia a dia|cada (?:treino|sessao|dia|execucao)|de cada (?:atleta|um)|de novo)\b/g," ")
+    .replace(/\b(?:voce|dar|passar|passe|quero|gostaria|ver|veja|consultar|consulto|mostrar|mostre|liste|listar|traga|informe|informa|manda|mande|pode|favor|diga|digam|de|me|qual|quais|foi|foram|fez|fizeram|percorrid[oa]s?|corridos?|teve|tem|tiveram|quanto|quantos|quantas|correu|correram|percorreu|percorreram|durou|duraram|treinou|treinaram|gostaria|sao|total|totais|tempos?|duracao|duracoes|minutos?|horas?|minutagem|kms?|quilometros?|quilometragem|quilometragens|distancias?|volume|ritmo|pace|medio|media|treinos?|corridas?|sessoes|sessao|execucao|execucoes|executad[oa]s?|realizad[oa]s?|feit[oa]s?|concluid[oa]s?|pendentes?|registrad[oa]s?|cumprimento|quem|como|andam|andou|esta|estao|analisar|analise|compare|comparar|comparacao|com|anterior|anteriores|resumo|contagem|novamente|resuma|detalh\w*|separad\w*|individualmente|por|dados|mais|tambem|nessas?|nesses?|disso|desse|dessas|desses|mesmo|periodo|apenas|so|somente|cada|soma|somados|geral|dias?|ate|aqui|atletas?|alunos?|meus|minha|que|deles|delas|dele|dela|isso)\b/g," ")
+    .replace(/[,:;+/]/g," ").replace(/\s+/g," ").trim()
+    .replace(/^(?:(?:a|o|as|os|e|do|da|dos|das|na|no|nas|nos|para|pra|em|ao|aos|pelo|pela) +)+/,"")
+    .replace(/(?:^| )(?:(?:a|o|as|os|e|do|da|dos|das|na|no|nas|nos|para|pra|em|ao|aos|pelo|pela)\b *)+$/,"").trim();
+  if (!candidate) return null;
+  if (/^(?:equipe|toda equipe|turma|time|todos|todas|todos juntos|todos alunos|turma toda|equipe toda|equipe inteira|todo mundo|time todo)$/.test(candidate)) return {target:"all"};
+  if (all.test(candidate)) return {target:"all"};
+  const known=names.some(n=>n===candidate || n.startsWith(candidate+" "));
+  if (!known && (/\b(?:primeir[ao]|segund[ao]|terceir[ao]|ambos|ambas|dois|duas|e|outro|outra|obrigad[oa]|ninguem|talvez|voce|depois|tanto faz|ele|ela|alguem|sim|nao|todos|equipe|turma)\b/.test(candidate)
+      || !/^[a-z][a-z '-]{0,119}$/.test(candidate))) return {ambiguous:true};
+  return {target:"name",value:candidate,known};
+}
+
+export function coachRequest(previous,text,confirmed,athletes=[]) {
+  const q=plain(text).replace(/^nao,? agora (?:eu )?quero /,"");
+  if (trainingHelp(q)) return null;
+  if(previous?.endContext || previous?.retry) previous=null;
+  const prior=previous?.executionContext;
+  const pending=previous?.pendingExecution || previous?.choosePeriod;
+  if (/\b\d+(?:[.,]\d+)?\s*(?:km|quilometros?)\b|\b(?:meu|minha|minhas|eu|minha equipe de apoio)\b(?! equipe| turma)/.test(q) || otherTopic.test(q) || guide.test(q) || /^(?:como (?:posso|faco|calcular|melhoro)|por que|o que|onde|me explique|me ensine|para que|explique)\b/.test(q)) return null;
+  const time=timeWords.test(q),distance=distanceWords.test(q),pace=/\bpace\b/.test(q);
+  const metrics=time || distance || pace;
+  const bySession=sessionWords.test(q);
+  const fresh=execution.test(q);
+  const periodOnly=/^(?:(?:e|agora|para|nos|na|no|da|de|em|os) )*(?:hoje|ontem|(?:esta |essa |ultima )?semana(?: passada| atual)?|(?:este |esse )?mes(?: atual)?|(?:ultimos )?\d+ dias?)$/.test(q);
+  const summary=/\b(?:resumo|contagem|quantos treinos|quantas execucoes)\b/.test(q);
+  const switching=/^(?:e |agora )?(?:o |a |do |da |para |de |so |apenas )/.test(q) || all.test(q) || teamWords.test(q);
+  if (!prior && !pending && !fresh && !(metrics && (confirmed || /\b(?:atletas?|alunos?|equipe|treinos?|corridas?|executad\w*|realizad\w*|percorr\w*|correu|correram|treinou|treinaram|todos|do|da|de)\b/.test(q)))) return null;
+  if (!prior && !pending && !fresh && /^(?:qual (?:e )?a diferenca|como |por que |o que |quero melhorar|quero correr|dicas|quero aumentar)/.test(q)) return null;
+  if (/^(?:cancelar|cancela|deixa|esquece(?: isso)?|nenhum(?: deles)?|nao(?: quero(?: mais)?)?|deixa pra la|pare|parar|desisti)(?: por favor)?$/.test(simple(q)))
+    return {local:say("Consulta cancelada. Nenhum registro foi consultado.")};
+  if (prior && /^(?:ok|entendi|obrigad[oa]|valeu|certo|beleza|perfeito|👍)$/.test(q))
+    return {local:{...say(/obrigad|valeu/.test(q)?"Por nada!":"Combinado!"),executionContext:prior,executionPeriod:prior.period}};
+  const again=prior && /^(?:e )?(?:ele|ela|dele|dela|deles|delas|os mesmos|a mesma|o mesmo|por atleta|por favor|em detalhes|de novo|resuma|agora os totais|totais|total)$/.test(q);
+  const unsupportedMeasure=/\b(?:tempo em movimento|tempo parado|tempo de pausa|cadencia|frequencia cardiaca|elevacao|altimetria)\b/.test(q);
+  const nameOnly=prior && athletes.some(a=>fold(a.name)===q || fold(a.name).startsWith(q+" "));
+  if (prior && !(fresh || metrics || bySession || periodOnly || summary || switching || again || nameOnly || unsupportedFilter.test(q) || unsupportedMeasure)) return null;
+  const period=windowFor(q,previous?.pendingExecution || prior?.period || 7);
+  const view=bySession?"sessions":metrics?"metrics":summary || fresh?"summary":previous?.pendingView || prior?.view || "summary";
+  const metric=metrics?(pace?"pace":time && distance?"both":time?"time":"distance"):previous?.pendingMetric || prior?.metric || "both";
+  const ask=()=>({local:audienceQuestion(period,view,metric)});
+  if (!period) return {local:{...say("Qual período você quer consultar? Posso verificar hoje, ontem, esta semana, a semana passada, este mês ou os últimos 7, 14, 28, 30, 60 ou 90 dias."),choosePeriod:true,pendingView:view,pendingMetric:metric,executionContext:prior}};
+  if (unsupportedMeasure && (prior || pending || fresh))
+    return {local:{...say("Aqui consigo consultar o tempo registrado e a distância das execuções. Não tenho essa medição separada."),executionContext:prior,executionPeriod:prior?.period}};
+  if (unsupportedFilter.test(q)) {
+    const retry=ask();
+    retry.local.text="Não consultei nenhum registro. Consigo consultar um atleta por vez ou a equipe inteira, sem filtros. Qual nome você quer consultar?";
+    retry.local.suggestions=retry.local.suggestions.filter(item=>item.prompt==="Cancelar");
+    return retry;
+  }
+  if (pending && (completed.test(simple(q)) || /^(?:ok|entendi|obrigad[oa]|valeu|pronto|sim|claro|pode ser|nao sei|quero sim)(?: obrigad[oa]| valeu)?$/.test(simple(q)))) return ask();
+  const explicit=periodOnly || again ? null : executionTarget(q,athletes);
+  if (explicit?.ambiguous || (!explicit && prior?.target==="all" && /\b(?:ele|ela|dele|dela)\b/.test(q))) return ask();
+  if (prior && explicit?.target==="name" && !explicit.known && !fresh && !metrics && !switching) return null;
+
+  const selection=explicit || (confirmed?{target:"id",value:confirmed}:prior);
+  if (!selection || !selection.target) return ask();
+  return {request:{target:selection.target,value:selection.value,period,view,metric}};
 }
 
 const themes = [
@@ -242,6 +278,13 @@ export function remember(result,text) {
 }
 
 export function continueReply(previous,text,role) {
+  const help=trainingHelp(plain(text));
+  if (help) {
+    const result=say(help);
+    if (role==="treinador(a)" && previous?.executionContext && !previous.endContext && !previous.retry)
+      return {...result,executionPeriod:previous.executionPeriod,executionContext:previous.executionContext};
+    return result;
+  }
   if (!previous || previous.role!=="assistant" || previous.retry || previous.endContext || previous.pendingExecution || previous.choosePeriod || previous.executionPeriod) return null;
   // Um agradecimento ou um emoji não aceita uma proposta e não descarta a etapa pendente.
   if (previous.anchor) previous=previous.anchor;
