@@ -72,6 +72,8 @@ async function setup(t) {
   ('7','coach','b','2026-12-13','missed','missed','Corrida',NULL,NULL),
   ('8','coach','a','2026-12-15','planned',NULL,'Corrida',NULL,NULL),
   ('9','coach','a','2026-12-14','completed','replaced','Corrida',NULL,NULL);
+  ALTER TABLE workouts ADD COLUMN recorded_duration_minutes REAL;
+  ALTER TABLE workouts ADD COLUMN recorded_distance_km REAL;
   INSERT INTO device_activities VALUES('2','a');
   INSERT INTO running_publications VALUES('old','coach','a','2026-12-14',1,'ok'),('new','coach','a','2026-12-14',2,'ok');
   INSERT INTO running_publication_sessions VALUES('s1','old','coach','a','2026-12-14'),('s2','new','coach','a','2026-12-14');
@@ -445,4 +447,88 @@ test("Sessão aberta • detalhes da sessão certa e precedência de data explí
   assert.doesNotMatch(r.answer,/Manhã|Amanhã|Privado/);
   assert.match((await call(tipsTomorrow,{focusedWorkoutId:"Tarde"})).answer,/Amanhã/);
   assert.doesNotMatch((await call("Detalhe este treino",{focusedWorkoutId:"Privado"})).answer,/Privado|Tarde|Manhã/);
+});
+
+import {audit} from "./quality-vito.mjs";
+test("Qualidade • perguntas diretas e continuações com resultados esperados",async t=>{
+  const {env,db}=await setup(t);
+  const result=await audit({coachRequest,continueReply,remember,executionSummary,planRequest,localHelp,guidance,env,db});
+  t.diagnostic(JSON.stringify(result.groups));
+  assert.ok(result.unique>=3300);
+  assert.deepEqual(result.errors.slice(0,8),[]);
+});
+
+test("Treinador • equipe, tempos e km, sessões e mudança de atleta sem misturar seleções",async t=>{
+  const {env,db}=await setup(t);
+  db.exec(`UPDATE workouts SET recorded_duration_minutes=500,recorded_distance_km=100;
+    UPDATE workouts SET recorded_duration_minutes=32.5,recorded_distance_km=5.125 WHERE id='1';`);
+  const a=ask("Quero ver as execuções de ontem").local;
+  assert.equal(a.text,"**Para qual atleta?**");
+  const run=async (previous,text)=>{
+    const action=ask(text,previous);
+    assert.ok(action?.request,text);
+    const r=await executionSummary(env,coach,action.request,T);
+    return {...r,role:"assistant",text:r.answer,executionPeriod:r.executionContext?.period};
+  };
+  const team=await run(a,"Todos os atletas");
+  const actual=await run(team,"Me de os tempos e km de execução");
+  assert.equal(actual.analysisPeriod,"14/12/2026");
+  assert.deepEqual(actual.table.rows,[["Ana Santos","0","—","—"],["Bia","0","—","—"],["João Silva","2","32,5 min (1 de 2)","5,125 km (1 de 2)"]]);
+  const detail=await run(actual,"Detalhe por treino");
+  assert.equal(detail.table.rows.length,2);
+  assert.ok(detail.table.rows.some(r=>r.includes("Parcial") && r.includes("—")));
+  assert.ok(detail.table.rows.some(r=>r.includes("32,5 min")));
+  const one=await run(actual,"Agora só do João");
+  assert.equal(one.executionContext.value,"a");
+  assert.equal(one.table.rows.length,1);
+  const explained=go(one,"Sem registro significa que o atleta faltou?",coach.role);
+  assert.match(explained.text,/não confirma falta/);
+  const distance=await run(explained,"Só os km");
+  assert.deepEqual(distance.table.rows,[["João Silva","2","5,125 km (1 de 2)"]]);
+  const other=await run(distance,"E da Ana?");
+  assert.equal(other.executionContext.value,"b");
+  assert.deepEqual(other.table.rows,[["Ana Santos","0","—"]]);
+  const today=await run(other,"E hoje?");
+  assert.equal(today.analysisPeriod,"15/12/2026");
+  assert.equal(today.executionContext.value,"b");
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL WHERE user_id='a'");
+  assert.equal((await run(one,"E o tempo?")).table,undefined);
+  assert.equal((await run(team,"Tempo e distância")).table.rows.some(r=>r[0]==="João Silva"),false);
+  assert.equal(ask("E o pace dele?",team).request,undefined);
+  assert.equal(ask("Me dê os tempos e km de execução",{...team,endContext:true}).request,undefined);
+  assert.equal(ask("Qual o tempo para 5 km?",team),null);
+});
+
+test("Medições • o pace ponderado usa pares válidos e o período original",async t=>{
+  const {env,db}=await setup(t);
+  db.exec(`UPDATE workouts SET recorded_duration_minutes=20, recorded_distance_km=4 WHERE id='1';
+    INSERT INTO workouts VALUES
+    ('A','coach','a','2026-12-14','completed','partial','Corrida',NULL,NULL,40,6),
+    ('B','coach','a','2026-12-14','completed','completed','Corrida',NULL,NULL,99,NULL),
+    ('C','coach','a','2026-12-14','completed','completed','Corrida',NULL,NULL,NULL,5),
+    ('D','coach','a','2026-12-14','completed','completed','Corrida',NULL,NULL,0,0);`);
+  const query={target:"id",value:"a",period:"compare7",view:"metrics",metric:"pace"};
+  const pace=await executionSummary(env,coach,query,T);
+  assert.equal(pace.table.rows[0].at(-1),"—");
+  assert.equal(pace.table.rows[1].at(-1),"6:00 min/km (2 de 6)");
+  const sum=await executionSummary(env,coach,{...query,metric:"both"},T);
+  assert.deepEqual(sum.table.rows[1].slice(-2),["159 min (4 de 6)","15 km (4 de 6)"]);
+  assert.equal((await executionSummary(env,{role:"atleta",user_id:"a"},query,T)).table,undefined);
+});
+
+test("Pedido de métricas antes da escolha, nome homônimo e resposta com data",async t=>{
+  const {env,db}=await setup(t);
+  const initial=ask("Me dê os tempos e km de execução de ontem").local;
+  assert.equal(initial.text,"**Para qual atleta?**");
+  assert.equal(initial.pendingView,"metrics");
+  const selected=ask("João",initial).request;
+  assert.equal(selected.view,"metrics");
+  assert.equal(selected.period,"yesterday");
+  db.exec("UPDATE users SET name='João Lima' WHERE id='b'");
+  const r=await executionSummary(env,coach,selected,T);
+  assert.equal(r.askExecutionTarget,true);
+  assert.equal(r.table,undefined);
+  const retry=ask("João Silva",{pendingExecution:selected.period,pendingView:selected.view,pendingMetric:selected.metric}).request;
+  assert.equal((await executionSummary(env,coach,retry,T)).table.rows.length,1);
+  assert.equal(ask("Só os km de quem fez mais de 10 km",{executionContext:{target:"all",period:7}})?.request,undefined);
 });
