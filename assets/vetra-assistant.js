@@ -1,4 +1,4 @@
-import {coachRequest, continueReply, remember} from "./vito-conversation.mjs";
+import {coachRequest, continueReply, remember} from "./vito-conversation.mjs?v=102";
 import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
   if (document.querySelector("#vetra-assistant-widget")) return;
@@ -542,39 +542,12 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
   function newConversation() { clearCoachSelection(); if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   // A pergunta anterior fica no navegador. Uma resposta curta não concede acesso a dados.
-  function navigationReply(previous, text, role) {
-    if (previous?.role !== "assistant" || previous.retry || !previous.text) return null;
-    const normalize = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase().replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
-    const reply = normalize(text).replace(/[.!?…]+$/, "");
-    const negative = /^(?:ainda )?(?:nao(?: (?:consegui|achei|encontrei|localizei|vi|aparece|sei|abri|entendi))?|nao consegui (?:achar|encontrar|localizar|abrir)|nao achei ainda|nao encontrei ainda|onde fica|como faco)$/.test(reply);
-    const positive = /^(?:sim(?:,? (?:ja )?(?:achei|consegui|encontrei|abri))?|(?:ja )?(?:achei|consegui|encontrei|abri|localizei|sim))$/.test(reply);
-    if (!negative && !positive) return null;
-    const clean = previous.text.replace(/^>.*$/gm,"").replace(/\[([^\]]+)\]\(#[^)]+\)/g, "$1").trim();
-    const last = clean.split(/[.!;\n?]+/).map(s=>normalize(s)).filter(Boolean).at(-1);
-    if (!last || !/\?[*_\s]*$/.test(clean) || !/\b(?:localizar|localizou|encontrar|encontrou|achar|achou|abrir|abriu|acessar|acessou|visualizar|visualizou|ver|viu)\b/.test(last)) return null;
-    const coach = role === "treinador(a)";
-    const screens = [
-      [/\bagenda\b/, "Agenda", "calendar", "Escolha o dia do treino e toque na sessão para ver os detalhes."],
-      [/\bmeus treinos\b/, "Meus treinos", "workouts", "Selecione o treino para abrir os detalhes da sessão."],
-      [/\brelatorios\b/, "Relatórios", "reports", "Escolha o período que você quer acompanhar."],
-      [/\bfeedbacks?\b/, "Feedbacks", "feedback", "Abra a conversa referente ao treino."],
-      [/\bmeu perfil\b/, "Meu perfil", "profile", "Confira os dados do seu perfil."],
-      ...(coach ? [[/\bmeus atletas\b/, "Meus atletas", "athletes", "Escolha o atleta que você quer acompanhar."]] : [])
-    ];
-    const match = screens.filter(([pattern])=>pattern.test(last));
-    if (match.length !== 1 || /\b(?:quer|gostaria|prefere|posso|ou)\b/.test(last)) return null;
-    const [,name,route,next] = match[0];
-    const answer = positive ? "Ótimo! " + next
-      : "Toque em **Abrir " + name + "** abaixo para ir direto à tela. Se preferir, abra o menu da Vetra e selecione **" + name + "**. " + next;
-    return {role:"assistant",text:answer,suggestions:[{label:"Abrir " + name,route,closeChat:true}]};
-  }
   async function ask(question, retry = false) {
     const text = String(question || "").trim(); if (!text || busy || permissions.open || trainerContextPanel.open) return;
     const pageState = currentPage();
     const previous = current.messages.at(-1)?.endContext ? null : current.messages.at(-1);
     const role = contextSettings?.role;
-    const follow = !retry && (navigationReply(previous, text, role) || continueReply(previous, text, role));
+    const follow = !retry && continueReply(previous, text, role);
     const questionText = follow?.requestText || text;
     const coach = role === "treinador(a)" && contextSettings.contextEnabled && !follow?.text
       ? coachRequest(previous, questionText, confirmedAthlete, contextSettings.athletes || []) : null;
@@ -609,6 +582,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       status.textContent = "✨ Vito está escrevendo";
       status.classList.add("is-writing");
       const requestBody = { message: questionText, includeContext, pageContext: pageState.key };
+      if (follow?.continuation && !execution) requestBody.continuation=follow.continuation;
       if (currentInsightId && contextSettings?.role === "atleta" && includeContext) requestBody.insightId = currentInsightId;
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
       if (contextSettings?.role === "treinador(a)" && includeContext) {
