@@ -31,20 +31,38 @@ function historySummary(rows, start, end) {
   };
 }
 
+export async function authorizedCoachRoster(env,user) {
+  if (user.role!=="treinador(a)" || !enabled(env)) return [];
+  const athletes = await env.DB.prepare(`SELECT DISTINCT u.id,u.name
+    FROM trainer_athletes ta JOIN users u ON u.id=ta.athlete_id
+    JOIN athlete_profiles ap ON ap.user_id=u.id
+    WHERE ta.trainer_id=? AND ta.status='active' AND u.role='atleta' AND length(ap.assistant_context_consent_at)>0
+      AND (substr(ap.assistant_context_consent_at,1,4)='cf1:')=${gemma(env)?1:0}
+      AND EXISTS (SELECT 1 FROM assessment_trainers member
+        WHERE member.trainer_id=ta.trainer_id AND member.status='active')
+    ORDER BY u.name COLLATE NOCASE,u.id`).bind(user.user_id).all();
+  return athletes.results || [];
+}
+
 export async function findLinkedAthleteMentions(env, user, normalizedMessage) {
   if (user.role !== "treinador(a)") return [];
-  const roster = await env.DB.prepare(`SELECT u.id,u.name FROM trainer_athletes ta
+  const roster = await env.DB.prepare(`SELECT DISTINCT u.id,u.name FROM trainer_athletes ta
     JOIN users u ON u.id=ta.athlete_id
     WHERE ta.trainer_id=? AND ta.status='active' AND u.role='atleta'
       AND EXISTS (SELECT 1 FROM assessment_trainers member
         WHERE member.trainer_id=ta.trainer_id AND member.status='active')
-    ORDER BY u.name COLLATE NOCASE LIMIT 200`).bind(user.user_id).all();
-  const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return (roster.results || []).filter(person => {
-    const name = String(person.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
-    if (name.length < 3) return false;
-    return new RegExp(`(^|[^a-z0-9])${escape(name)}($|[^a-z0-9])`).test(normalizedMessage);
-  });
+    ORDER BY u.name COLLATE NOCASE,u.id`).bind(user.user_id).all();
+  const words=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu)?.join(" ")||"";
+  const query=" "+words(normalizedMessage)+" ";
+  const indexed=roster.results.map(person=>({person,name:words(person.name)}));
+  const exact=indexed.filter(({name})=>name && query.includes(" "+name+" "));
+  if(exact.length) return exact.map(({person})=>person);
+  const tokens=new Set(query.split(" "));
+  return indexed.filter(({name})=>{
+    const first=name.split(" ")[0];
+    return first.length>=3 && tokens.has(first);
+  }).map(({person})=>person);
 }
 
 export async function authorizeAssistantAthlete(env, user, athleteId) {
