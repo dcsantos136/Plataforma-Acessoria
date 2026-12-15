@@ -65,14 +65,14 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       </dialog>
     </header>
     <div class="vetra-chat-intro"><strong data-vera-greeting>Olá! Sou o Vito, assistente de IA da Vetra.</strong><p data-vera-intro>Posso orientar sobre corrida e os recursos da Vetra. Dados de treino só entram quando você autorizar.</p></div>
-    <div class="vetra-chat-context" data-context-panel hidden>
-      <div data-trainer-context hidden>
-        <label for="vetra-chat-athlete">Atleta autorizado para esta análise</label>
-        <select id="vetra-chat-athlete" data-context-athlete><option value="">Resposta geral, sem dados de atleta</option></select>
-        <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-include disabled><span>Incluir histórico e comentários autorizados nesta pergunta</span></label>
-        <p data-context-coach-note>Selecione um atleta vinculado que autorizou o uso de indicadores. Confirme o envio ao Cloudflare Workers AI a cada pergunta.</p>
-      </div>
-    </div>
+    <dialog class="vito-modal" data-trainer-context aria-labelledby="vito-coach-title">
+      <h3 id="vito-coach-title">Dados do atleta</h3>
+      <p data-context-coach-note id="vito-coach-note"></p>
+      <label for="vetra-chat-athlete">Atleta autorizado</label>
+      <select id="vetra-chat-athlete" data-context-athlete aria-describedby="vito-coach-note"></select>
+      <button type="button" data-coach-confirm>Usar na próxima pergunta</button>
+      <button type="button" data-dismiss>Cancelar</button>
+    </dialog>
     <div class="vetra-chat-section" data-suggestions><p class="vetra-chat-section-label">Sugestões para começar</p>
       <div class="vetra-chat-cards">
         <button class="vetra-chat-card" type="button" data-prompt="Como funciona o acompanhamento na Vetra?">${svg("trend")}<span><strong>Acompanhamento</strong><small>Conheça o ciclo da Vetra.</small></span></button>
@@ -99,7 +99,6 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   const coachView = document.querySelector("#coach-view");
   const historyButton = widget.querySelector('[data-action="history"]');
   const focusInput = () => input.focus({ preventScroll: true });
-  const contextPanel = widget.querySelector("[data-context-panel]");
   const dataButton = widget.querySelector('[data-action="data"]');
   const permissions = widget.querySelector("[data-permissions]");
   const options = widget.querySelector("[data-options]");
@@ -109,12 +108,13 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   const permissionError = permissions.querySelector("[role=alert]");
   let pendingQuestion = null, saving = false, generation = 0;
   function updateDataButton() {
-    dataButton.hidden = contextSettings?.role !== "atleta" || !contextSettings.contextEnabled;
+    const coach = contextSettings?.role === "treinador(a)";
+    dataButton.hidden = !coach && !(contextSettings?.role === "atleta" && contextSettings.contextEnabled);
     dataButton.disabled = busy || saving || contextSettingsLoading;
-    dataButton.querySelector("span").textContent = contextSettings?.contextConsent ? "Dados ativos" : "Dados";
+    dataButton.querySelector("span").textContent = (coach ? confirmedAthlete : contextSettings?.contextConsent) ? "Dados ativos" : "Dados";
   }
   function reviewConsent(question = null) {
-    if (dataButton.hidden || permissions.open || saving) return;
+    if (contextSettings?.role !== "atleta" || dataButton.hidden || permissions.open || saving) return;
     const active = contextSettings.contextConsent;
     pendingQuestion = question;
     permissionError.textContent = "";
@@ -138,20 +138,26 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   });
   const trainerContextPanel = widget.querySelector("[data-trainer-context]");
   const contextAthlete = widget.querySelector("[data-context-athlete]");
-  const contextInclude = widget.querySelector("[data-context-include]");
+  const coachConfirm = widget.querySelector("[data-coach-confirm]");
+  let confirmedAthlete = "";
   const contextCoachNote = widget.querySelector("[data-context-coach-note]");
   let contextSettings = null;
   let requestedAthlete="", dayReference="";
-  const coachTitle=()=>{
-    const selected=contextAthlete.selectedOptions[0];
-    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"Vito · Analisando "+selected.textContent:"Vito";
-  };
-  window.addEventListener("vetra:coach-reset",()=>{
-    if(!requestedAthlete&&!contextAthlete.value)return;
-    requestedAthlete=dayReference=contextAthlete.value="";
-    contextInclude.checked=false;
-    contextInclude.disabled=true;
-    close();resetSession();coachTitle();
+  function isAuthorized(id) {
+    return Boolean(id && contextSettings?.role === "treinador(a)" && contextSettings.contextEnabled
+      && contextSettings.athletes?.some(athlete => String(athlete.id) === id));
+  }
+  function clearCoachSelection() {
+    confirmedAthlete = "";
+    contextAthlete.value = "";
+    if (trainerContextPanel.open) trainerContextPanel.close();
+    updateDataButton();
+  }
+  window.addEventListener("vetra:coach-reset", () => {
+    if (!requestedAthlete && !trainerContextPanel.open && !confirmedAthlete) return;
+    requestedAthlete = dayReference = "";
+    close();
+    resetSession();
   });
   let contextSettingsLoading = false;
   function currentPage() {
@@ -282,13 +288,12 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       introText.textContent = data.role === "treinador(a)"
         ? "Posso ajudar você a acompanhar seus atletas, analisar indicadores e organizar sua rotina de treinos. O que vamos analisar hoje?"
         : "Posso ajudar você a entender seus treinos, acompanhar sua evolução e revisar sua semana. Como posso ajudar hoje?";
-      trainerContextPanel.hidden = data.role !== "treinador(a)";
-      contextPanel.hidden = data.role !== "treinador(a)";
+      clearCoachSelection();
+      contextAthlete.replaceChildren();
       if (data.role === "treinador(a)") {
-        contextAthlete.replaceChildren();
         const general = document.createElement("option");
         general.value = "";
-        general.textContent = "Resposta geral, sem contexto privado";
+        general.textContent = "Sem dados de atleta";
         contextAthlete.append(general);
         for (const athlete of data.athletes || []) {
           const option = document.createElement("option");
@@ -297,21 +302,22 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
           contextAthlete.append(option);
         }
         contextCoachNote.textContent = (data.athletes || []).length
-          ? "Selecione um atleta com vínculo ativo e autorização. Confirme a inclusão de indicadores a cada pergunta."
+          ? "Somente atletas vinculados que autorizaram o Vito aparecem aqui. A confirmação vale para uma pergunta e envia os indicadores autorizados ao Cloudflare Workers AI."
           : data.contextEnabled
             ? "Nenhum atleta vinculado autorizou o uso de contexto no Vito. Você ainda pode fazer perguntas gerais sem dados pessoais."
             : "O uso de contexto pessoal está desabilitado neste ambiente. Você ainda pode fazer perguntas gerais sem consultar dados de atletas.";
-        contextAthlete.disabled = !data.contextEnabled;
-        contextInclude.checked = false;
-        contextAthlete.value=requestedAthlete;
-        contextInclude.disabled = !contextAthlete.value;
-        coachTitle();
+        contextAthlete.disabled = !data.contextEnabled || !data.athletes?.length;
+        if (requestedAthlete && !isAuthorized(requestedAthlete)) {
+          requestedAthlete = dayReference = "";
+          resetSession();
+        }
       }
       renderStarterSuggestions();
     } catch (error) {
       if (session !== generation) return;
       contextSettings = null;
-      contextPanel.hidden = true;
+      clearCoachSelection();
+      contextAthlete.replaceChildren();
       status.textContent = error.message || "Não foi possível carregar as permissões de contexto.";
     } finally {
       if (session === generation) {
@@ -352,12 +358,33 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       }
     }
   });
-  contextAthlete.addEventListener("change", () => {
-    requestedAthlete=contextAthlete.value;
-    dayReference="";
-    resetSession();coachTitle();
-    contextInclude.checked = false;
-    contextInclude.disabled = !contextAthlete.value;
+  function updateCoachChoice() {
+    const id = contextAthlete.value;
+    coachConfirm.disabled = id ? !isAuthorized(id) : !requestedAthlete;
+    coachConfirm.textContent = id ? "Usar na próxima pergunta" : "Continuar sem dados";
+  }
+  function reviewCoachData() {
+    if (busy || contextSettingsLoading || trainerContextPanel.open) return;
+    contextAthlete.value = isAuthorized(requestedAthlete) ? requestedAthlete : "";
+    updateCoachChoice();
+    trainerContextPanel.showModal();
+  }
+  contextAthlete.addEventListener("change", updateCoachChoice);
+  coachConfirm.addEventListener("click", () => {
+    const id = contextAthlete.value;
+    if (!trainerContextPanel.open || busy || contextSettings?.role !== "treinador(a)" || (id && !isAuthorized(id))) return;
+    const draft = input.value;
+    trainerContextPanel.close();
+    if (id !== requestedAthlete) {
+      resetSession();
+      dayReference = "";
+      requestedAthlete = id;
+      input.value = draft;
+      send.disabled = !draft.trim();
+    }
+    confirmedAthlete = id;
+    updateDataButton();
+    focusInput();
   });
   function showHistory(visible) {
     historyPanel.hidden = !visible;
@@ -371,6 +398,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     status.classList.remove("is-writing");
     activeRequest?.abort();
     activeRequest = null;
+    clearCoachSelection();
     conversations.length = 0;
     busy = false;
     input.readOnly = false;
@@ -387,7 +415,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       generation++;
       contextSettingsLoading = saving = saveConsent.disabled = dismiss.disabled = false;
       dataButton.hidden = true;
-      requestedAthlete=dayReference=contextAthlete.value=""; coachTitle(); close(); resetSession(); contextSettings = null; contextPanel.hidden = true; }
+      requestedAthlete=dayReference=contextAthlete.value=""; close(); resetSession(); contextSettings = null; contextAthlete.replaceChildren(); dataButton.hidden = true; }
     else if (!contextSettings) loadContextSettings();
   }
   if (coachView) new MutationObserver(syncVisibility).observe(coachView, { attributes: true, attributeFilter: ["hidden"] });
@@ -481,7 +509,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (!items.length) { const empty = document.createElement("p"); empty.textContent = "Nenhuma conversa anterior nesta sessão."; list.append(empty); return; }
     for (const conversation of items) {
       const button = document.createElement("button"); button.type = "button"; button.textContent = conversation.title;
-      button.addEventListener("click", () => { current = conversation; input.value = status.textContent = ""; send.disabled = true; showHistory(false); drawMessages(); focusInput(); });
+      button.addEventListener("click", () => { clearCoachSelection(); current = conversation; input.value = status.textContent = ""; send.disabled = true; showHistory(false); drawMessages(); focusInput(); });
       list.append(button);
     }
   }
@@ -500,12 +528,13 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   window.addEventListener("resize", fitChat);
   function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); loadContextSettings(true); fitChat(); focusInput(); }
   function close() {
+    clearCoachSelection();
     pendingQuestion = null;
     for (const dialog of [options, permissions, about]) if (dialog.open) dialog.close();
     widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
-  function newConversation() { if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
+  function newConversation() { clearCoachSelection(); if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   async function ask(question, retry = false) {
-    const text = String(question || "").trim(); if (!text || busy || permissions.open) return;
+    const text = String(question || "").trim(); if (!text || busy || permissions.open || trainerContextPanel.open) return;
     const pageState = currentPage();
     showHistory(false);
     if (!conversations.includes(current)) conversations.push(current);
@@ -519,16 +548,16 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     try {
       const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
         ? contextSettings?.contextConsent
-        : contextSettings?.contextEnabled && contextSettings?.role === "treinador(a)" && contextInclude.checked && Boolean(contextAthlete.value);
+        : isAuthorized(confirmedAthlete);
       status.textContent = "✨ Vito está escrevendo";
       status.classList.add("is-writing");
       const requestBody = { message: text, includeContext, pageContext: pageState.key };
       if (currentInsightId && contextSettings?.role === "atleta" && includeContext) requestBody.insightId = currentInsightId;
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
       if (contextSettings?.role === "treinador(a)" && includeContext) {
-        requestBody.athleteId = contextAthlete.value;
-        if(dayReference&&requestedAthlete===contextAthlete.value)requestBody.message+=" (Resumo do dia: "+dayReference+")";
-        contextInclude.checked = false;
+        requestBody.athleteId = confirmedAthlete;
+        if (dayReference && requestedAthlete === confirmedAthlete) requestBody.message += " (Resumo do dia: " + dayReference + ")";
+        clearCoachSelection();
       }
       const scope=includeContext ? JSON.stringify([contextSettings.role,requestBody.athleteId||"",pageState.workoutId||""]) : null;
       if (!scope || current.scope!==scope) current.turns=[];
@@ -540,7 +569,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       if (response.status === 401 || response.status === 403) resetSession();
       if (!response.ok) throw new Error(result.error || "Não foi possível responder agora.");
       if (typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.sources)) throw new Error("A resposta ficou indisponível. Tente novamente.");
-      if (result.consentRequired && !dataButton.hidden && widget.dataset.open === "true" && !saving && !contextSettingsLoading && !widget.querySelector("dialog[open]")) {
+      if (result.consentRequired && contextSettings?.role === "atleta" && !dataButton.hidden && widget.dataset.open === "true" && !saving && !contextSettingsLoading && !widget.querySelector("dialog[open]")) {
         contextSettings.contextConsent = false;
         current.turns = [];
         status.textContent = "";
@@ -583,15 +612,11 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   }
   launcher.addEventListener("click", open);
   window.addEventListener("vetra:assistant-open", event => {
-    if (launcher.hidden || permissions.open) return;
+    if (launcher.hidden || permissions.open || trainerContextPanel.open) return;
     if(event.detail?.athleteId){
       resetSession();
       requestedAthlete=event.detail.athleteId;
       dayReference=event.detail.reference||"";
-      contextAthlete.value="";
-      contextInclude.checked=false;
-      contextInclude.disabled=true;
-      coachTitle();
     }
     currentInsightId = typeof event.detail?.insightId === "string" ? event.detail.insightId.slice(0, 80) : "";
     open();
@@ -614,7 +639,10 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (action && options.open) options.close();
     if (action === "more") options.showModal();
     if (action === "about") about.showModal();
-    if (action === "data") reviewConsent();
+    if (action === "data") {
+      if (contextSettings?.role === "treinador(a)") reviewCoachData();
+      else reviewConsent();
+    }
     if (action === "close") close();
     if (action === "new") newConversation();
     if (action === "history") { showHistory(historyPanel.hidden); }
