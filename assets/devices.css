@@ -157,3 +157,11 @@ html[data-theme=dark] .watch-hub {
   font-variant-numeric: tabular-nums;
 }
 .watch-hub .activity-row details details p { font-size: 13px; }
+
+.apple-run, .watch-hub #apple-consent { overflow-wrap:anywhere; padding:12px 0; border-top:1px solid var(--line); }
+.apple-run select, .apple-run button { display:block; max-width:100%; margin-top:8px; min-height:44px; }
+.apple-run summary, .watch-hub details summary { padding:10px 0; cursor:pointer; font-weight:650; }
+.watch-hub .apple-run p,.watch-hub #apple-consent p { margin:8px 0; line-height:1.55; color:var(--ink); }
+.watch-hub #apple-consent input { width:20px; height:20px; vertical-align:middle; }
+.watch-hub code { display:block; overflow-wrap:anywhere; padding:12px; background:var(--paper); }
+.watch-hub .steps a,.watch-hub #apple-consent a { color:var(--blue); text-decoration:underline; }

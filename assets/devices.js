@@ -111,6 +111,7 @@ async function athleteIntegrationsPage(box) {
   };
   const pill=d=>'<span class="pill '+(d.connected&&!d.expired?"connected":"")+'">'+(d.failed?"Falha na consulta":d.expired?"Autorização expirada":d.connected?"✓ Conectado":"Não conectado")+'</span>';
   root.innerHTML='<p role="status">Carregando conexões…</p>';
+  if(id==="apple-health")return appleWatchView(root);
   if(!Object.hasOwn(providers,id)){
     const cards=await Promise.all(Object.entries(providers).map(async ([key,p])=>{
       const d=await load(key).catch(()=>({failed:true}));
@@ -119,6 +120,10 @@ async function athleteIntegrationsPage(box) {
       const action=pending?"Ver integração":d.failed?"Tentar novamente":d.connected?"Gerenciar sincronia":"Configurar conexão";
       return '<a class="provider provider-card '+key+'" href="#integrations?provider='+key+'">'+art(key)+'<div class="card-copy"><h3>'+p.name+'</h3><p>'+p.device+'</p>'+status+'</div><span class="card-action">'+action+' <span aria-hidden="true">→</span></span></a>';
     }));
+    if(await applePilot()){
+      const d=await api(appleBase+"status").catch(()=>({failed:true}));
+      cards.push('<a class="provider provider-card" href="#integrations?provider=apple-health"><div class="device-art" aria-hidden="true"><span class="device"><span class="device-screen">08:42<small>WATCH</small></span></span></div><div class="card-copy"><h3>Apple Watch</h3><p>Saúde e Atalhos · Piloto</p>'+pill(d)+'</div><span class="card-action">'+(d.connected?"Gerenciar sincronia":"Configurar conexão")+' →</span></a>');
+    }
     root.innerHTML='<header class="page-title"><p class="eyebrow">MEU ESPAÇO</p><h1>Relógios e apps</h1><p>Escolha a origem das suas atividades para conectar, sincronizar e conferir os últimos registros.</p></header><header class="variant-intro"><h2>Escolha seu relógio ou app</h2><p>Cada ícone abre a página de instruções e atividades daquela conexão.</p></header><div class="provider-grid">'+cards.join("")+'</div>';
     return;
   }

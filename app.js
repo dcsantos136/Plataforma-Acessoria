@@ -255,7 +255,9 @@ async function navigate(destination, { replace = false } = {}) {
   const labels=athlete?{dashboard:"Meu espaço",workouts:"Meus treinos","running-week":"Minha semana",calendar:"Agenda",integrations:"Relógios e apps",feedback:"Feedbacks",reports:"Minha evolução",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"}:{dashboard:"Painel",administration:"Gestão da assessoria",athletes:"Meus atletas",workouts:"Planos e treinos",calculator:"Calculadora",calendar:"Agenda",records:"Registros",feedback:"Feedbacks",reports:"Relatórios",profile:"Meu perfil",settings:"Configurações",notifications:"Notificações",conversations:"Conversas"};
  $("#page-crumb").textContent=labels[which] || ({indicator:"Indicadores",coaches:"Meu treinador","athlete-profile":"Perfil do atleta",records:"Registros"})[which];$$(".nav-item[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===which));setSidebarOpen(false);const box=$("#page-content"),isPageTransition=renderedPageName!==which,finishTransition=isPageTransition?beginPageTransition(labels[which]||"Página"):()=>{};box.setAttribute("aria-busy","true");
  let transitionMessage="";
- try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calculator")await calculatorPage(box);else if(which==="running-week")await runningWeekPage(box);else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="conversations")await conversationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else await settingsPage(box);}
+ try{if(which==="dashboard")await (athlete?athleteDashboard(box):dashboard(box));else if(which==="administration")await administrationPage(box);else if(which==="athletes")await teamPage(box);else if(which==="indicator")await indicatorPage(box);else if(which==="coaches")await coachesPage(box);else if(which==="athlete-profile")await athleteSharedProfilePage(box);else if(which==="integrations")await athleteIntegrationsPage(box);else if(which==="profile")await (athlete?athleteProfilePage(box):trainerProfilePage(box));else if(which==="workouts")await (athlete?athleteWorkoutsPage(box):workoutsPage(box));else if(which==="calculator")await calculatorPage(box);else if(which==="running-week")await runningWeekPage(box);else if(which==="calendar")await weekAgendaPage(box);else if(which==="records")await recordsPage(box);else if(which==="feedback")await (athlete?athleteFeedbackPage(box):feedbackPage(box));else if(which==="notifications")await notificationsPage(box);else if(which==="conversations")await conversationsPage(box);else if(which==="reports")await (athlete?athleteReportsPage(box):reportsPage(box));else await settingsPage(box);
+ if(route===location.hash && typeof applePageSection==="function")void applePageSection(box,which,athlete,route);
+ }
  catch(err){if(route!==location.hash)return;transitionMessage="Não foi possível carregar "+(labels[which]||"a página")+".";box.innerHTML=heading("Não foi possível carregar a página",esc(err.message),'<button class="secondary-button" id="retry">Tentar novamente</button>');$("#retry").onclick=()=>navigate(which);}
  finally{box.setAttribute("aria-busy","false");finishTransition(transitionMessage);if(route===location.hash)renderedPageName=which;}
   if (route === location.hash && ["reports","indicator","coaches","athlete-profile","calendar","records","notifications","conversations","profile","settings"].includes(which)) {
@@ -988,6 +990,7 @@ async function weekAgendaPage(box) {
     $$("[data-agenda-workout]", box).forEach(control => control.setAttribute("aria-expanded", String(control.dataset.agendaWorkout === workout.id)));
     if (workout.source === "running_planner") {
       target.innerHTML=runningAgendaDetail(workout,athlete);
+      if(typeof appleExecution==="function")void appleExecution(target,workout,"run:");
       $$("[data-running-week-open]",target).forEach(control=>control.onclick=()=>navigate("running-week"));
       $("[data-conversation-session]",target)?.addEventListener("click",()=>navigate("conversations?startSession="+encodeURIComponent(workout.id)));
       if(button)$("h3",target)?.focus({preventScroll:true});
@@ -997,6 +1000,7 @@ async function weekAgendaPage(box) {
       const data = await fetchWorkoutDetail(workout.id);
       if (location.hash !== detailRoute || !target.isConnected) return;
       target.innerHTML = workoutDetailBody(data.workout, data.today, data.previousRevisions);
+      if(typeof appleExecution==="function")void appleExecution(target,data.workout,"workout:");
       bindWorkoutDetailActions(target, data.workout, () => navigate("calendar"));
       if (button) $("h3", target)?.focus({ preventScroll: true });
     } catch (error) {
@@ -1180,6 +1184,7 @@ function openWorkoutDetails(workout, trigger, returnLabel = "Voltar à agenda") 
       if (!dialog.open) return;
       $("#workout-details-title", dialog).textContent = data.workout.title;
       target.innerHTML = workoutDetailBody(data.workout, data.today, data.previousRevisions);
+      if(typeof appleExecution==="function")void appleExecution(target,data.workout,"workout:");
       bindWorkoutDetailActions(target, data.workout, () => navigate(page), () => new Promise(resolve => {
         const restore = new Promise(done => window.addEventListener("popstate", done, { once: true }));
         dialog.addEventListener("close", () => {
