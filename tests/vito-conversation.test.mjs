@@ -4,11 +4,12 @@ import { DatabaseSync } from "node:sqlite";
 import { coachRequest, continueReply, remember } from "../assets/vito-conversation.mjs";
 import { executionSummary } from "../functions/_lib/vito-executions.js";
 import { onRequestPost } from "../functions/api/assistant/chat.js";
+import { onRequestGet } from "../functions/api/assistant/context.js";
 import { sha256 } from "../functions/_lib/auth.js";
 
 const coach = { role:"treinador(a)", user_id:"coach" };
 const T="2026-12-15";
-const ask = (q,previous) => coachRequest(previous,q,"");
+const ask = (q,previous) => coachRequest(previous,q,"",[{name:"João Silva"},{name:"Ana Santos"}]);
 const follow = (answer,text) => continueReply({role:"assistant",text:answer,memory:remember({answer},"")},text,"atleta");
 
 test("O Vito entende escolhas, respostas curtas e novas perguntas",()=>{
@@ -27,8 +28,10 @@ test("O Vito entende escolhas, respostas curtas e novas perguntas",()=>{
 });
 
 test("O treinador pode responder por nome, equipe, cancelar ou mudar de assunto",()=>{
-  const previous=ask("Quero consultar a execução de treinos de ontem").local;
-  assert.equal(previous.pendingExecution,"yesterday");
+  const first=ask("Quero consultar a execução de treinos de ontem").request;
+  assert.equal(first.target,"all");
+  assert.equal(first.period,"yesterday");
+  const previous={executionContext:first,executionPeriod:first.period};
   assert.equal(ask("O João",previous).request.value,"joao");
   for(const q of ["todos","todos os atletas","quero ver de todos os altetas","Quero ver de todos os atletas","a equipe toda"]){
     const r=ask(q,previous).request;
@@ -36,13 +39,13 @@ test("O treinador pode responder por nome, equipe, cancelar ou mudar de assunto"
     assert.equal(r.period,"yesterday");
   }
   assert.equal(ask("João Silva",previous).request.value,"joao silva");
-  assert.equal(ask("Sim",previous).request,undefined);
+  assert.equal(ask("Sim",previous)?.request,undefined);
   assert.match(ask("Cancelar",previous).local.text,/cancelada/);
   assert.equal(ask("Como posso ajudar meu atleta?",previous),null);
   assert.equal(ask("Como registro a execução de treinos?"),null);
   assert.equal(ask("O João"),null);
-  assert.equal(ask("Compare as execuções dos últimos 7 dias com os 7 dias anteriores.").local.pendingExecution,"compare7");
-  assert.equal(ask("execuções da semana passada").local.pendingExecution,"lastWeek");
+  assert.equal(ask("Compare as execuções dos últimos 7 dias com os 7 dias anteriores.").request.period,"compare7");
+  assert.equal(ask("execuções da semana passada").request.period,"lastWeek");
 });
 
 async function setup(t) {
@@ -207,7 +210,7 @@ test("Relógio, vínculo, registro, feedback e permissão",()=>{
   ]) assert.match(go(bot(msg),q)?.text||"",pattern,msg);
 });
 test("Treinador • não tratar confirmação como nome nem consultar a equipe por engano",()=>{
-  const question=ask("Quero consultar as execuções de ontem").local;
+  const question=ask("Quero consultar as execuções dele de ontem").local;
   for(const text of ["Ok, consegui!","sim","claro","não sei","valeu","pode ser","ok obrigado"])
     assert.equal(ask(text,question)?.local?.pendingExecution,"yesterday",text);
   assert.equal(ask("o João",question).request.value,"joao");
@@ -261,7 +264,7 @@ test("Mudança de preferência, múltiplas opções e incerteza",()=>{
 });
 
 test("Escopo do treinador não é ampliado por exclusões, grupos ou correções",()=>{
-  const p=ask("Execuções de treino de ontem").local;
+  const p=ask("Execuções dele de ontem").local;
   for (const q of ["todos menos João","todos, exceto João","o João e a Ana","todos, quer dizer, só a Ana","sem o João","todos os atletas do grupo A","o segundo","todos menos a Ana","ambos","não quero todos os atletas","execuções de todos os atletas que correram ontem"]) {
     assert.equal(ask(q,p)?.request,undefined,q);
     assert.equal(ask(q,p)?.local?.pendingExecution,"yesterday",q);
@@ -425,7 +428,11 @@ test("Consulta diária • consentimento, troca de atleta e limites do treinador
   db.exec("INSERT INTO trainer_athletes(trainer_id,athlete_id,status) VALUES('other','a','active')");
   assert.equal((await call(tipsTomorrow,{includeContext:false})).consentRequired,true);
   assert.equal((await call(tipsTomorrow,{athleteId:"b"})).status,403);
-  assert.match((await call(tipsTomorrow,{},"coach")).answer,/Qual atleta/);
+  const overview=await call(tipsTomorrow,{},"coach");
+  assert.match(overview.answer,/Agenda da equipe/);
+  assert.equal(overview.table.rows.length,3);
+  assert.match(JSON.stringify(overview.table.rows),/Autorizado/);
+  assert.doesNotMatch(JSON.stringify(overview.table.rows),/Privado/);
   assert.equal((await call(tipsTomorrow,{athleteId:"c"},"coach")).status,404);
   assert.equal(calls.length,0);
   const r=await call(tipsTomorrow,{athleteId:"a"},"coach");
@@ -462,15 +469,14 @@ test("Treinador • equipe, tempos e km, sessões e mudança de atleta sem mistu
   const {env,db}=await setup(t);
   db.exec(`UPDATE workouts SET recorded_duration_minutes=500,recorded_distance_km=100;
     UPDATE workouts SET recorded_duration_minutes=32.5,recorded_distance_km=5.125 WHERE id='1';`);
-  const a=ask("Quero ver as execuções de ontem").local;
-  assert.equal(a.text,"**Para qual atleta?**");
   const run=async (previous,text)=>{
     const action=ask(text,previous);
     assert.ok(action?.request,text);
     const r=await executionSummary(env,coach,action.request,T);
     return {...r,role:"assistant",text:r.answer,executionPeriod:r.executionContext?.period};
   };
-  const team=await run(a,"Todos os atletas");
+  const team=await run(null,"Quero ver as execuções de ontem");
+  assert.equal(team.executionContext.target,"all");
   const actual=await run(team,"Me de os tempos e km de execução");
   assert.equal(actual.analysisPeriod,"14/12/2026");
   assert.deepEqual(actual.table.rows,[["Ana Santos","0","—","—"],["Bia","0","—","—"],["João Silva","2","32,5 min (1 de 2)","5,125 km (1 de 2)"]]);
@@ -495,7 +501,7 @@ test("Treinador • equipe, tempos e km, sessões e mudança de atleta sem mistu
   assert.equal((await run(one,"E o tempo?")).table,undefined);
   assert.equal((await run(team,"Tempo e distância")).table.rows.some(r=>r[0]==="João Silva"),false);
   assert.equal(ask("E o pace dele?",team).request,undefined);
-  assert.equal(ask("Me dê os tempos e km de execução",{...team,endContext:true}).request,undefined);
+  assert.equal(ask("Me dê os tempos e km de execução",{...one,endContext:true}).request.target,"all");
   assert.equal(ask("Qual o tempo para 5 km?",team),null);
 });
 
@@ -518,10 +524,10 @@ test("Medições • o pace ponderado usa pares válidos e o período original",
 
 test("Pedido de métricas antes da escolha, nome homônimo e resposta com data",async t=>{
   const {env,db}=await setup(t);
-  const initial=ask("Me dê os tempos e km de execução de ontem").local;
-  assert.equal(initial.text,"**Para qual atleta?**");
-  assert.equal(initial.pendingView,"metrics");
-  const selected=ask("João",initial).request;
+  const initial=ask("Me dê os tempos e km de execução de ontem").request;
+  assert.equal(initial.target,"all");
+  assert.equal(initial.view,"metrics");
+  const selected=ask("O João",{executionContext:initial,executionPeriod:initial.period}).request;
   assert.equal(selected.view,"metrics");
   assert.equal(selected.period,"yesterday");
   db.exec("UPDATE users SET name='João Lima' WHERE id='b'");
@@ -531,4 +537,55 @@ test("Pedido de métricas antes da escolha, nome homônimo e resposta com data",
   const retry=ask("João Silva",{pendingExecution:selected.period,pendingView:selected.view,pendingMetric:selected.metric}).request;
   assert.equal((await executionSummary(env,coach,retry,T)).table.rows.length,1);
   assert.equal(ask("Só os km de quem fez mais de 10 km",{executionContext:{target:"all",period:7}})?.request,undefined);
+});
+
+test("Treinador • acesso imediato à equipe, com filtro individual opcional",async t=>{
+  const {call,db,add,tomorrow,calls}=await agendaTest(t);
+  for(const q of ["Execuções de treino","Quem treinou ontem?","Quero visualizar as execuções de treino","Me dê um resumo das execuções dos alunos","Quero saber as execuções de ontem","Quem executou o treino hoje?","Mostre as execuções de todos os alunos da equipe","Quais atletas treinaram hoje?","Como estão as execuções dos meus alunos?","Tempo e km da minha equipe","Execuções por aluno","Quais treinos foram concluídos?"]){
+    assert.equal(ask(q)?.request?.target,"all",q);
+  }
+  const coachAsk=(q,extra)=>call(q,extra,"coach");
+  const roster=await coachAsk("Quais são meus alunos?");
+  assert.deepEqual(roster.table?.rows,[["Ana Santos"],["Bia"],["João Silva"]]);
+  add("Rodagem",tomorrow);
+  add("Tiros",tomorrow,"b");
+  add("Excluído",tomorrow,"e");
+  const agenda=await coachAsk("Agenda de amanhã");
+  assert.deepEqual(agenda.table.rows.map(r=>[r[0],r[2]]),[["Ana Santos","Tiros"],["Bia","Sem sessão disponível"],["João Silva","Rodagem"]]);
+  const everyone=await coachAsk("Quais treinos estão previstos para os meus alunos amanhã?");
+  assert.deepEqual(everyone.table?.rows,agenda.table.rows);
+  const person=await coachAsk("Qual é o treino do João amanhã?");
+  assert.match(person.answer,/Rodagem/);
+  assert.doesNotMatch(person.answer,/Tiros/);
+  assert.equal((await coachAsk("Treinos de amanhã",{includeContext:false})).table,undefined);
+  for(const q of ["Agenda do Pedro amanhã","Agenda do aluno Pedro amanhã","Agenda dele amanhã","Agenda do Revogado amanhã"])
+    assert.equal((await coachAsk(q)).table,undefined,q);
+  const yesterday=await coachAsk("Quem treinou ontem?");
+  assert.equal(yesterday.executionContext?.target,"all");
+  assert.equal(yesterday.executionContext?.period,"yesterday");
+  db.exec("UPDATE users SET name='João Lima' WHERE id='b'");
+  assert.match((await coachAsk("Qual o treino do João amanhã?")).answer,/nome completo/);
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL");
+  assert.equal((await coachAsk("Quais são meus alunos?")).table,undefined);
+  assert.equal((await coachAsk("Agenda de amanhã")).table,undefined);
+  assert.equal(calls.length,0);
+});
+
+test("Treinador • a equipe ultrapassa 200 alunos e o vínculo é revalidado",async t=>{
+  const {env,db}=await setup(t);
+  const get=async id=>(await onRequestGet({env,request:new Request("https://vetra.test/api/assistant/context",{
+    headers:{Cookie:"__Host-vetra_session="+id}
+  })})).json();
+  for (let i=0;i<202;i++) {
+    db.prepare("INSERT INTO users VALUES(?,?,'atleta',NULL,NULL)").run("user"+i,"Zeta "+i);
+    db.prepare("INSERT INTO trainer_athletes VALUES('coach',?,'active')").run("user"+i);
+    db.prepare("INSERT INTO athlete_profiles VALUES(?,'cf1:ok')").run("user"+i);
+  }
+  assert.equal((await get("a")).athletes,undefined);
+  const people=(await get("coach")).athletes;
+  assert.equal(people.length,205);
+  assert.equal((await executionSummary(env,coach,ask("Execuções de ontem").request,T)).table.rows.length,205);
+  db.exec("UPDATE assessment_trainers SET status='inactive'");
+  assert.deepEqual((await get("coach")).athletes,[]);
+  assert.equal((await executionSummary(env,coach,ask("Execuções de ontem").request,T)).table,undefined);
 });
