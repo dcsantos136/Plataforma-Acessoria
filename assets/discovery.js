@@ -1,34 +1,44 @@
 const el=(tag,text,attrs={})=>Object.assign(document.createElement(tag),{textContent:text},attrs);
 const get=s=>document.querySelector(s);
-const bar=get(".topbar"),actions=get(".top-actions"),theme=get("#theme-toggle"),view=get("#coach-view");
+const bar=get(".topbar"),actions=get(".top-actions"),view=get("#coach-view");
 const search=el("div","",{className:"discovery"});
 search.innerHTML='<label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" autocomplete="off" role="combobox" aria-label="Buscar na Vetra" placeholder="Buscar na Vetra..." aria-expanded="false" aria-autocomplete="list" aria-controls="matches"><kbd>Ctrl K</kbd></label><section hidden><div role="status"></div><div id="matches" role="listbox" aria-label="Resultados"></div></section>';
 const brand=el("a","vetra",{href:"#dashboard",className:"electric-brand"});
 brand.prepend(Object.assign(new Image(),{src:"/assets/vetra-pwa.svg",alt:"",width:36,height:36}));
-actions.before(brand,search);
-const help=el("button","",{className:"ask-help"});
-help.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.01"/></svg><span>Ajuda</span>';
-help.ariaLabel="Ajuda";
-const menu=el("div","",{className:"help-menu",hidden:true});
-get("#account-menu").before(help,menu);
+actions.before(brand);
+const trigger=el("button","",{className:"search-trigger",type:"button"});
+trigger.setAttribute("aria-label","Abrir busca");
+trigger.setAttribute("aria-controls","header-search");
+trigger.setAttribute("aria-expanded","false");
+trigger.append(search.querySelector("svg"));
+search.id="header-search";
+search.hidden=true;
+get("#notification-menu").before(trigger,search);
+function closeSearch(){
+  hide();search.hidden=true;trigger.setAttribute("aria-expanded","false");
+}
+function openSearch(){
+  search.hidden=false;trigger.setAttribute("aria-expanded","true");input.focus();input.select();
+}
+trigger.onclick=()=>search.hidden?openSearch():closeSearch();
 const input=search.querySelector("input"),pop=search.querySelector("section"),status=pop.firstChild,list=get("#matches");
 const dialog=el("dialog","",{className:"support-dialog"});
 document.body.append(dialog);
 let timer,request,index=-1;
 function hide(){
-  clearTimeout(timer);request?.abort();pop.hidden=menu.hidden=true;
-  input.ariaExpanded=help.ariaExpanded="false";input.removeAttribute("aria-activedescendant");index=-1;
+  clearTimeout(timer);request?.abort();pop.hidden=true;
+  input.ariaExpanded="false";input.removeAttribute("aria-activedescendant");index=-1;
 }
 function sync(){
   hide();input.value="";list.replaceChildren();dialog.close();dialog.replaceChildren();
-  if(view.hidden)document.body.prepend(theme);else get("#account-menu").before(theme);
+  closeSearch();
 }
 new MutationObserver(sync).observe(view,{attributes:true,attributeFilter:["hidden"]});sync();
-document.addEventListener("pointerdown",e=>{if(!search.contains(e.target)&&!menu.contains(e.target)&&!help.contains(e.target))hide()});
+document.addEventListener("pointerdown",e=>{if(!search.contains(e.target)&&!trigger.contains(e.target))closeSearch()});
 document.addEventListener("keydown",e=>{
   if(view.hidden||document.querySelector("dialog[open]"))return;
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();input.focus();input.select();lookup()}
-  if(e.key==="Escape"){if(!menu.hidden)help.focus();hide()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openSearch()}
+  if(e.key==="Escape"&&!search.hidden){closeSearch();trigger.focus()}
 });
 async function api(options={},query=""){
   const r=await fetch("/api/discovery?q="+encodeURIComponent(query),{cache:"no-store",...options});
@@ -47,7 +57,7 @@ function lookup(){
         if(group!==g)list.append(el("strong",group=g));
         const option=el("div","",{role:"option",id:"match-"+i});
         option.append(el("b",({Atletas:"♙",Treinadores:"♙",Treinos:"◷",Tutoriais:"?",Agenda:"▦",Relatórios:"↗"})[g]||"→"),el("span",title),el("small",desc));
-        option.onclick=()=>{hide();input.value="";if(route){input.blur();location.hash=route}else showHelp(title,desc)};
+        option.onclick=()=>{closeSearch();input.value="";if(route){input.blur();location.hash=route}else showHelp(title,desc)};
         list.append(option);
       });
     }catch{if(!signal.aborted)status.textContent="Erro na pesquisa. Digite para tentar novamente."}
@@ -56,7 +66,7 @@ function lookup(){
 input.onfocus=input.oninput=lookup;input.onclick=()=>{if(pop.hidden)lookup()};
 input.onkeydown=e=>{
   const options=[...list.querySelectorAll('[role=option]')];
-  if(e.key==="Tab")hide();
+  if(e.key==="Tab"){closeSearch();trigger.focus();}
   if(pop.hidden||!options.length)return;
   if(e.key==="Enter"){e.preventDefault();options[Math.max(0,index)].click()}
   if(["ArrowDown","ArrowUp"].includes(e.key)){
@@ -65,12 +75,8 @@ input.onkeydown=e=>{
     input.setAttribute("aria-activedescendant",options[index].id);options[index].scrollIntoView({block:"nearest"});
   }
 };
-help.onclick=()=>{const open=menu.hidden;hide();menu.hidden=!open;help.ariaExpanded=String(open)};
-["Central de ajuda","Perguntas frequentes","Tutoriais da plataforma","Entrar em contato com o suporte","Reportar um problema","Enviar sugestões"].forEach((title,i)=>{
-  const button=el("button",title);button.onclick=()=>showHelp(title,null,["","","","Contato","Problema","Sugestão"][i]);menu.append(button);
-});
 async function showHelp(title,desc,kind){
-  hide();help.focus();
+  closeSearch();trigger.focus();
   const close=el("button","Fechar",{className:"secondary-button"});close.onclick=()=>dialog.close();
   const content=el("div","Carregando…");
   dialog.ariaLabel=title;dialog.replaceChildren(close,el("h2",title),content);dialog.showModal();
@@ -96,7 +102,7 @@ async function showHelp(title,desc,kind){
   }catch{content.textContent="Ajuda indisponível. Reabra para tentar novamente."}
 }
 
-// Desloca o bal�o apenas quando h� uma a��o sob ele.
+// Desloca o balão apenas quando há uma ação sob ele.
 let frame;
 function positionChat(){
   if(frame)return;

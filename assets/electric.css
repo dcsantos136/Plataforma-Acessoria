@@ -52,7 +52,7 @@ body .vetra-chat-avatar{background:var(--ai)}
 .vetra-chat-widget .vetra-chat-context{max-height:24dvh;overflow:auto}
 .vetra-chat-widget:has(.vetra-chat-message) .vetra-chat-intro{display:none}
 @media(min-width:821px){#sidebar.expanded{width:255px}#sidebar.expanded~.workspace{margin-left:255px}}
-@media(max-width:900px){body[data-app-view=app] .workspace .topbar{flex-wrap:wrap;gap:6px;padding:9px 3%}.electric-brand{margin-right:auto}.discovery{order:5;flex-basis:100%;max-width:none;margin-top:4px}.ask-help span,.discovery kbd{display:none}.ask-help{width:44px;justify-content:center;padding:0}.topbar .top-actions{gap:3px}.topbar #pwa-install:not([hidden]){position:absolute;right:4%;bottom:14px;height:36px;font-size:12px}.topbar:has(#pwa-install:not([hidden])) .discovery{margin-right:94px}.discovery section{width:94vw}.topbar .help-menu{top:58px}body .vetra-chat-launcher{width:52px;height:52px}body:has(.task-navigation-mobile) .vetra-chat-launcher{bottom:calc(76px + env(safe-area-inset-bottom))}body .workspace :is(.surface-card,.stat-card,.panel-person,.next-actions-card,.athlete-card,.trainer-card){padding:14px}}
+@media(max-width:900px){body[data-app-view=app] .workspace .topbar{flex-wrap:wrap;gap:6px;padding:9px 3%}.electric-brand{margin-right:auto}.discovery{order:5;flex-basis:100%;max-width:none;margin-top:4px}.ask-help span,.discovery kbd{display:none}.ask-help{width:44px;justify-content:center;padding:0}.topbar .top-actions{gap:3px}.topbar #pwa-install:not([hidden]){position:static;height:36px;font-size:12px}.topbar:has(#pwa-install:not([hidden])) .discovery{margin-right:94px}.discovery section{width:94vw}.topbar .help-menu{top:58px}body .vetra-chat-launcher{width:52px;height:52px}body:has(.task-navigation-mobile) .vetra-chat-launcher{bottom:calc(76px + env(safe-area-inset-bottom))}body .workspace :is(.surface-card,.stat-card,.panel-person,.next-actions-card,.athlete-card,.trainer-card){padding:14px}}
 @media(max-width:375px){.electric-brand{font-size:0;gap:0}.topbar #theme-toggle,.topbar .ask-help{width:38px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -124,3 +124,19 @@ html[data-theme=light] body .theme-toggle{color:var(--electric)!important}
 .athlete-watch-summary{margin:16px 0}
 .athlete-watch-summary h2{margin:0 0 8px}
 .athlete-watch-summary p{margin:0;color:var(--ink)}
+
+/* Compact header actions */
+.topbar .electric-brand{margin-right:auto}
+html body .topbar .top-actions{gap:7px;position:static}
+html body .topbar :is(.search-trigger,#notifications-button){
+  display:grid;place-items:center;position:relative;width:34px;height:34px;min-width:34px;min-height:34px;
+  padding:0;border:0;border-radius:10px;background:#1c3556;color:#83bfff;box-shadow:none;cursor:pointer
+}
+html body .topbar :is(.search-trigger,#notifications-button):is(:hover,[aria-expanded=true]){background:#294a73;color:#b8dcff}
+.topbar :is(.search-trigger,#notifications-button) svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+html body .topbar #notification-badge{top:5px;right:5px;width:7px;min-width:0;height:7px;padding:0;border:0;border-radius:50%;background:#ff994b;font-size:0;overflow:hidden}
+.topbar .discovery[hidden]{display:none}
+html body .topbar .discovery{position:absolute;z-index:10;top:100%;right:3%;width:min(94%,520px);margin:0;max-width:none}
+.topbar .discovery section{width:auto;max-height:55dvh;overflow:auto}
+.topbar .discovery label{background:#14283b}
+@media(max-width:480px){.topbar:has(#pwa-install:not([hidden])) .electric-brand{display:none}.topbar .top-actions{margin-left:auto}}

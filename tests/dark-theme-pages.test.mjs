@@ -11,7 +11,8 @@ test("tema escuro cobre acesso e os componentes reais dos dois painéis", () => 
   const dashboardStyles = read("../styles.css");
   const serviceWorker = read("../sw.js");
 
-  assert.match(html, /id="theme-toggle"/);
+  assert.doesNotMatch(html, /id="theme-toggle"/);
+  assert.match(html, /data-theme="dark"/);
   assert.match(html, /styles\.css\?v=dark-layout-v1/);
   const themeAsset = html.match(/href="(assets\/ritmo-cobalto-app\.css\?v=[^"]+)"/)?.[1];
   assert.ok(themeAsset);

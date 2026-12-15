@@ -1,5 +1,4 @@
 const $=(s,root=document)=>root.querySelector(s), $$=(s,root=document)=>Array.from(root.querySelectorAll(s));
-try { document.documentElement.dataset.theme=localStorage.getItem("vetra_theme")==="light"?"light":"dark"; } catch { document.documentElement.dataset.theme="dark"; }
 const api=async(path,opts={})=>{const r=await fetch(path,Object.assign({credentials:"same-origin",headers:{"content-type":"application/json"}},opts));const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||"Não foi possível concluir."),{status:r.status});if(r.status===201&&d.user&&["/api/auth/register","/api/auth/registration-profile","/api/auth/complete-social"].includes(path)){window.VetraPrivacy?.track("signup_start");window.VetraPrivacy?.track("signup_done");}return d;};
 const esc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials=n=>String(n||"V").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"V";
@@ -35,13 +34,6 @@ function showAppView(view) {
   $("#auth-view").hidden = view !== "auth";
   $("#coach-view").hidden = view !== "app";
   $("#password-reset-view").hidden = view !== "reset";
-  const themeToggle = $("#theme-toggle");
-  if (themeToggle) themeToggle.hidden = view === "auth";
-  if (view === "auth") {
-    document.documentElement.dataset.theme = "dark";
-  } else if (view === "app") {
-    try { document.documentElement.dataset.theme = localStorage.getItem("vetra_theme") === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }
-  }
   document.body.dataset.appView = view;
   if (completingStartup) $("#app-transition-status").textContent = "Página carregada.";
 }
@@ -2058,9 +2050,6 @@ $("#account-popover").addEventListener("click", event => {
 });
 $("#account-logout").onclick = logout;
 $("#logout").onclick = logout;
-function syncThemeButton(){const dark=document.documentElement.dataset.theme==="dark",button=$("#theme-toggle");button.setAttribute("aria-label",dark?"Ativar tema claro":"Ativar tema escuro");button.setAttribute("aria-pressed",String(dark));button.title=dark?"Tema claro":"Tema escuro";button.querySelector("span").textContent=dark?"☀":"◐";document.querySelector('meta[name="theme-color"]').content=dark?"#0C1B2A":"#F2F6FC";}
-syncThemeButton();
-$("#theme-toggle").addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("vetra_theme",next);}catch{}syncThemeButton();});
 window.addEventListener("hashchange", () => {
   if (user && !$("#coach-view").hidden) navigate(location.hash.slice(1), { replace: true });
 });
