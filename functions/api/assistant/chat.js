@@ -1,4 +1,6 @@
-import {tableIntent,tableAnswer} from "../../_lib/vito-tables.js";
+import {performanceRows} from "../../_lib/athlete-performance.js";
+import {shiftPanelDate} from "../../_lib/panel.js";
+import {tableIntent,tableAnswer,weekly,paceExample} from "../../_lib/vito-tables.js";
 import {dialogue,localAnswer,instructions,guidance,usefulTip} from "../../_lib/vito-dialog.js";
 import { vitoFetch } from '../../_lib/vito.js';
 import { reply, requireUser, sameOrigin, parseJson, rateLimit } from "../../_lib/auth.js";
@@ -132,7 +134,7 @@ export async function onRequestPost({ request, env }) {
     return reply({ answer: "Marque a opção para incluir o contexto do atleta selecionado nesta pergunta.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "atleta" && needsContext && !explicitlyIncludesContext) {
-    return reply({ answer: "Para consultar seus treinos, agenda ou execuções, autorize o uso dos seus dados de treino nas opções do Vito.", sources: [], answeredFromKnowledge: false });
+    return reply({ consentRequired: true, answer: "Para consultar seus treinos, agenda ou execuções, autorize o uso dos seus dados de treino em Dados.", sources: [], answeredFromKnowledge: false });
   }
 
   if (needsContext && explicitlyIncludesContext) {
@@ -141,11 +143,17 @@ export async function onRequestPost({ request, env }) {
     if (resolved.status === "not_found") return reply({ error: "Atleta não encontrado no seu vínculo ativo." }, 404);
     if (resolved.status === "workout_not_found") return reply({ error: "O treino aberto não está disponível para esta conta ou vínculo." }, 404);
     if (resolved.status === "consent_required") {
-      return reply({ answer: user.role === "atleta"
+      return reply({ consentRequired: user.role === "atleta", answer: user.role === "atleta"
         ? "O compartilhamento de contexto está desativado. Ative a opção no Vito para usar seus registros."
         : "Este atleta ainda não autorizou o uso de seus dados de treino pelo Vito. Posso responder sem acessar esses dados.", sources: [], answeredFromKnowledge: false });
     }
     personalContext = resolved.data;
+    if(tableKind==="week"){
+      const today=personalContext.agendaPeriod.start
+      const start=shiftPanelDate(today,-((new Date(today+"T12:00:00Z").getUTCDay()+6)%7))
+      const sessions=await performanceRows(env,user,start,shiftPanelDate(start,6),user.role==="treinador(a)",athleteId,true,true)
+      return reply(weekly(today,sessions))
+    }
     if(tableKind) {
       const recent=tableKind==="recent"
       const result=tableAnswer(personalContext,tableKind,normalizedMessage)
@@ -196,7 +204,7 @@ export async function onRequestPost({ request, env }) {
     const evidence = (context ? "" : facts)+"\n"+JSON.stringify(context)
     const coach=user.role==="treinador(a)"
     let answer=context ? localAnswer(context,dialog.topic,coach) : sources[0].text
-    if(tip && (!context || (!context.history.fullPeriod.completed && !context.history.fullPeriod.partial) || tip.key==="ritmo" || tip.key==="distancia" || tip.key==="esforco")) answer=tip.text
+    if(tip && (!context || (!context.history.fullPeriod.completed && !context.history.fullPeriod.partial) || !["evolucao","regularidade"].includes(tip.key))) answer=tip.text
     let mode="local"
     const started=Date.now()
     try {
@@ -233,7 +241,8 @@ export async function onRequestPost({ request, env }) {
       ["7 dias anteriores",context.history.previousSevenDays.completed]
     ] : null
     if(tip && !/(?:converse|combine|discuta|leve|consulte|procure|alinhe|revise).{0,60}(?:treinador|profissional responsável)/i.test(answer)) answer+="\n\n> Converse com seu treinador para adaptar essas ideias ao seu plano antes de mudar o ritmo, o volume ou a intensidade."
-    return reply({answer,indicators,goal:tip?.key,topic:context?dialog.topic:null,mode,sources:refs,answeredFromKnowledge:true,analysisPeriod:context?describePeriod(personalContext):null,contextWasTruncated:!!personalContext?.agendaTruncated})
+    const example=tip?.key==="ritmo" && /pace|mais rapido|velocidade|5 km/.test(normalizedMessage) && !/meu pace medio|quanto|historico|registros/.test(normalizedMessage)
+    return reply({answer,table:example?paceExample():undefined,indicators,goal:tip?.key,topic:context?dialog.topic:null,mode,sources:refs,answeredFromKnowledge:true,analysisPeriod:context?describePeriod(personalContext):null,contextWasTruncated:!!personalContext?.agendaTruncated})
   }
   if(env.GEMINI_DATA_TIER !== "paid")
     return reply({answer:sources[0].text,sources:[{id:sources[0].id,title:sources[0].title}],answeredFromKnowledge:true});

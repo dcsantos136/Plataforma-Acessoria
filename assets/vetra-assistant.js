@@ -1,18 +1,22 @@
 import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
+  if (document.querySelector("#vetra-assistant-widget")) return;
   const conversations = [];
   let current = makeConversation();
   let busy = false, activeRequest;
   let expanded = false;
   let currentInsightId = "";
   const icon = (name) => ({
+    vito: '<path d="M3 5L10 20L21 4M9 5L12 11L16 5"/>',
+    shield: '<path d="M12 2L20 5V11Q20 18 12 22Q4 18 4 11V5Z"/>',
+    more: '<path stroke-width="4" d="M4 12h.1M12 12h.1M20 12h.1"/>',
     chat: '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 12h8M8 8h5"/>',
     history: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2M3 4v4h4"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     expand: '<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/>',
     shrink: '<path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"/>',
     close: '<path d="m18 6-12 12M6 6l12 12"/>',
-    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    send: '<path d="M12 20V4M5 11l7-7 7 7"/>',
     trend: '<path d="m3 17 6-6 4 4 8-9"/><path d="M15 6h6v6"/>',
     calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
     guide: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01"/>'
@@ -26,7 +30,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   launcher.setAttribute("aria-label", "Conversar com Vito");
   launcher.setAttribute("aria-expanded", "false");
   launcher.setAttribute("aria-controls", "vetra-assistant-widget");
-  launcher.innerHTML = '<img src="/assets/vito-chat.svg" alt="">';
+  launcher.innerHTML = '<span class="vito-caption" aria-hidden="true">Vito</span>' + svg("vito");
 
   const widget = document.createElement("section");
   widget.className = "vetra-chat-widget";
@@ -35,21 +39,33 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   widget.setAttribute("role", "dialog");
   widget.setAttribute("aria-label", "Vito, assistente de inteligência artificial da Vetra");
   widget.innerHTML = `
-    <header class="vetra-chat-header"><div class="vetra-chat-avatar" aria-hidden="true"><img src="/assets/vito-chat.svg" alt=""></div>
-      <div class="vetra-chat-title"><strong>✨ Vito</strong><small>Corrida e acompanhamento</small></div>
-      <div class="vetra-chat-controls">
-        <button class="vetra-chat-icon" type="button" data-action="history" aria-label="Ver conversas desta sessão" title="Conversas desta sessão">${svg("history")}</button>
-        <button class="vetra-chat-icon" type="button" data-action="new" aria-label="Nova conversa com Vito" title="Nova conversa com Vito">${svg("plus")}</button>
-        <button class="vetra-chat-icon" type="button" data-action="expand" aria-label="Expandir painel" title="Expandir painel">${svg("expand")}</button>
-        <button class="vetra-chat-icon" type="button" data-action="close" aria-label="Fechar assistente" title="Fechar">${svg("close")}</button>
-      </div>
+    <header class="vetra-chat-header"><button type="button" class="vetra-chat-avatar" data-action="about" aria-label="Sobre o Vito" title="Sobre o Vito">${svg("vito")}</button>
+      <div class="vetra-chat-title"><strong>Vito</strong><small>IA da Vetra</small></div>
+      <button type="button" data-action="data" hidden>${svg("shield")}<span>Dados</span></button>
+      <button type="button" class="vetra-chat-icon" data-action="more" aria-label="Mais opções" aria-haspopup="dialog">${svg("more")}</button>
+      <dialog class="vito-modal" data-options aria-label="Opções do Vito">
+        <button type="button" data-dismiss>Voltar</button>
+        <button class="vetra-chat-icon" type="button" data-action="history" aria-label="Ver conversas desta sessão" title="Conversas desta sessão">${svg("history")}Histórico</button>
+        <button class="vetra-chat-icon" type="button" data-action="new" aria-label="Nova conversa com Vito" title="Nova conversa com Vito">${svg("plus")}Nova conversa</button>
+        <button class="vetra-chat-icon" type="button" data-action="expand" aria-label="Expandir painel" title="Expandir painel">${svg("expand")}Expandir painel</button>
+        <button class="vetra-chat-icon" type="button" data-action="close" aria-label="Fechar assistente" title="Fechar">${svg("close")}Fechar chat</button>
+      </dialog>
+      <dialog class="vito-modal" data-about aria-label="Sobre o Vito">
+        <h3>Sobre o Vito</h3>
+        <p>O Vito usa Gemma 4 na Cloudflare. Evite nomes e dados de saúde na pergunta. Confira as respostas com seu treinador.</p>
+        <button type="button" data-dismiss>Entendi</button>
+      </dialog>
+      <dialog class="vito-modal" data-permissions aria-labelledby="vito-permission-title">
+        <h3 id="vito-permission-title"></h3>
+        <p>O Vito pode usar resumos de até <strong>90 dias de treinos</strong> e <strong>14 dias de agenda</strong> para responder a você e ao treinador vinculado e gerar análises diárias.</p>
+        <details><summary>Como funciona</summary>O processamento ocorre no Cloudflare Workers AI. Treinos ligados a dispositivos e comentários ficam de fora. Você pode revogar o acesso em Dados quando quiser.</details>
+        <p role="alert"></p>
+        <button type="button" data-save></button>
+        <button type="button" data-dismiss autofocus></button>
+      </dialog>
     </header>
     <div class="vetra-chat-intro"><strong data-vera-greeting>Olá! Sou o Vito, assistente de IA da Vetra.</strong><p data-vera-intro>Posso orientar sobre corrida e os recursos da Vetra. Dados de treino só entram quando você autorizar.</p></div>
     <div class="vetra-chat-context" data-context-panel hidden>
-      <div data-athlete-context hidden>
-        <label class="vetra-chat-context-toggle"><input type="checkbox" data-context-consent><span>Permitir que o Vito use meus dados de treino</span></label>
-        <p data-context-athlete-note>Ao autorizar, você permite que o Vito processe resumos de até 90 dias de treinos e 14 dias de agenda no Cloudflare Workers AI para responder a você e ao treinador vinculado e gerar insights diários. Treinos ligados a dispositivos e comentários ficam de fora. Revogue aqui quando quiser.</p>
-      </div>
       <div data-trainer-context hidden>
         <label for="vetra-chat-athlete">Atleta autorizado para esta análise</label>
         <select id="vetra-chat-athlete" data-context-athlete><option value="">Resposta geral, sem dados de atleta</option></select>
@@ -66,9 +82,10 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       </div>
     </div>
     <div class="vetra-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
-    <p class="vetra-chat-status" role="status" aria-live="polite"></p>
-    <div class="vetra-chat-composer"><form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="2" maxlength="1200" placeholder="Pergunte ao Vito..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
-      <p class="vetra-chat-disclaimer">O Vito usa Gemma 4 na Cloudflare. Evite nomes e dados de saúde na pergunta. Confira as respostas com seu treinador.</p></div>
+    <div class="vetra-chat-composer">
+      <p class="vetra-chat-status" role="status" aria-atomic="true"></p>
+      <form class="vetra-chat-input-wrap"><label class="vetra-chat-sr-only" for="vetra-chat-input">Escreva sua pergunta</label><textarea id="vetra-chat-input" class="vetra-chat-input" rows="1" maxlength="1200" placeholder="Pergunte ao Vito..." required></textarea><button class="vetra-chat-send" type="submit" aria-label="Enviar pergunta" disabled>${svg("send")}</button></form>
+    </div>
     <div class="vetra-chat-history" hidden><strong>Conversas desta sessão</strong><div data-history-list></div></div>`;
   document.body.append(launcher, widget);
   const input = widget.querySelector(".vetra-chat-input");
@@ -83,18 +100,51 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   const historyButton = widget.querySelector('[data-action="history"]');
   const focusInput = () => input.focus({ preventScroll: true });
   const contextPanel = widget.querySelector("[data-context-panel]");
-  const athleteContextPanel = widget.querySelector("[data-athlete-context]");
+  const dataButton = widget.querySelector('[data-action="data"]');
+  const permissions = widget.querySelector("[data-permissions]");
+  const options = widget.querySelector("[data-options]");
+  const about = widget.querySelector("[data-about]");
+  const saveConsent = permissions.querySelector("[data-save]");
+  const dismiss = permissions.querySelector("[data-dismiss]");
+  const permissionError = permissions.querySelector("[role=alert]");
+  let pendingQuestion = null, saving = false, generation = 0;
+  function updateDataButton() {
+    dataButton.hidden = contextSettings?.role !== "atleta" || !contextSettings.contextEnabled;
+    dataButton.disabled = busy || saving || contextSettingsLoading;
+    dataButton.querySelector("span").textContent = contextSettings?.contextConsent ? "Dados ativos" : "Dados";
+  }
+  function reviewConsent(question = null) {
+    if (dataButton.hidden || permissions.open || saving) return;
+    const active = contextSettings.contextConsent;
+    pendingQuestion = question;
+    permissionError.textContent = "";
+    permissions.querySelector("details").open = false;
+    permissions.querySelector("h3").textContent = active ? "Acesso aos treinos ativo" : "Usar seus dados de treino?";
+    saveConsent.textContent = active ? "Revogar acesso" : "Permitir acesso";
+    dismiss.textContent = active ? "Manter acesso" : "Continuar sem dados";
+    permissions.showModal();
+  }
+  function cancelConsent() {
+    if (pendingQuestion) {
+      current.messages.push({role:"assistant",text:"Não consultei seus dados. Posso responder perguntas gerais sobre corrida ou explicar como usar a Vetra."});
+      drawMessages();
+    }
+    pendingQuestion = null;
+    permissions.close();
+  }
+  permissions.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (!saving) cancelConsent();
+  });
   const trainerContextPanel = widget.querySelector("[data-trainer-context]");
-  const contextConsent = widget.querySelector("[data-context-consent]");
   const contextAthlete = widget.querySelector("[data-context-athlete]");
   const contextInclude = widget.querySelector("[data-context-include]");
-  const contextAthleteNote = widget.querySelector("[data-context-athlete-note]");
   const contextCoachNote = widget.querySelector("[data-context-coach-note]");
   let contextSettings = null;
   let requestedAthlete="", dayReference="";
   const coachTitle=()=>{
     const selected=contextAthlete.selectedOptions[0];
-    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"✨ Vito · Analisando "+selected.textContent:"✨ Vito";
+    widget.querySelector(".vetra-chat-title strong").textContent=selected?.value?"Vito · Analisando "+selected.textContent:"Vito";
   };
   window.addEventListener("vetra:coach-reset",()=>{
     if(!requestedAthlete&&!contextAthlete.value)return;
@@ -120,7 +170,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (role === "atleta" && ["dashboard", "running-week"].includes(page)) return [
       { title: "Próximo treino", note: "Consultar a próxima sessão.", prompt: "Qual é meu próximo treino?", icon: "guide" },
       { title: "Minha semana", note: "Rever sessões registradas.", prompt: "Como foi minha semana?", icon: "trend" },
-      { title: "Meus treinos", note: "Ver sessões publicadas.", prompt: "Mostre meus próximos treinos", icon: "calendar" },
+      { title: "Meus treinos", note: "Ver sessões publicadas.", prompt: "Qual a minha agenda da semana?", icon: "calendar" },
     ];
     if (page === "reports") return [
       { title: "Comparar períodos", note: "Verificar se há dados suficientes.", prompt: "Compare meus registros dos últimos 28 dias com os 28 dias anteriores.", icon: "trend" },
@@ -170,47 +220,70 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     }
   }
   function renderDataTable(body,data) {
+
     const wrap=document.createElement("div")
+
     wrap.className="vetra-chat-table-wrap"
+
     const table=document.createElement("table")
+
     if(data.headers[0]==="Data")table.className="vito-sessions"
+
     table.createCaption().textContent=data.caption
+    if(data.caption.startsWith("📈")) table.className="vito-example"
+
     const header=table.createTHead().insertRow()
+
     for(const title of data.headers){
+
       const th=document.createElement("th")
+
       th.scope="col"; th.textContent=title; header.append(th)
+
     }
+
     const rows=table.createTBody()
+
     for(const values of data.rows){
+
       const row=rows.insertRow()
+
       for(const value of values) row.insertCell().textContent=value
+
     }
-    wrap.append(table); body.append(wrap)
+
+    wrap.append(table)
+    const anchor=body.querySelector("blockquote") || null
+    body.insertBefore(wrap,anchor)
+
     if(data.note){
+
       const note=document.createElement("em")
-      note.textContent=data.note; body.append(note)
+
+      note.textContent=data.note; body.insertBefore(note,anchor)
+
     }
+
   }
+
   async function loadContextSettings(force = false) {
-    if (contextSettingsLoading || (contextSettings && !force)) return;
+    if (saving || contextSettingsLoading || (contextSettings && !force)) return;
+    const session = generation;
     contextSettingsLoading = true;
+    updateDataButton();
     try {
       const response = await fetch("/api/assistant/context", { credentials: "same-origin", cache: "no-store" });
       const data = await response.json().catch(() => ({}));
+      if (session !== generation) return;
       if (!response.ok) throw new Error(data.error || "Não foi possível carregar as permissões de contexto.");
       contextSettings = data;
+      if (data.role === "atleta") data.contextConsent = data.contextConsent === true;
       greeting.textContent = `Oi${data.firstName ? ", "+data.firstName : ""}! Eu sou o Vito, assistente da Vetra.`;
       introText.textContent = data.role === "treinador(a)"
         ? "Posso ajudar você a acompanhar seus atletas, analisar indicadores e organizar sua rotina de treinos. O que vamos analisar hoje?"
         : "Posso ajudar você a entender seus treinos, acompanhar sua evolução e revisar sua semana. Como posso ajudar hoje?";
-      athleteContextPanel.hidden = data.role !== "atleta";
       trainerContextPanel.hidden = data.role !== "treinador(a)";
-      contextPanel.hidden = !["atleta", "treinador(a)"].includes(data.role);
-      if (data.role === "atleta") {
-        contextConsent.checked = Boolean(data.contextConsent);
-        contextConsent.disabled = !data.contextEnabled;
-        if (!data.contextEnabled) contextAthleteNote.textContent = "O uso de contexto pessoal está desabilitado neste ambiente. O Vito ainda pode responder perguntas gerais sem consultar seus registros.";
-      }
+      contextPanel.hidden = data.role !== "treinador(a)";
       if (data.role === "treinador(a)") {
         contextAthlete.replaceChildren();
         const general = document.createElement("option");
@@ -236,33 +309,47 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       }
       renderStarterSuggestions();
     } catch (error) {
+      if (session !== generation) return;
       contextSettings = null;
       contextPanel.hidden = true;
       status.textContent = error.message || "Não foi possível carregar as permissões de contexto.";
     } finally {
-      contextSettingsLoading = false;
+      if (session === generation) {
+        contextSettingsLoading = false;
+        updateDataButton();
+      }
     }
   }
-  contextConsent.addEventListener("change", async () => {
-    const requested = contextConsent.checked;
-    contextConsent.disabled = true;
+  saveConsent.addEventListener("click", async () => {
+    if (saving || busy || !permissions.open || dataButton.hidden) return;
+    const session = generation;
+    const requested = !contextSettings.contextConsent;
+    saving = saveConsent.disabled = dismiss.disabled = true;
+    permissionError.textContent = "Salvando…";
     try {
       const response = await fetch("/api/assistant/context", {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({ allowContext: requested, version:"cf1" })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Não foi possível salvar sua autorização.");
-      for(const item of [...conversations,current]) item.turns=[];
-      if (contextSettings) contextSettings.contextConsent = Boolean(data.contextConsent);
-      status.textContent = data.contextConsent
-        ? "Autorização salva. Seu contexto só será usado em perguntas sobre seu histórico."
-        : "Autorização revogada. Seus dados não serão incluídos nas respostas do Vito.";
+      if (session !== generation) return;
+      if (!response.ok || data.contextConsent !== requested) throw new Error(data.error || "Não foi possível confirmar a alteração. Tente novamente.");
+      for (const item of [...conversations, current]) item.turns = [];
+      contextSettings.contextConsent = requested;
+      const resume = pendingQuestion;
+      pendingQuestion = null;
+      permissions.close();
+      status.textContent = requested ? "Acesso permitido." : "Acesso revogado.";
+      if (requested && resume) ask(resume, true);
+      else drawMessages();
     } catch (error) {
-      contextConsent.checked = !requested;
-      status.textContent = error.message || "Não foi possível salvar sua autorização.";
+      if (session === generation) permissionError.textContent = error.message || "Falha ao salvar. Tente novamente.";
     } finally {
-      contextConsent.disabled = false;
+      if (session === generation) {
+        saving = saveConsent.disabled = dismiss.disabled = false;
+        updateDataButton();
+      }
     }
   });
   contextAthlete.addEventListener("change", () => {
@@ -296,7 +383,11 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   }
   function syncVisibility() {
     launcher.hidden = !coachView || coachView.hidden;
-    if (launcher.hidden) { requestedAthlete=dayReference=contextAthlete.value=""; coachTitle(); close(); resetSession(); contextSettings = null; contextPanel.hidden = true; }
+    if (launcher.hidden) {
+      generation++;
+      contextSettingsLoading = saving = saveConsent.disabled = dismiss.disabled = false;
+      dataButton.hidden = true;
+      requestedAthlete=dayReference=contextAthlete.value=""; coachTitle(); close(); resetSession(); contextSettings = null; contextPanel.hidden = true; }
     else if (!contextSettings) loadContextSettings();
   }
   if (coachView) new MutationObserver(syncVisibility).observe(coachView, { attributes: true, attributeFilter: ["hidden"] });
@@ -304,6 +395,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
 
   function drawMessages() {
     messages.replaceChildren();
+    widget.querySelector(".vetra-chat-intro").hidden = Boolean(current.messages.length);
     if (!current.messages.length) {
       const empty = document.createElement("div");
       empty.className = "vetra-chat-empty";
@@ -316,11 +408,20 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         const node = document.createElement("article");
         node.className = `vetra-chat-message ${message.role}`;
         const label = document.createElement("strong");
-        label.textContent = message.role === "user" ? "Você" : "✨ Vito";
+        label.textContent = message.role === "user" ? "Você" : "Vito";
+        if (message.role === "assistant") label.textContent = "✨ Vito";
         const body = document.createElement("div"); body.className = "vetra-chat-answer";
         if (message.role === "assistant") renderVeraMarkdown(body, message.text, { role: contextSettings?.role || "atleta" });
         else body.textContent = message.text;
         node.append(label, body);
+        if (message === current.messages.at(-1) && message.role === "assistant" && !message.retry && contextSettings?.role === "atleta" && contextSettings.contextEnabled && !contextSettings.contextConsent) {
+          const analyze = document.createElement("button");
+          analyze.className = "vetra-chat-followup";
+          analyze.type = "button";
+          analyze.dataset.prompt = "Analise meus treinos e minha evolução.";
+          analyze.textContent = "Analisar meus treinos";
+          node.append(analyze);
+        }
         if(message.table) renderDataTable(body,message.table);
         if(message.indicators?.length){
           const grid=document.createElement("dl");
@@ -398,25 +499,29 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   viewport?.addEventListener("scroll", fitChat);
   window.addEventListener("resize", fitChat);
   function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); loadContextSettings(true); fitChat(); focusInput(); }
-  function close() { widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
+  function close() {
+    pendingQuestion = null;
+    for (const dialog of [options, permissions, about]) if (dialog.open) dialog.close();
+    widget.dataset.open = "false"; showHistory(false); launcher.setAttribute("aria-expanded", "false"); if (!launcher.hidden) launcher.focus({ preventScroll: true }); }
   function newConversation() { if (current.messages.length && !conversations.includes(current)) conversations.push(current); current = makeConversation(); currentInsightId = ""; status.textContent = ""; showHistory(false); drawMessages(); input.value = ""; send.disabled = true; focusInput(); }
   async function ask(question, retry = false) {
-    const text = String(question || "").trim(); if (!text || busy) return;
+    const text = String(question || "").trim(); if (!text || busy || permissions.open) return;
     const pageState = currentPage();
     showHistory(false);
     if (!conversations.includes(current)) conversations.push(current);
-    busy = true; input.value = ""; input.readOnly = true; focusInput(); send.disabled = true;
+    busy = true; updateDataButton(); input.style.height = ""; input.value = ""; input.readOnly = true; focusInput(); send.disabled = true;
     widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = true; });
     if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa com Vito") current.title = text.slice(0, 54); }
     current.messages = current.messages.filter(message => !message.retry);
     drawMessages();
-    status.textContent = "✨ Vito está escrevendo";
-    status.classList.add("is-writing");
+    messages.scrollTop = messages.scrollHeight;
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
       const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
-        ? contextConsent.checked
+        ? contextSettings?.contextConsent
         : contextSettings?.contextEnabled && contextSettings?.role === "treinador(a)" && contextInclude.checked && Boolean(contextAthlete.value);
+      status.textContent = "✨ Vito está escrevendo";
+      status.classList.add("is-writing");
       const requestBody = { message: text, includeContext, pageContext: pageState.key };
       if (currentInsightId && contextSettings?.role === "atleta" && includeContext) requestBody.insightId = currentInsightId;
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
@@ -435,11 +540,22 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       if (response.status === 401 || response.status === 403) resetSession();
       if (!response.ok) throw new Error(result.error || "Não foi possível responder agora.");
       if (typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.sources)) throw new Error("A resposta ficou indisponível. Tente novamente.");
+      if (result.consentRequired && !dataButton.hidden && widget.dataset.open === "true" && !saving && !contextSettingsLoading && !widget.querySelector("dialog[open]")) {
+        contextSettings.contextConsent = false;
+        current.turns = [];
+        status.textContent = "";
+        reviewConsent(text);
+        return;
+      }
       current.turns=scope && result.topic ? [...(current.turns||[]),result.topic].slice(-6) : [];
       current.messages.push({
         role: "assistant", table:result.table, indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
         contextWasTruncated: Boolean(result.contextWasTruncated),
-        suggestions: result.goal==="evolucao" ? [
+        suggestions: result.goal==="ritmo" ? [
+          {label:"⚡ Ganhar velocidade",prompt:"Como posso acompanhar minha velocidade em percursos semelhantes?"},
+          {label:"🏃 Manter o ritmo",prompt:"Como manter o ritmo até o fim da corrida?"},
+          {label:"🎯 Melhorar nos 5 km",prompt:"Como avaliar meu progresso nos 5 km?"}
+        ] : result.goal==="evolucao" ? [
           {label:"⚡ Correr mais rápido",prompt:"Quero correr mais rápido. Como avaliar meu pace?"},
           {label:"🏃 Correr mais longe",prompt:"Quero correr mais longe. Como acompanhar minha distância?"},
           {label:"🎯 Menos esforço",prompt:"Quero terminar a corrida com menos esforço."}
@@ -453,20 +569,22 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         return;
       }
       const unavailable = error.name === "AbortError" ? "A resposta demorou demais. Verifique sua conexão e tente novamente." : (error.message || "Não foi possível responder agora. Tente novamente.");
-      current.messages.push({ role: "assistant", text: unavailable, retry: true, retryQuestion: text }); status.textContent = "A solicitação não foi concluída. Você pode tentar novamente.";
+      status.textContent = "";
+      current.messages.push({ role: "assistant", text: unavailable, retry: true, retryQuestion: text });
     } finally {
       window.clearTimeout(timer);
       if (activeRequest !== controller) return;
       activeRequest = null;
-      status.classList.remove("is-writing"); drawMessages();
-      busy = false; input.readOnly = false; send.disabled = !input.value.trim();
+      status.classList.remove("is-writing");
+      drawMessages();
+      busy = false; updateDataButton(); input.readOnly = false; send.disabled = !input.value.trim();
       widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = false; });
 
     }
   }
   launcher.addEventListener("click", open);
   window.addEventListener("vetra:assistant-open", event => {
-    if (launcher.hidden) return;
+    if (launcher.hidden || permissions.open) return;
     if(event.detail?.athleteId){
       resetSession();
       requestedAthlete=event.detail.athleteId;
@@ -480,7 +598,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     open();
     if (event.detail?.question) { input.value = String(event.detail.question).slice(0, 1200); send.disabled = !input.value.trim(); focusInput(); }
   });
-  input.addEventListener("input", () => { send.disabled = busy || !input.value.trim(); });
+  input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(120, input.scrollHeight) + "px"; send.disabled = busy || !input.value.trim(); });
   input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing && !event.shiftKey) { event.preventDefault(); widget.querySelector("form").requestSubmit(); } });
   widget.querySelector("form").addEventListener("submit", event => { event.preventDefault(); ask(input.value); });
   widget.addEventListener("click", event => {
@@ -489,20 +607,30 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     const route = event.target.closest("[data-suggest-route]")?.dataset.suggestRoute;
     if (route) { location.hash = route; return; }
     const action = event.target.closest("[data-action]")?.dataset.action;
+    if (event.target.closest("[data-dismiss]")) {
+      if (permissions.open) cancelConsent();
+      else event.target.closest("dialog").close();
+      return;
+    }
+    if (action && options.open) options.close();
+    if (action === "more") options.showModal();
+    if (action === "about") about.showModal();
+    if (action === "data") reviewConsent();
     if (action === "close") close();
     if (action === "new") newConversation();
     if (action === "history") { showHistory(historyPanel.hidden); }
-    if (action === "expand") { expanded = !expanded; widget.dataset.expanded = String(expanded); const button = widget.querySelector('[data-action="expand"]'); button.innerHTML = svg(expanded ? "shrink" : "expand"); button.setAttribute("aria-label", expanded ? "Reduzir painel" : "Expandir painel"); button.title = expanded ? "Reduzir painel" : "Expandir painel"; }
+    if (action === "expand") { expanded = !expanded; widget.dataset.expanded = String(expanded); const button = widget.querySelector('[data-action="expand"]'); button.innerHTML = svg(expanded ? "shrink" : "expand"); button.setAttribute("aria-label", expanded ? "Reduzir painel" : "Expandir painel"); button.title = expanded ? "Reduzir painel" : "Expandir painel"; button.append(button.title); }
   });
   window.addEventListener("hashchange", renderStarterSuggestions);
   widget.addEventListener("keydown", event => {
+    if (event.target.closest("dialog")) { event.stopPropagation(); return; }
     if (event.key === "Escape") {
       event.stopPropagation();
       if (historyPanel.hidden) close();
-      else { showHistory(false); historyButton.focus(); }
+      else { showHistory(false); widget.querySelector('[data-action="more"]').focus(); }
     }
     if (event.key === "Tab") {
-      const controls = [...widget.querySelectorAll("button:enabled, textarea")].filter(el => el.getClientRects().length);
+      const controls = [...widget.querySelectorAll("button:enabled, textarea, select:enabled, input:enabled, summary, a[href]")].filter(el => el.getClientRects().length);
       const first = controls[0], last = controls.at(-1);
       if (event.shiftKey ? event.target === first : event.target === last) {
         event.preventDefault();

@@ -70,7 +70,7 @@ export async function loadAthletePerformance(env, user, today = panelToday(), fo
         athleteComment: cleanComment(row.athleteComment, 180), coachFeedback: cleanComment(row.coachFeedback, 180) })) };
 }
 
-export async function performanceRows(env,user,start,end,coach=false,athlete=null,forAI=false){
+export async function performanceRows(env,user,start,end,coach=false,athlete=null,forAI=false,includeRest=false){
   const workouts = await env.DB.prepare(`SELECT w.athlete_id AS owner,f.id AS feedbackId,w.id,'workout' AS source,w.workout_date AS date,w.title,w.modality,w.status,
     COALESCE(w.execution_outcome,CASE WHEN w.status='completed' THEN 'completed' WHEN w.status='missed' THEN 'missed' ELSE 'unrecorded' END) AS outcome,
     CASE WHEN w.status='completed' THEN COALESCE(w.recorded_duration_minutes,d.duration_seconds/60.0) END AS actualDurationMinutes,
@@ -84,7 +84,7 @@ export async function performanceRows(env,user,start,end,coach=false,athlete=nul
     LEFT JOIN workout_coach_replies reply ON reply.feedback_id=f.id AND reply.trainer_id=w.trainer_id
     WHERE w.${coach?'trainer_id':'athlete_id'}=? AND (? IS NULL OR w.athlete_id=?) AND w.workout_date BETWEEN ? AND ? AND w.status IN ('released','completed','missed')
       ${forAI ? "AND d.id IS NULL" : ""} AND w.cancelled_at IS NULL AND w.replacement_id IS NULL
-      AND lower(trim(w.modality)) NOT IN ('descanso','descanso programado','rest')
+      ${includeRest ? "" : "AND lower(trim(w.modality)) NOT IN ('descanso','descanso programado','rest')"}
       AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.trainer_id=w.trainer_id AND ta.athlete_id=w.athlete_id AND ta.status='active')
     ORDER BY w.workout_date,w.created_at,w.id`).bind(user.user_id, athlete, athlete, start, end).all();
   const running = await env.DB.prepare(`SELECT s.athlete_id AS owner,s.id,'running_planner' AS source,s.workout_date AS date,s.title,'Corrida' AS modality,'released' AS status,

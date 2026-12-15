@@ -18,4 +18,6 @@ Levantamento das entradas do widget, rotas do app, APIs de atleta e treinador, b
 
 ## Hierarquia
 
-Use ✨ Vito na assinatura. Um emoji com texto por título ou ação. Use o rodapé ✨ Vito está escrevendo apenas durante a consulta. Corpo DM Sans 15 px #E5EDF7, títulos Geist 17 px #F6FAFF, negrito #9CCAFF para termos decisivos, itálico #C2D3E6 apenas em ressalvas. Tabela 14 px sobre #14283B com cabeçalho #203A53, borda #2C4560 e números tabulares. Fonte do sistema como alternativa. Preserve foco e movimento reduzido. Período e referências em Ver dados utilizados.
+Use ✨ Vito na assinatura. Um emoji com texto por título ou ação. Use o rodapé ✨ Vito está escrevendo apenas durante a consulta. Corpo DM Sans 15 px #171B39, títulos Geist 17 px #171B39, negrito #3846A5 para termos decisivos, itálico #50587B apenas em ressalvas. Tabela 14 px sobre #FFFFFF com cabeçalho #ECEEFF, borda #DDE1F4 e números tabulares. Fonte do sistema como alternativa. Preserve foco e movimento reduzido. Período e referências em Ver dados utilizados.
+
+A agenda semanal usa a semana corrente de segunda a domingo. Descanso exige registro explícito. A tabela de pace usa uma simulação de 5 km identificada, sem metas individuais. O chat público usa apenas conteúdo público aprovado.

@@ -1,7 +1,7 @@
 import {answer,retrieve,links,choices} from './vito-base.mjs?v=2'
 const $=s=>document.querySelector(s)
 const log=$('#messages'), field=$('#visitor'), form=$('#ask-vito'), dialog=$('#chat')
-const storage='vetra-public-1', welcome='Olá! 👋 Eu sou o Vito, assistente virtual da Vetra.\n\nPosso ajudar você a conhecer a plataforma e descobrir como ela pode facilitar sua rotina de treinos.\n\nComo posso ajudar?'
+const storage='vetra-public-1', welcome='✨ Vito\n\nOlá! 👋 Sou o assistente virtual da Vetra.\n\nPosso ajudar você a conhecer a plataforma e descobrir como ela pode facilitar sua rotina de treinos.\n\nComo posso ajudar?'
 const endpoint='/api/public/vito'
 const privacy=window.VetraPrivacy
 let history=[],context={profile:privacy?.profile()||''},active=false,busy=false,generation=0,controller,widget
@@ -59,7 +59,10 @@ function actions(el,item){
 }
 function render(item){
   node('div',log,'reply mine',item.message)
-  const el=node('div',log,'reply',item.text)
+  const el=node('div',log,'reply')
+  node('strong',el,'','✨ Vito')
+  node('br',el)
+  node('span',el,'',item.text)
   actions(el,item)
 }
 function reset(){
@@ -112,7 +115,7 @@ async function send(raw,retry=false){
   const visible=restricted?'[Dados omitidos]':message
   log.querySelector('.prompts')?.remove()
   if(!retry)node('div',log,'reply mine',visible)
-  const loading=node('div',log,'writing','Vito está digitando')
+  const loading=node('div',log,'writing','✨ Vito está escrevendo')
   loading.setAttribute('role','status')
   for(let i=0;i<3;i++)node('i',loading)
   log.scrollTop=log.scrollHeight
@@ -135,6 +138,8 @@ async function send(raw,retry=false){
   if(retry){history=history.filter(i=>!(i.message===visible&&i.retry));log.replaceChildren();history.forEach(render);node('div',log,'reply mine',visible)}
   history.push(item);save()
   const el=node('div',log,'reply')
+  node('strong',el,'','✨ Vito')
+  node('br',el)
   const copy=node('span',el)
   // Somente a resposta final validada é revelada. Leitores de tela recebem uma única atualização.
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&dialog.open){

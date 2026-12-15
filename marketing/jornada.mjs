@@ -59,7 +59,7 @@ async function openVito(button){
  const dialog=$('#chat')
  if(!dialog.open)dialog.showModal()
  try {
-  const chat=await import('./vito-chat.mjs?v=3')
+  const chat=await import('./vito-chat.mjs?v=4')
   if(dialog.open)chat.open(button.matches('[data-question],.ask')?button.querySelector('span')?.textContent||button.textContent:'')
  } catch {
   $('#messages').textContent='Não consegui abrir o chat. Feche e tente novamente ou escreva para administracao@vetrafit.com.br.'

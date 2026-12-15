@@ -1,3 +1,4 @@
+import {shiftPanelDate} from "./panel.js"
 const day = date => date.slice(5).split('-').reverse().join('/')
 const range = p => day(p.start)+' a '+day(p.end)
 const number = n => n.toLocaleString('pt-BR',{maximumFractionDigits:2})
@@ -6,6 +7,7 @@ const measured = (v,unit) => v?.measured && Number.isFinite(v.total) ? number(v.
 
 export function tableIntent(q) {
   if (/\d{1,2}\/\d|\d{4}-\d|\b(mes|ontem|amanha|hoje|passada|proxima semana)\b/.test(q)) return null
+  if (/\bsemana\b/.test(q) && /agenda|programacao|treinos|sessoes/.test(q) && !/compar|como foi|quant|analise|realiz/.test(q)) return 'week'
   if (/compar|versus|\bvs\b/.test(q)) {
     if (/\d+/.test(q) && !/\b(7|28) dias/.test(q)) return null
     if (/periodos|semana|dias|registros|treinos|execucoes/.test(q)) return /\b28 dias/.test(q)?'28':'7'
@@ -44,4 +46,31 @@ export function tableAnswer(c,kind,q) {
   const answer='## '+(recent?'🏃 ':'📅 ')+caption
   if(rows.length===1)return {answer:answer+'\n\n**'+rows[0][0]+'** · '+rows[0][1].replace(/[|*_#<>\[\]`~\\]/g,'')+' · '+rows[0][2]}
   return {answer,table:{caption,headers:['Data','Treino',recent?'Situação':'Previsto'],rows}}
+}
+
+export function weekly(today,sessions) {
+  const start=shiftPanelDate(today,-((new Date(today+"T12:00:00Z").getUTCDay()+6)%7))
+  const end=shiftPanelDate(start,6)
+  const rest=x=>/^(descanso|descanso programado|rest)$/i.test(String(x.modality||"").trim())
+  const plans=sessions.filter(x=>!rest(x))
+  const mins=plans.reduce((sum,x)=>sum+Number(x.prescribedDurationMinutes),0)
+  const rows=[]
+  for(let i=0;i<7;i++){
+    const date=shiftPanelDate(start,i)
+    const label=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i]+' '+day(date)
+    const items=sessions.filter(x=>x.date===date)
+    if(!items.length) rows.push([label,"Sem treino programado","—"])
+    for(const x of items)rows.push([label,rest(x)?"Descanso":x.title,rest(x)?"—":
+      [x.prescribedDurationMinutes>0?number(x.prescribedDurationMinutes)+" min":"",
+       x.prescribedDistanceKm>0?number(x.prescribedDistanceKm)+" km":"",status[x.outcome]].filter(Boolean).join(" · ")||"Não informado"])
+  }
+  const total=plans.length && plans.every(x=>x.prescribedDurationMinutes>0)?" · **"+number(mins)+" min** previstos":""
+  return {answer:"## 📅 Agenda da semana\n\n"+(plans.length?"Encontrei **"+plans.length+(plans.length===1?" treino":" treinos")+"**"+total+".":"Não encontrei treinos publicados nessa semana."),
+    table:{caption:"Agenda semanal",headers:["Data","Treino","Detalhes"],rows,note:"A consulta exclui sessões vinculadas a dispositivos. Dias vazios não indicam descanso prescrito."},
+    analysisPeriod:range({start,end}),topic:"agenda",answeredFromKnowledge:true,sources:[{id:"agenda",title:"Agenda publicada na Vetra"}]}
+}
+
+export function paceExample(){
+  const clock=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0")
+  return {caption:"📈 Exemplo de tempos nos 5 km",headers:["Pace /km","Tempo","Ganho"],rows:[420,405,390,375,360].map(s=>[clock(s),clock(s*5),s===420?"Base":clock((420-s)*5)]),note:"Simulação com ritmo constante, sem usar seus registros. Os tempos não são metas prescritas."}
 }

@@ -25,3 +25,13 @@ test('períodos completos distinguem ausência de registro de valor zero',()=>{
  assert.equal(tableIntent('compare os ultimos 28 dias'),'28')
  assert.equal(tableIntent('compare os ultimos 30 dias'),null)
 })
+
+import {paceExample,weekly} from "../functions/_lib/vito-tables.js"
+test("Pace ilustrativo e descanso explícito",()=>{
+ const table=paceExample()
+ assert.deepEqual(table.rows.at(-1),["6:00","30:00","5:00"])
+ assert.match(table.note,/Simulação/)
+ const week=weekly("2026-12-15",[{date:"2026-12-14",modality:"Descanso"}])
+ assert.equal(week.table.rows[0][1],"Descanso")
+ assert.equal(week.table.rows[1][1],"Sem treino programado")
+})

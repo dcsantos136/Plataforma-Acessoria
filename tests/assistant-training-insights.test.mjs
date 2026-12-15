@@ -329,3 +329,19 @@ test("Pace recebe orientação educativa quando o modelo só encaminha ao treina
  assert.equal(result.indicators,null)
  assert.equal(result.goal,"ritmo")
 })
+
+test("Agenda da semana exige autorização e vínculo e cobre sete dias",async t=>{
+ const {db,env}=await fixture(t)
+ Object.assign(env,{VITO_PROVIDER:"gemma",VITO_DB:env.DB,VITO_AI:{run:()=>{throw Error("sem inferência")}}})
+ const ask=(id,athleteId,includeContext=true)=>onRequestPost({env,request:new Request(origin+"/api/assistant/chat",{method:"POST",headers:{origin,cookie:"__Host-vetra_session="+id,"content-type":"application/json"},body:JSON.stringify({message:"Qual a minha agenda da semana?",includeContext,athleteId})})})
+ assert.equal((await (await ask("a1","a1")).json()).consentRequired,true)
+ db.exec("UPDATE athlete_profiles SET assistant_context_consent_at='cf1:test' WHERE user_id='a1'")
+ assert.equal((await ask("c1","a2")).status,404)
+ assert.equal((await (await ask("c1","a1",false)).json()).table,undefined)
+ for(const user of ["a1","c1"]){
+   const result=await (await ask(user,"a1")).json()
+   assert.equal(new Set(result.table.rows.map(r=>r[0])).size,7)
+   assert.match(result.table.rows[0][0],/^Seg/)
+   assert.match(result.table.rows.at(-1)[0],/^Dom/)
+ }
+})
