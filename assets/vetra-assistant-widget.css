@@ -132,7 +132,7 @@ html[data-theme] .vetra-chat-widget .assistant .vetra-chat-answer blockquote{bac
 #vetra-assistant-widget .vetra-chat-header {padding:12px; gap:9px;background:var(--surface-vito)}
 #vetra-assistant-widget .vetra-chat-title strong {font:700 17px/1.25 Inter,system-ui,sans-serif; overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-vito)}
 body button.vetra-chat-launcher[aria-controls="vetra-assistant-widget"], #vetra-assistant-widget .vetra-chat-avatar {
-  background:#e65337; color:white; border:0; border-radius:50%; cursor:pointer;
+  background:#f46024; color:white; border:0; border-radius:50%; cursor:pointer;
   padding:0; display:grid; place-items:center;
 }
 #vetra-assistant-widget .vetra-chat-avatar {width:44px;height:44px}
@@ -141,14 +141,20 @@ body button.vetra-chat-launcher[aria-controls="vetra-assistant-widget"] {
   overflow:visible; box-shadow:0 5px 16px #2b1c3340;
 }
 .vetra-chat-launcher .vito-caption {
-  position:absolute; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%);
-  background:#ffe5da; color:#772417; padding:5px 14px; border-radius:10px;
-  box-shadow:0 2px 8px #10153426; font:700 14px/1.35 Inter,system-ui,sans-serif;
-  white-space:nowrap; pointer-events:none;
+  position:absolute; bottom:calc(100% + 6px); left:50%;
+  transform:translateX(-50%); padding:0 2px 6px;
+  color:#fff; font:italic 900 20px/1.05 Inter, "Arial Black", system-ui, sans-serif;
+  letter-spacing:-.04em; text-transform:none; white-space:nowrap;
+  text-shadow:0 1px 3px #071528, 0 0 6px #071528b3;
+  pointer-events:none;
 }
 .vetra-chat-launcher .vito-caption::after {
-  content:""; position:absolute; left:50%; top:100%; transform:translateX(-50%);
-  border:6px solid transparent; border-top-color:#ffe5da;
+  content:""; position:absolute; bottom:0; left:0; width:100%; height:6px;
+  background:#f46024;
+  clip-path:polygon(0 100%, 2% 68%, 6% 48%, 14% 32%, 30% 15%, 53% 4%, 78% 0, 100% 12%, 76% 25%, 47% 46%, 24% 68%);
+}
+html[data-theme="light"] .vetra-chat-launcher .vito-caption {
+  -webkit-text-stroke:2.5px #10233a; paint-order:stroke fill;
 }
 #vetra-assistant-widget :is(.vetra-chat-card,.vetra-chat-followup,.vetra-chat-history button):hover {background:#e8ebff}
 #vetra-assistant-widget :is(.vetra-chat-answer p,.vetra-chat-answer li,.vetra-chat-answer td,.vetra-chat-answer h3,.vetra-chat-answer h4,.vetra-chat-answer h5,.vetra-chat-card span,.vetra-chat-history p) {color:var(--ink-vito)}
