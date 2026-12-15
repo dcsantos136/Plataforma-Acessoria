@@ -1,4 +1,4 @@
-import {coachRequest, continueReply, remember} from "./vito-conversation.mjs?v=103";
+import {coachRequest, continueReply, remember} from "./vito-conversation.mjs?v=104";
 import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
   if (document.querySelector("#vetra-assistant-widget")) return;
@@ -536,6 +536,8 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   window.addEventListener("resize", fitChat);
   function open() { widget.dataset.open = "true"; launcher.setAttribute("aria-expanded", "true"); loadContextSettings(true); fitChat(); focusInput(); }
   function close() {
+    const last=current.messages.at(-1);
+    if (last?.executionContext || last?.pendingExecution) last.endContext=true;
     clearCoachSelection();
     pendingQuestion = null;
     for (const dialog of [options, permissions, about]) if (dialog.open) dialog.close();
@@ -620,11 +622,16 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       current.messages.push({
         role: "assistant", memory:remember(result,questionText), planDate:result.planDate,
         pendingExecution:result.askExecutionTarget ? execution?.period : null,
-        executionPeriod:execution && result.table ? execution.period : null,
+        pendingView:result.askExecutionTarget ? execution?.view : null,
+        pendingMetric:result.askExecutionTarget ? execution?.metric : null,
+        executionContext:result.executionContext,
+        executionPeriod:result.executionContext?.period,
         table:result.table, indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
         contextWasTruncated: Boolean(result.contextWasTruncated),
         suggestions: result.askExecutionTarget ? [{label:"Todos os atletas",prompt:"Todos os atletas"},{label:"Cancelar",prompt:"Cancelar"}]
           : result.planDate ? [{label:"Abrir Agenda",route:"calendar",closeChat:true}]
+          : result.executionContext?.view==="summary" ? [{label:"Tempo e distância",prompt:"Tempo e distância de execução"}]
+          : result.executionContext?.view==="metrics" ? [{label:"Por treino",prompt:"Detalhe por treino"}]
           : execution ? [] : result.goal==="ritmo" ? [
           {label:"⚡ Ganhar velocidade",prompt:"Como posso acompanhar minha velocidade em percursos semelhantes?"},
           {label:"🏃 Manter o ritmo",prompt:"Como manter o ritmo até o fim da corrida?"},
@@ -643,7 +650,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       }
       const unavailable = error.name === "AbortError" ? "A resposta demorou demais. Verifique sua conexão e tente novamente." : (error.message || "Não foi possível responder agora. Tente novamente.");
       status.textContent = "";
-      current.messages.push({ role: "assistant", text: unavailable, retry: !execution, retryQuestion: questionText, pendingExecution:execution?.period });
+      current.messages.push({ role: "assistant", text: unavailable, retry: !execution, retryQuestion: questionText, pendingExecution:execution?.period, pendingView:execution?.view, pendingMetric:execution?.metric });
     } finally {
       window.clearTimeout(timer);
       if (activeRequest !== controller) return;
