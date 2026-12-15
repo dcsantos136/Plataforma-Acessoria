@@ -472,9 +472,8 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     if (!retry) { current.messages.push({ role: "user", text }); if (current.title === "Nova conversa com Vito") current.title = text.slice(0, 54); }
     current.messages = current.messages.filter(message => !message.retry);
     drawMessages();
-    const pendingText = loadingText(text, pageState.key, Boolean(contextSettings?.contextConsent || contextInclude.checked));
-    status.textContent = pendingText;
-    const pending = document.createElement("p"); pending.className = "vetra-chat-pending"; pending.textContent = pendingText; messages.append(pending); messages.scrollTop = messages.scrollHeight;
+    status.textContent = loadingText(text, pageState.key, Boolean(contextSettings?.contextConsent || contextInclude.checked));
+    messages.scrollTop = messages.scrollHeight;
     const controller = activeRequest = new AbortController(); const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
       const includeContext = contextSettings?.contextEnabled && contextSettings?.role === "atleta"
@@ -528,7 +527,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       window.clearTimeout(timer);
       if (activeRequest !== controller) return;
       activeRequest = null;
-      messages.querySelector(".vetra-chat-pending")?.remove(); drawMessages();
+      drawMessages();
       busy = false; updateDataButton(); input.readOnly = false; send.disabled = !input.value.trim();
       widget.querySelectorAll('[data-action="new"],[data-action="history"]').forEach(button => { button.disabled = false; });
 
