@@ -1,3 +1,4 @@
+import {executionSummary} from "../../_lib/vito-executions.js";
 import {localHelp,productHelp} from "../../_lib/vito-help.js";
 import {performanceRows} from "../../_lib/athlete-performance.js";
 import {shiftPanelDate} from "../../_lib/panel.js";
@@ -84,6 +85,11 @@ export async function onRequestPost({ request, env }) {
   const message = String(data?.message || "").trim();
   if (message.length < 2 || message.length > 1200) return reply({ error: "Escreva uma pergunta de 2 a 1.200 caracteres." }, 400);
 
+  if (data?.execution) {
+    if (user.role !== "treinador(a)" || data.includeContext !== true || data.athleteId || data.focusedWorkoutId)
+      return reply({error:"Consulta de execuções não autorizada."},403);
+    return reply(await executionSummary(env,user,data.execution));
+  }
   const normalizedMessage = normalize(message);
   const selectedAthleteId = String(data?.athleteId || "").trim();
   const focusedWorkoutId = typeof data?.focusedWorkoutId === "string" ? data.focusedWorkoutId.trim() : "";
