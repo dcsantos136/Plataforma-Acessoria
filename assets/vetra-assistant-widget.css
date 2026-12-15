@@ -132,3 +132,18 @@ html[data-theme="dark"] .vetra-chat-widget :focus-visible,html[data-theme="dark"
 html[data-theme="dark"] .vetra-chat-input:focus-visible{outline-color:#9DB8FF!important}
 html[data-theme="dark"] .vetra-chat-context{background:#203A53;border-color:#2C4560;color:#AFC0D2}
 html[data-theme="dark"] .vetra-chat-context label{color:#E5EDF7}
+
+.vetra-chat-widget .vetra-chat-message.assistant{min-width:0;max-width:100%;padding:16px;border-radius:16px;line-height:1.55}
+.vetra-chat-widget .assistant .vetra-chat-answer{gap:.85rem;font-size:15px;line-height:1.62;color:#e5edf7}
+.vetra-chat-widget .assistant .vetra-chat-answer :is(h3,h4,h5){color:#f6faff;font-size:17px;line-height:1.3;margin:.35rem 0 0;font-weight:650}
+.vetra-chat-widget .assistant .vetra-chat-answer strong,.vetra-chat-widget .assistant li::marker{color:#9ccaff}
+.vetra-chat-widget .assistant .vetra-chat-answer li+li{margin-top:.6rem}
+html[data-theme] .vetra-chat-widget .assistant .vetra-chat-answer blockquote{background:#1c3651;color:#c5d8ee;border-left:3px solid #639cff;padding:10px 12px;border-radius:0 10px 10px 0;font-size:13px}
+.vetra-chat-widget .assistant details{border-top:1px solid #34506a;margin-top:14px;color:#b5cce5;font-size:13px}
+.vetra-chat-widget .assistant summary{cursor:pointer;padding:12px 0;color:#98c5ff;font-weight:600}
+.vetra-chat-widget .assistant :is(summary,button):focus-visible{outline:2px solid #98c5ff;outline-offset:3px}
+.vetra-chat-widget .assistant .vetra-chat-followup{border-radius:22px;min-height:40px;padding:8px 13px;white-space:normal}
+.vito-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px;margin:0}
+.vito-stats div{background:#203a53;border:1px solid #35516f;padding:10px;border-radius:12px}
+.vito-stats dt{font-size:12px;color:#c2d3e6}
+.vito-stats dd{font-size:15px;font-weight:650;color:#9cccff;margin:3px 0 0}

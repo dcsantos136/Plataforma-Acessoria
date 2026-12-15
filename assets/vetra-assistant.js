@@ -306,20 +306,38 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         if (message.role === "assistant") renderVeraMarkdown(body, message.text, { role: contextSettings?.role || "atleta" });
         else body.textContent = message.text;
         node.append(label, body);
+        if(message.indicators?.length){
+          const grid=document.createElement("dl");
+          grid.className="vito-stats";
+          grid.setAttribute("aria-label","Sessões concluídas nos registros consultados");
+          for(const [title,count] of message.indicators){
+            const cell=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+            dt.textContent=title;
+            dd.textContent=count>0 ? count+(count===1?" treino concluído":" treinos concluídos") : "Sem conclusões registradas";
+            cell.append(dt,dd); grid.append(cell);
+          }
+          body.prepend(grid);
+        }
+        const details=document.createElement("details");
+        if(message.analysisPeriod || message.sources?.length || message.contextWasTruncated){
+          const summary=document.createElement("summary");
+          summary.textContent="Ver dados utilizados";
+          details.append(summary);node.append(details);
+        }
         if (message.analysisPeriod) {
           const period = document.createElement("small"); period.className = "vetra-chat-period";
-          period.textContent = `Período consultado · ${message.analysisPeriod}`; node.append(period);
+          period.textContent = `Período consultado · ${message.analysisPeriod}`; details.append(period);
         }
         if (message.contextWasTruncated) {
           const notice = document.createElement("small"); notice.className = "vetra-chat-period";
           notice.textContent = "Listas limitadas aos registros mais recentes por categoria; os resumos do período foram consultados separadamente.";
-          node.append(notice);
+          details.append(notice);
         }
         if (message.sources?.length) {
           const sourceLabel = document.createElement("span"); sourceLabel.className = "vetra-chat-source-label"; sourceLabel.textContent = "Fontes consultadas";
           const list = document.createElement("ul"); list.className = "vetra-chat-sources";
           for (const source of message.sources) { const item = document.createElement("li"); item.textContent = source.title; list.append(item); }
-          node.append(sourceLabel, list);
+          details.append(sourceLabel, list);
         }
         if (message.suggestions?.length) {
           const actions = document.createElement("div"); actions.className = "vetra-chat-followups"; actions.setAttribute("aria-label", "Próximas ações");
@@ -336,6 +354,9 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       }
     }
     messages.scrollTop = messages.scrollHeight;
+    const last=messages.lastElementChild;
+    if(last?.classList.contains("assistant") && last.offsetHeight>messages.clientHeight)
+      messages.scrollTop+=last.getBoundingClientRect().top-messages.getBoundingClientRect().top-8;
   }
   function renderHistory() {
     const list = widget.querySelector("[data-history-list]"); list.replaceChildren();
@@ -401,12 +422,16 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       if (typeof result.answer !== "string" || !result.answer.trim() || !Array.isArray(result.sources)) throw new Error("A resposta ficou indisponível. Tente novamente.");
       current.turns=scope && result.topic ? [...(current.turns||[]),result.topic].slice(-6) : [];
       current.messages.push({
-        role: "assistant", text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
+        role: "assistant", indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
         contextWasTruncated: Boolean(result.contextWasTruncated),
-        suggestions: (result.sources || []).length ? followUpQuestions(contextSettings?.role || "atleta", pageState.key) : []
+        suggestions: result.goal==="evolucao" ? [
+          {label:"Correr mais rápido",prompt:"Quero correr mais rápido. Como avaliar meu pace?"},
+          {label:"Correr mais longe",prompt:"Quero correr mais longe. Como acompanhar minha distância?"},
+          {label:"Menos esforço",prompt:"Quero terminar a corrida com menos esforço."}
+        ] : (result.sources || []).length ? followUpQuestions(contextSettings?.role || "atleta", pageState.key) : []
       });
       status.textContent = result.mode==="local" ? "Resposta resumida pela Vetra. A análise por IA não foi concluída." : result.answeredFromKnowledge
-        ? "Resposta baseada nas fontes consultadas, exibidas abaixo." : "Resposta limitada às informações disponíveis; confira as fontes mostradas.";
+        ? "" : "Resposta limitada às informações disponíveis; confira as fontes mostradas.";
     } catch (error) {
       if (activeRequest !== controller) {
         if (!activeRequest && !launcher.hidden) status.textContent = error.message;

@@ -258,7 +258,7 @@ test("Gemma exige novo consentimento e separa indicadores de nomes e comentário
   Object.assign(env,{VITO_PROVIDER:"gemma",GEMINI_DATA_TIER:"free",VITO_DB:env.DB,VITO_AI:{run:async(model,input)=>{
     assert.equal(model,"@cf/google/gemma-4-26b-a4b-it")
     calls.push(JSON.stringify(input))
-    return {choices:[{message:{content:"Confira os períodos completos."}}],usage:{prompt_tokens:900,completion_tokens:20}}
+    return {choices:[{message:{content:"Compare os períodos completos."}}],usage:{prompt_tokens:900,completion_tokens:20}}
   }}})
   const ask=(id,athleteId)=>onRequestPost({env,request:new Request(origin+"/api/assistant/chat",{method:"POST",
     headers:{origin,cookie:"__Host-vetra_session="+id,"content-type":"application/json"},
@@ -269,7 +269,8 @@ test("Gemma exige novo consentimento e separa indicadores de nomes e comentário
   assert.equal((await ask("c1","a2")).status,404)
   for(const role of ["a1","c1"]) {
     const result=await (await ask(role,"a1")).json()
-    assert.equal(result.answer,"Confira os períodos completos.")
+    assert.match(result.answer,/^Compare os períodos completos\./)
+    assert.equal(result.mode,"gemma")
   }
   assert.equal(calls.length,2)
   assert.match(calls[0],/previousSevenDays/)
@@ -310,4 +311,21 @@ test("Sugestão sobre performance, reescrita, continuidade e limite diário",asy
  assert.equal(local.mode,"local")
  assert.match(local.answer,/comparando o ritmo/)
  assert.equal(calls.length,3)
+})
+
+test("Pace recebe orientação educativa quando o modelo só encaminha ao treinador",async t=>{
+ const {db,env}=await fixture(t)
+ db.exec(readFileSync(new URL("docs/vito/schema.sql",root),"utf8"))
+ let calls=0
+ Object.assign(env,{VITO_PROVIDER:"gemma",VITO_DB:env.DB,VITO_AI:{run:async()=>{
+   calls++
+   return {response:"Para alterar o ritmo procure seu treinador. O Vito não cria planos."}
+ }}})
+ const result=await (await onRequestPost({env,request:new Request(origin+"/api/assistant/chat",{method:"POST",headers:{origin,cookie:"__Host-vetra_session=a1","content-type":"application/json"},body:JSON.stringify({message:"Quero aumentar meu pace",includeContext:false})})})).json()
+ assert.equal(calls,2)
+ assert.match(result.answer,/baixar o tempo por quilômetro/)
+ assert.match(result.answer,/Compare percursos/)
+ assert.match(result.answer,/Converse com seu treinador/)
+ assert.equal(result.indicators,null)
+ assert.equal(result.goal,"ritmo")
 })

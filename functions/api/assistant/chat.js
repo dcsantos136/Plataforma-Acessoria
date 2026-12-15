@@ -1,4 +1,4 @@
-import {dialogue,localAnswer,instructions} from "../../_lib/vito-dialog.js";
+import {dialogue,localAnswer,instructions,guidance,usefulTip} from "../../_lib/vito-dialog.js";
 import { vitoFetch } from '../../_lib/vito.js';
 import { reply, requireUser, sameOrigin, parseJson, rateLimit } from "../../_lib/auth.js";
 import { findLinkedAthleteMentions, formatAssistantContext, loadAuthorizedAssistantContext } from "../../_lib/assistant-context.js";
@@ -107,9 +107,12 @@ export async function onRequestPost({ request, env }) {
   const dialog=dialogue(normalizedMessage,data?.topics)
   const continuing=gemma(env) && explicitlyIncludesContext && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) &&
     (dialog.follow || /minha performance|quero melhorar|meu desempenho|minha regularidade/.test(normalizedMessage))
-  const needsContext = continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
+  const tip=gemma(env) && user.role==="atleta" && !hasFocusedWorkout ? guidance(normalizedMessage,dialog.topic) : null
+  const generalTip=tip && !/registros|histori|analise|meus treinos|como foi|quanto|ultim|compar.*meu|evolu|desempenho|performance/.test(normalizedMessage)
+    && (!explicitlyIncludesContext || !dialog.follow)
+  const needsContext = !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
     (user.role === "treinador(a)" && Boolean(selectedAthleteId) && explicitlyIncludesContext &&
-      !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && /\b(treinos?|sessoes?|corrida|volume|frequencia|esforco)\b/.test(normalizedMessage));
+      !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && /\b(treinos?|sessoes?|corrida|volume|frequencia|esforco)\b/.test(normalizedMessage)));
   if (!personalContextEnabled && needsContext) {
     return reply({ answer: "O contexto pessoal do Vito ainda não está habilitado neste ambiente. Posso responder perguntas gerais sem consultar históricos ou comentários.", sources: [], answeredFromKnowledge: false });
   }
@@ -143,7 +146,7 @@ export async function onRequestPost({ request, env }) {
     personalContext = resolved.data;
     const hasTrainingRecords = personalContext.workouts.length || personalContext.runningReports.length ||
       personalContext.agenda.length || personalContext.focusedWorkout;
-    if (!hasTrainingRecords && !(asksForOwnCoach && personalContext.trainerName)) {
+    if (!hasTrainingRecords && !tip && !(asksForOwnCoach && personalContext.trainerName)) {
       return reply({
         answer: `Não encontrei sessões registradas nos últimos ${personalContext.periodDays} dias nem itens de agenda para hoje e os próximos ${personalContext.agendaDays} dias. Isso significa ausência de registros nesse intervalo, não resultado igual a zero.`,
         sources: [{ id: "contexto-pessoal-autorizado", title: "Histórico e agenda consultados" }],
@@ -166,6 +169,10 @@ export async function onRequestPost({ request, env }) {
   if (sources.some(source => source.id === "limites-saude")) {
     return reply({ answer: "Não consigo avaliar sintomas nem comentários de saúde. Acolha o relato e converse com um profissional de saúde; ajustes de treino devem ser revistos com o treinador.", sources: [], answeredFromKnowledge: false });
   }
+  if(tip) {
+    const keep=sources.filter(s=>s.id!=="orientacao-individual")
+    sources.splice(0,sources.length,{id:"orientacao-esportiva",title:"Orientações gerais de corrida da Vetra",text:tip.text},...keep)
+  }
   if (!sources.length && !personalContext) return reply({
     answer: "Ainda não encontrei orientação Vetra suficiente para responder. Posso ajudar com corrida, sessões registradas e recursos da Vetra ligados ao treino. Para decisões individuais, converse com o treinador.",
     sources: [],
@@ -179,6 +186,7 @@ export async function onRequestPost({ request, env }) {
     const evidence = (context ? "" : facts)+"\n"+JSON.stringify(context)
     const coach=user.role==="treinador(a)"
     let answer=context ? localAnswer(context,dialog.topic,coach) : sources[0].text
+    if(tip && (!context || (!context.history.fullPeriod.completed && !context.history.fullPeriod.partial) || tip.key==="ritmo" || tip.key==="distancia" || tip.key==="esforco")) answer=tip.text
     let mode="local"
     const started=Date.now()
     try {
@@ -196,13 +204,13 @@ export async function onRequestPost({ request, env }) {
         const remaining=23500-(Date.now()-started)
         if(remaining<3500) break
         const result=await infer(env.VITO_DB,env.VITO_AI,"chat",messages,limit,attempt?0.2:context?0.3:0.5,Math.min(18000,remaining))
-        if(grounded(result.response,evidence)){
+        if(grounded(result.response,evidence) && (!tip || usefulTip(result.response))){
           answer=result.response
           mode=attempt?"retry":"gemma"
           break
         }
         console.warn("[vito] resposta rejeitada",{attempt})
-        messages[0].content+=" Responda de forma qualitativa, sem números, datas, links ou prescrições."
+        messages[0].content+=" Responda de forma qualitativa, sem números, datas, links ou prescrições. Explique como observar o progresso com um exemplo prático."
       }
     } catch(e) {
       console.warn("[vito] chat local",{reason:["quota","timeout","invalid","unavailable"].includes(e?.message)?e.message:"provider"})
@@ -210,7 +218,12 @@ export async function onRequestPost({ request, env }) {
     console.info("[vito] chat",{mode,ms:Date.now()-started})
     const refs=sources.map(({id,title})=>({id,title}))
     if(context) refs.push({id:"contexto-pessoal-autorizado",title:"Registros autorizados sem sessões vinculadas a dispositivos"})
-    return reply({answer,topic:context?dialog.topic:null,mode,sources:refs,answeredFromKnowledge:true,analysisPeriod:context?describePeriod(personalContext):null,contextWasTruncated:!!personalContext?.agendaTruncated})
+    const indicators=context && tip && ["evolucao","regularidade"].includes(tip.key) ? [
+      ["Últimos 7 dias completos",context.history.lastSevenCompletedDays.completed],
+      ["7 dias anteriores",context.history.previousSevenDays.completed]
+    ] : null
+    if(tip && !/(?:converse|combine|discuta|leve|consulte|procure|alinhe|revise).{0,60}(?:treinador|profissional responsável)/i.test(answer)) answer+="\n\n> Converse com seu treinador para adaptar essas ideias ao seu plano antes de mudar o ritmo, o volume ou a intensidade."
+    return reply({answer,indicators,goal:tip?.key,topic:context?dialog.topic:null,mode,sources:refs,answeredFromKnowledge:true,analysisPeriod:context?describePeriod(personalContext):null,contextWasTruncated:!!personalContext?.agendaTruncated})
   }
   if(env.GEMINI_DATA_TIER !== "paid")
     return reply({answer:sources[0].text,sources:[{id:sources[0].id,title:sources[0].title}],answeredFromKnowledge:true});
