@@ -33,19 +33,30 @@ export function planRequest(q, today=panelToday(), focusedId="") {
 
 // Reutiliza a autorização da conversa. Consulta a janela pedida antes de limitar resultados.
 export async function loadPlans(env, athleteId, trainerId, plan) {
-  const bind=[athleteId,plan.start,plan.end,...(trainerId?[trainerId]:[])];
-  const scope=alias=>`${alias}.athlete_id=? AND ${alias}.workout_date BETWEEN ? AND ?
+  if (!athleteId) throw new Error("Atleta não informado");
+  return queryPlans(env,athleteId,trainerId,plan);
+}
+
+async function queryPlans(env,athleteId,trainerId,plan) {
+  const team=athleteId===null;
+  if (team && !trainerId) throw new Error("Equipe sem treinador");
+  const bind=[...(team?[]:[athleteId]),plan.start,plan.end,...(trainerId?[trainerId]:[])];
+  const scope=alias=>`${team?"":alias+".athlete_id=? AND "}${alias}.workout_date BETWEEN ? AND ?
     ${trainerId?"AND "+alias+".trainer_id=?":""}
     AND EXISTS (SELECT 1 FROM trainer_athletes ta WHERE ta.athlete_id=${alias}.athlete_id
-      AND ta.trainer_id=${alias}.trainer_id AND ta.status='active')`;
+      AND ta.trainer_id=${alias}.trainer_id AND ta.status='active')
+    ${team?`AND EXISTS (SELECT 1 FROM athlete_profiles ap JOIN users u ON u.id=ap.user_id
+       WHERE u.id=${alias}.athlete_id AND u.role='atleta' AND length(ap.assistant_context_consent_at)>0
+       AND (substr(ap.assistant_context_consent_at,1,4)='cf1:')=${gemma(env)?1:0})
+       AND EXISTS (SELECT 1 FROM assessment_trainers m WHERE m.trainer_id=${alias}.trainer_id AND m.status='active')`:""}`;
   const [standard,running]=await Promise.all([
-    env.DB.prepare(`SELECT w.workout_date AS date,w.title,w.modality,w.prescription AS blocks,
+    env.DB.prepare(`SELECT w.athlete_id AS owner,w.workout_date AS date,w.title,w.modality,w.prescription AS blocks,
         w.duration_minutes AS minutes,w.distance_km AS km
       FROM workouts w WHERE ${scope("w")} AND w.status='released'
         AND w.cancelled_at IS NULL AND w.replacement_id IS NULL ${plan.workoutId?"AND w.id=?":""}
         AND NOT EXISTS (SELECT 1 FROM device_activities d WHERE d.linked_workout_id=w.id AND d.user_id=w.athlete_id)
       ORDER BY w.workout_date,w.created_at,w.id`).bind(...bind,...(plan.workoutId?[plan.workoutId]:[])).all(),
-    plan.workoutId ? {results:[]} : env.DB.prepare(`SELECT s.workout_date AS date,s.title,s.session_type AS kind,s.blocks_text AS blocks,
+    plan.workoutId ? {results:[]} : env.DB.prepare(`SELECT s.athlete_id AS owner,s.workout_date AS date,s.title,s.session_type AS kind,s.blocks_text AS blocks,
         s.duration_minutes AS minutes,s.intensity_text AS intensity,s.intensity_type AS intensityType,
         s.pace_fast_seconds_per_km AS fast,s.pace_slow_seconds_per_km AS slow,s.notes
       FROM running_publication_sessions s JOIN running_publications p ON p.id=s.publication_id
@@ -56,7 +67,7 @@ export async function loadPlans(env, athleteId, trainerId, plan) {
       ORDER BY s.workout_date,s.position,s.id`).bind(...bind).all()
   ]);
   const rows=[...standard.results,...running.results].sort((a,b)=>a.date.localeCompare(b.date));
-  if (plan.workoutId || plan.start===plan.end) return rows;
+  if (team || plan.workoutId || plan.start===plan.end) return rows;
   const next=rows.find(row=>!isRest(row));
   return next ? rows.filter(row=>row.date===next.date && !isRest(row)) : [];
 }
@@ -143,4 +154,34 @@ export async function planAnswer(env,plan,rows) {
     output.push(lines.join("\n\n"));
   }
   return {...result,answer:output.join("\n\n"),planDate:date};
+}
+
+// Consulta em lote. Os nomes e as sessões da equipe não são enviados ao provedor de IA.
+export async function teamPlans(env,user,plan,roster) {
+  if (user.role!=="treinador(a)" || !roster.length)
+    return {answer:"Nenhum aluno autorizado disponível.",sources:[]};
+  const sessions=await queryPlans(env,null,user.user_id,plan);
+  const byOwner=new Map();
+  for(const item of sessions){
+    const list=byOwner.get(item.owner)||[];
+    if(plan.next && (isRest(item) || list.length && list[0].date!==item.date)) continue;
+    list.push(item);
+    byOwner.set(item.owner,list);
+  }
+  const rows=[];
+  for (const {id,name} of roster) {
+    const items=byOwner.get(id)||[];
+    if (!items.length && !plan.workoutId) rows.push([name,"—","Sem sessão disponível","—"]);
+    for (const item of items) {
+      const s=describe(item);
+      const details=s.rest?"Descanso programado":[...s.metrics,s.intensity,s.blocks,s.notes].filter(Boolean).join(" · ");
+      rows.push([name,dayLabel(item.date),s.title,details||"—"]);
+    }
+  }
+  if (!rows.length) return {answer:"Não encontrei essa sessão entre as publicações autorizadas.",sources:[]};
+  const period=dayLabel(plan.start)+(plan.end===plan.start?"":" a "+dayLabel(plan.end));
+  return {answer:"**Agenda da equipe** · "+period,analysisPeriod:period,
+    table:{caption:"Agenda da equipe",headers:["Aluno","Data","Sessão","Prescrição"],rows,
+      note:"Sessões publicadas e pendentes, sem treinos vinculados a dispositivos. A ausência de sessão não indica descanso."},
+    sources:[{id:"agenda-equipe",title:"Agenda autorizada dos alunos vinculados"}],answeredFromKnowledge:true};
 }
