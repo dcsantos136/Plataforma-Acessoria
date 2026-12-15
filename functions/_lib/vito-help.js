@@ -1,3 +1,4 @@
+import {trainingHelp} from "../../assets/vito-training-help.mjs"
 import {retrieve,answer} from "../../marketing/vito-base.mjs"
 
 // Perguntas sensíveis e instruções de uso são resolvidas sem enviar o texto ao modelo.
@@ -20,6 +21,8 @@ export function localHelp(q,role) {
     return "🔒 Vamos proteger sua privacidade. Você pode me dizer em qual tela precisa de ajuda sem enviar e-mail, telefone, senha ou documentos?\n\nSe está esperando um convite, confira também a pasta de spam e peça ao treinador para verificar o endereço usado."
   if(/\b(como|onde)\b/.test(q)&&/dados|permissao|privacidade|consentimento|autorizacao/.test(q)&&/vito|compartilh|revog|autoriz/.test(q))
     return coach?"Para consultar uma pessoa, selecione o atleta vinculado que autorizou o Vito e confirme a inclusão dos dados a cada pergunta.":"Abra **Dados** no Vito para revisar ou revogar sua autorização. Você pode continuar fazendo perguntas gerais sem compartilhar seu histórico."
+  const explanation=trainingHelp(q)
+  if(explanation) return explanation
   if(/\b(falta|faltou|sumiu|nao aparece|nao apareceu|nao chegou)\b/.test(q)&&/treino|agenda|sessao/.test(q))
     return coach?"📅 Confira se a semana foi **publicada** para o atleta correto. Abra a agenda dele e verifique a data da sessão. Se ela aparecer apenas como rascunho, revise a semana antes de publicar.":"📅 **Vamos localizar esse treino.**\n\n- Confira a data na **Agenda** e abra **Meus treinos**.\n- Se a sessão continuar ausente, pergunte ao treinador se a semana já foi publicada para sua conta.\n\nVocê procura um treino planejado ou uma atividade do relógio?"
   if(registration && /esforco|cansaco|cansad|feedback|comentario/.test(q) && !coach)
