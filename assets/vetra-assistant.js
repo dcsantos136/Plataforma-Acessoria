@@ -1,3 +1,4 @@
+import {coachRequest, continueReply, remember} from "./vito-conversation.mjs";
 import { renderVeraMarkdown } from "./vera-markdown.mjs";
 (() => {
   if (document.querySelector("#vetra-assistant-widget")) return;
@@ -154,7 +155,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     updateDataButton();
   }
   window.addEventListener("vetra:coach-reset", () => {
-    if (!requestedAthlete && !trainerContextPanel.open && !confirmedAthlete) return;
+    if (!requestedAthlete && !trainerContextPanel.open && !confirmedAthlete && !current.messages.some(m=>m.executionPeriod || m.pendingExecution)) return;
     requestedAthlete = dayReference = "";
     close();
     resetSession();
@@ -170,7 +171,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   function starterQuestions(role, page) {
     if (role === "treinador(a)" && page === "dashboard") return [
       { title: "Pendências", note: "Consultar registros e retornos.", prompt: "Como consulto os registros pendentes dos atletas?", icon: "guide" },
-      { title: "Analisar execuções", note: "Compare períodos de um atleta autorizado.", prompt: "Compare as execuções dos últimos 7 dias com os 7 dias anteriores.", icon: "trend" },
+      { title: "Analisar execuções", note: "Consulte um atleta ou a equipe.", prompt: "Quero ver as execuções dos treinos dos últimos 7 dias.", icon: "trend" },
       { title: "Agenda", note: "Abrir a agenda semanal.", route: "calendar", icon: "calendar" },
     ];
     if (role === "atleta" && ["dashboard", "running-week"].includes(page)) return [
@@ -232,6 +233,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     wrap.className="vetra-chat-table-wrap"
 
     const table=document.createElement("table")
+    if(data.caption==="Execuções de treino"){table.className="vito-team";wrap.tabIndex=0;wrap.setAttribute("aria-label","Execuções de treino. Role para ver todas as colunas.")}
 
     if(data.headers[0]==="Data")table.className="vito-sessions"
 
@@ -341,7 +343,12 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       const data = await response.json().catch(() => ({}));
       if (session !== generation) return;
       if (!response.ok || data.contextConsent !== requested) throw new Error(data.error || "Não foi possível confirmar a alteração. Tente novamente.");
-      for (const item of [...conversations, current]) item.turns = [];
+      for (const item of [...conversations, current]) {
+        item.turns = [];
+        item.scope = null;
+        const last = item.messages.at(-1);
+        if (last) last.endContext = true;
+      }
       contextSettings.contextConsent = requested;
       const resume = pendingQuestion;
       pendingQuestion = null;
@@ -543,7 +550,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
     const negative = /^(?:ainda )?(?:nao(?: (?:consegui|achei|encontrei|localizei|vi|aparece|sei|abri|entendi))?|nao consegui (?:achar|encontrar|localizar|abrir)|nao achei ainda|nao encontrei ainda|onde fica|como faco)$/.test(reply);
     const positive = /^(?:sim(?:,? (?:ja )?(?:achei|consegui|encontrei|abri))?|(?:ja )?(?:achei|consegui|encontrei|abri|localizei|sim))$/.test(reply);
     if (!negative && !positive) return null;
-    const clean = previous.text.replace(/\[([^\]]+)\]\(#[^)]+\)/g, "$1").trim();
+    const clean = previous.text.replace(/^>.*$/gm,"").replace(/\[([^\]]+)\]\(#[^)]+\)/g, "$1").trim();
     const last = clean.split(/[.!;\n?]+/).map(s=>normalize(s)).filter(Boolean).at(-1);
     if (!last || !/\?[*_\s]*$/.test(clean) || !/\b(?:localizar|localizou|encontrar|encontrou|achar|achou|abrir|abriu|acessar|acessou|visualizar|visualizou|ver|viu)\b/.test(last)) return null;
     const coach = role === "treinador(a)";
@@ -565,9 +572,18 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
   async function ask(question, retry = false) {
     const text = String(question || "").trim(); if (!text || busy || permissions.open || trainerContextPanel.open) return;
     const pageState = currentPage();
-    const navigation = !retry && navigationReply(current.messages.at(-1), text, contextSettings?.role);
+    const previous = current.messages.at(-1)?.endContext ? null : current.messages.at(-1);
+    const role = contextSettings?.role;
+    const follow = !retry && (navigationReply(previous, text, role) || continueReply(previous, text, role));
+    const questionText = follow?.requestText || text;
+    const coach = role === "treinador(a)" && contextSettings.contextEnabled && !follow?.text
+      ? coachRequest(previous, questionText, confirmedAthlete, contextSettings.athletes || []) : null;
+    const execution = coach?.request;
+    const navigation = coach?.local || (follow?.text ? follow : null);
     showHistory(false);
     if (navigation) {
+      if (!conversations.includes(current)) conversations.push(current);
+      if (!current.messages.length) current.title = text.slice(0,54);
       current.messages.push({role:"user", text}, navigation);
       current.turns = [];
       current.scope = null;
@@ -592,7 +608,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         : isAuthorized(confirmedAthlete);
       status.textContent = "✨ Vito está escrevendo";
       status.classList.add("is-writing");
-      const requestBody = { message: text, includeContext, pageContext: pageState.key };
+      const requestBody = { message: questionText, includeContext, pageContext: pageState.key };
       if (currentInsightId && contextSettings?.role === "atleta" && includeContext) requestBody.insightId = currentInsightId;
       if (pageState.workoutId) requestBody.focusedWorkoutId = pageState.workoutId;
       if (contextSettings?.role === "treinador(a)" && includeContext) {
@@ -600,7 +616,16 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         if (dayReference && requestedAthlete === confirmedAthlete) requestBody.message += " (Resumo do dia: " + dayReference + ")";
         clearCoachSelection();
       }
-      const scope=includeContext ? JSON.stringify([contextSettings.role,requestBody.athleteId||"",pageState.workoutId||""]) : null;
+      if (execution) {
+        // Only the explicit selection is used for this one request, never a previous athlete.
+        clearCoachSelection();
+        delete requestBody.athleteId;
+        delete requestBody.focusedWorkoutId;
+        requestBody.includeContext = true;
+        requestBody.execution = execution;
+        requestBody.message = "Execuções de treino";
+      }
+      const scope=includeContext && !execution ? JSON.stringify([contextSettings.role,requestBody.athleteId||"",pageState.workoutId||""]) : null;
       if (!scope || current.scope!==scope) current.turns=[];
       current.scope=scope;
       if(scope) requestBody.topics=current.turns?.slice(-6)||[];
@@ -614,14 +639,18 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
         contextSettings.contextConsent = false;
         current.turns = [];
         status.textContent = "";
-        reviewConsent(text);
+        reviewConsent(questionText);
         return;
       }
       current.turns=scope && result.topic ? [...(current.turns||[]),result.topic].slice(-6) : [];
       current.messages.push({
-        role: "assistant", table:result.table, indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
+        role: "assistant", memory:remember(result,questionText),
+        pendingExecution:result.askExecutionTarget ? execution?.period : null,
+        executionPeriod:execution && result.table ? execution.period : null,
+        table:result.table, indicators:result.indicators, text: result.answer, sources: result.sources || [], analysisPeriod: result.analysisPeriod || "",
         contextWasTruncated: Boolean(result.contextWasTruncated),
-        suggestions: result.goal==="ritmo" ? [
+        suggestions: result.askExecutionTarget ? [{label:"Todos os atletas",prompt:"Todos os atletas"},{label:"Cancelar",prompt:"Cancelar"}]
+          : execution ? [] : result.goal==="ritmo" ? [
           {label:"⚡ Ganhar velocidade",prompt:"Como posso acompanhar minha velocidade em percursos semelhantes?"},
           {label:"🏃 Manter o ritmo",prompt:"Como manter o ritmo até o fim da corrida?"},
           {label:"🎯 Melhorar nos 5 km",prompt:"Como avaliar meu progresso nos 5 km?"}
@@ -639,7 +668,7 @@ import { renderVeraMarkdown } from "./vera-markdown.mjs";
       }
       const unavailable = error.name === "AbortError" ? "A resposta demorou demais. Verifique sua conexão e tente novamente." : (error.message || "Não foi possível responder agora. Tente novamente.");
       status.textContent = "";
-      current.messages.push({ role: "assistant", text: unavailable, retry: true, retryQuestion: text });
+      current.messages.push({ role: "assistant", text: unavailable, retry: !execution, retryQuestion: questionText, pendingExecution:execution?.period });
     } finally {
       window.clearTimeout(timer);
       if (activeRequest !== controller) return;
