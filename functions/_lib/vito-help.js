@@ -20,7 +20,7 @@ export function localHelp(q,role) {
   if(/\b(cpf|telefone|email|e-mail)\b/.test(q) || /@|\d{5,}|(?:\d[ ().-]*){10}/.test(q))
     return "🔒 Vamos proteger sua privacidade. Você pode me dizer em qual tela precisa de ajuda sem enviar e-mail, telefone, senha ou documentos?\n\nSe está esperando um convite, confira também a pasta de spam e peça ao treinador para verificar o endereço usado."
   if(/\b(como|onde)\b/.test(q)&&/dados|permissao|privacidade|consentimento|autorizacao/.test(q)&&/vito|compartilh|revog|autoriz/.test(q))
-    return coach?"Para consultar uma pessoa, selecione o atleta vinculado que autorizou o Vito e confirme a inclusão dos dados a cada pergunta.":"Abra **Dados** no Vito para revisar ou revogar sua autorização. Você pode continuar fazendo perguntas gerais sem compartilhar seu histórico."
+    return coach?"O Vito consulta por padrão todos os alunos vinculados que autorizaram o uso dos dados. Para consultar apenas uma pessoa, diga o nome ou use **Equipe**.":"Abra **Dados** no Vito para revisar ou revogar sua autorização. Você pode continuar fazendo perguntas gerais sem compartilhar seu histórico."
   const explanation=trainingHelp(q)
   if(explanation) return explanation
   if(/\b(falta|faltou|sumiu|nao aparece|nao apareceu|nao chegou)\b/.test(q)&&/treino|agenda|sessao/.test(q))
@@ -38,6 +38,6 @@ export function productHelp(q,role) {
   const match=retrieve(q,{profile:role==="atleta"?"atleta":"treinador"})
   const result=answer(match)
   if(["limite","desconhecido","saudacao","agradecimento"].includes(result.topic))return null
-  if(result.topic==="privacidade" || result.topic==="vito") return role==="atleta"?"No Vito, abra **Dados** para revisar sua autorização de uso dos indicadores. Você pode perguntar sobre a plataforma sem compartilhar seus treinos.":"Você pode consultar os indicadores de um atleta vinculado que tenha autorizado o Vito. Confirme a inclusão dos dados para cada pergunta."
+  if(result.topic==="privacidade" || result.topic==="vito") return role==="atleta"?"No Vito, abra **Dados** para revisar sua autorização de uso dos indicadores. Você pode perguntar sobre a plataforma sem compartilhar seus treinos.":"A consulta inclui todos os alunos vinculados que autorizaram o Vito. Você pode filtrar pelo nome ou pelo botão **Equipe**."
   return result.text.includes("chat público") ? null : result.text
 }
