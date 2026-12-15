@@ -130,7 +130,7 @@ export async function onRequestPost({ request, env }) {
     return reply({ answer: "Marque a opção para incluir o contexto do atleta selecionado nesta pergunta.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "atleta" && needsContext && !explicitlyIncludesContext) {
-    return reply({ answer: "Para consultar seus treinos, agenda ou execuções, autorize o uso dos seus dados de treino nas opções do Vito.", sources: [], answeredFromKnowledge: false });
+    return reply({ consentRequired: true, answer: "Para consultar seus treinos, agenda ou execuções, autorize o uso dos seus dados de treino em Dados.", sources: [], answeredFromKnowledge: false });
   }
 
   if (needsContext && explicitlyIncludesContext) {
@@ -139,7 +139,7 @@ export async function onRequestPost({ request, env }) {
     if (resolved.status === "not_found") return reply({ error: "Atleta não encontrado no seu vínculo ativo." }, 404);
     if (resolved.status === "workout_not_found") return reply({ error: "O treino aberto não está disponível para esta conta ou vínculo." }, 404);
     if (resolved.status === "consent_required") {
-      return reply({ answer: user.role === "atleta"
+      return reply({ consentRequired: user.role === "atleta", answer: user.role === "atleta"
         ? "O compartilhamento de contexto está desativado. Ative a opção no Vito para usar seus registros."
         : "Este atleta ainda não autorizou o uso de seus dados de treino pelo Vito. Posso responder sem acessar esses dados.", sources: [], answeredFromKnowledge: false });
     }

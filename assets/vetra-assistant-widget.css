@@ -147,3 +147,86 @@ html[data-theme] .vetra-chat-widget .assistant .vetra-chat-answer blockquote{bac
 .vito-stats div{background:#203a53;border:1px solid #35516f;padding:10px;border-radius:12px}
 .vito-stats dt{font-size:12px;color:#c2d3e6}
 .vito-stats dd{font-size:15px;font-weight:650;color:#9cccff;margin:3px 0 0}
+
+/* Vito — Oceano e ciano. Tema independente das preferências do painel. */
+#vetra-assistant-widget {
+  --ocean: #0a1c30;
+  --surface-vito: #102c47;
+  --line-vito: #2c4966;
+  --ink-vito: #edf7ff;
+  --secondary-vito: #b3cadf;
+  --accent-vito: #79deff;
+  --electric: #45d4ff;
+  --hover: #79deff;
+  --highlight: #79deff;
+  color-scheme: dark;
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--ink-vito);
+  background: var(--ocean);
+  border-color: var(--line-vito);
+  border-radius: 22px;
+}
+#vetra-assistant-widget [hidden], #vetra-assistant-widget dialog:not([open]) {display:none!important}
+#vetra-assistant-widget :is(.vetra-chat-header,.vetra-chat-intro,.vetra-chat-section,.vetra-chat-messages,.vetra-chat-composer) {
+  background:var(--ocean); border-color:var(--line-vito); color:var(--ink-vito)
+}
+#vetra-assistant-widget .vetra-chat-header {padding:12px; gap:9px}
+#vetra-assistant-widget .vetra-chat-title strong {font:700 17px/1.25 Inter,system-ui,sans-serif; overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-vito)}
+body button.vetra-chat-launcher[aria-controls="vetra-assistant-widget"], #vetra-assistant-widget .vetra-chat-avatar {
+  background:#45d4ff; color:#062338; border:0; border-radius:15px; cursor:pointer;
+  padding:0; display:grid; place-items:center;
+}
+#vetra-assistant-widget .vetra-chat-avatar {width:44px;height:44px;transform:rotate(-5deg)}
+body .vetra-chat-launcher[aria-controls] svg,#vetra-assistant-widget .vetra-chat-avatar svg {width:28px;height:28px;color:#062338}
+#vetra-assistant-widget [data-action=data] {
+  display:flex; align-items:center; gap:6px; background:transparent; color:var(--accent-vito);
+  border:1px solid var(--line-vito); border-radius:12px; font:600 13px system-ui;
+  min-height:44px; padding:0 10px; cursor:pointer; white-space:nowrap;
+}
+#vetra-assistant-widget [data-action=data] svg {width:18px;height:18px}
+#vetra-assistant-widget .vetra-chat-icon {width:44px;color:var(--ink-vito)}
+#vetra-assistant-widget :is(.vetra-chat-icon,[data-action=data]):hover {background:#173c60}
+#vetra-assistant-widget :is(.vetra-chat-card,.vetra-chat-followup,.vetra-chat-history,.vetra-chat-context,.vetra-chat-input-wrap,.vito-stats div,.vetra-chat-context select,.vetra-chat-answer code,.vetra-chat-answer th) {
+  background:var(--surface-vito); border-color:var(--line-vito);color:var(--ink-vito)
+}
+#vetra-assistant-widget :is(.vetra-chat-card strong,.vetra-chat-empty strong,.vetra-chat-intro strong,.vetra-chat-context label,.vetra-chat-input,.vetra-chat-history button,.vetra-chat-answer) {color:var(--ink-vito)}
+#vetra-assistant-widget :is(small,.vetra-chat-intro p,.vetra-chat-section-label,.vetra-chat-empty,.vetra-chat-empty p,.vetra-chat-status,.vetra-chat-pending,.vetra-chat-period,.vetra-chat-sources,.vetra-chat-source-label,.vetra-chat-context p) {color:var(--secondary-vito)}
+#vetra-assistant-widget :is(.vetra-chat-followup,.vetra-chat-message>strong,.vetra-chat-answer strong,.vetra-chat-answer a,summary,.vito-stats dd) {color:var(--accent-vito)}
+#vetra-assistant-widget .vetra-chat-suggestion-icon {background:#173c60;color:var(--accent-vito)}
+#vetra-assistant-widget .vetra-chat-messages {padding:18px;gap:20px}
+#vetra-assistant-widget .vetra-chat-message.user {background:#173c60;color:var(--ink-vito);border-radius:18px 18px 4px 18px;padding:12px 16px;flex:none}
+#vetra-assistant-widget .user>strong {display:none}
+#vetra-assistant-widget .vetra-chat-message.assistant {background:none;border:0;padding:0;color:var(--ink-vito)}
+#vetra-assistant-widget .assistant>strong {display:flex;gap:6px;align-items:center;font-size:14px;margin-bottom:8px}
+#vetra-assistant-widget .assistant>strong svg {width:19px;height:19px}
+#vetra-assistant-widget .vetra-chat-answer {font-size:16px;line-height:1.5}
+#vetra-assistant-widget .vetra-chat-followup {min-height:44px;margin-top:6px}
+#vetra-assistant-widget .vetra-chat-input-wrap {border-radius:16px;align-items:center}
+#vetra-assistant-widget .vetra-chat-input {background:transparent;min-height:44px;line-height:1.45;font-size:16px}
+#vetra-assistant-widget .vetra-chat-input::placeholder {color:var(--secondary-vito)}
+#vetra-assistant-widget .vetra-chat-send:enabled {background:#45d4ff!important;color:#062338!important}
+#vetra-assistant-widget .vetra-chat-send:disabled {background:#173c60!important;color:#b3cadf!important}
+#vetra-assistant-widget .vito-modal {
+  position:fixed; inset:0; margin:auto; width:min(400px,calc(100vw - 32px));
+  max-height:calc(var(--chat-height,100dvh) - 32px); overflow:auto; overscroll-behavior:contain;
+  background:var(--surface-vito); color:var(--ink-vito); border:1px solid var(--line-vito);
+  padding:20px; border-radius:20px; font:400 15px/1.55 Inter,system-ui,sans-serif;
+}
+#vetra-assistant-widget .vito-modal::backdrop {background:#020b1bb0}
+#vetra-assistant-widget .vito-modal h3 {margin:0;color:inherit;font-size:18px}
+#vetra-assistant-widget .vito-modal p {margin:12px 0;color:inherit;font:inherit}
+#vetra-assistant-widget .vito-modal [role=alert]:empty {display:none}
+#vetra-assistant-widget .vito-modal summary {cursor:pointer;padding:10px 0}
+#vetra-assistant-widget .vito-modal button {
+  display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;
+  margin-top:10px;cursor:pointer;border-radius:12px;border:1px solid #50779a;
+  background:transparent;color:var(--ink-vito);font:600 14px system-ui;
+}
+#vetra-assistant-widget .vito-modal button:hover {border-color:var(--accent-vito)}
+#vetra-assistant-widget .vito-modal [data-save] {background:#45d4ff;color:#062338}
+#vetra-assistant-widget :focus-visible {outline:2px solid #79deff;outline-offset:2px}
+@media(max-width:390px){
+  #vetra-assistant-widget .vetra-chat-header {gap:4px;padding:8px}
+  #vetra-assistant-widget [data-action=data] {padding:0 6px;font-size:12px}
+  #vetra-assistant-widget .vetra-chat-messages {padding:14px}
+}
