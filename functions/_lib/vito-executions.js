@@ -42,9 +42,9 @@ export async function executionSummary(env,user,query,today=panelToday()) {
     const key=fold(query.value);
     const matches=roster.results.filter(a=>query.target==="id" ? a.id===query.value :
       fold(a.name)===key || fold(a.name).startsWith(key+" "));
-    if (matches.length>1) return message("Há mais de um aluno com esse nome. Qual é o nome completo?",true);
+    if (matches.length>1) return message("Preciso do nome completo para identificar uma única pessoa. Você também pode escolher o atleta em **Dados** e pedir as execuções novamente.",true);
     if (!matches.length || !authorized(env,matches[0].stamp))
-      return message("Não consegui identificar um único atleta autorizado. Confira o nome no botão **Equipe**.",true);
+      return message("Não consegui identificar um único atleta autorizado. Confira o nome em **Dados** ou escolha outro atleta.",true);
     id=matches[0].id;
   }
   // A mesma consulta aplica vínculo, treinador e consentimento antes de contar as sessões.
@@ -92,7 +92,7 @@ export async function executionSummary(env,user,query,today=panelToday()) {
     view:details?"sessions":metrics?"metrics":"summary",metric:metrics?metric:"both"};
   const meta={executionContext,analysisPeriod:labels.join(" e "),answeredFromKnowledge:true,
     sources:[{id:"execucoes",title:"Sessões publicadas e registros autorizados do treinador"}]};
-  if(!result.results.length) return message("Nenhum aluno vinculado com autorização ativa para esta consulta.");
+  if(!result.results.length) return message("Nenhum atleta autorizado disponível para esta consulta.",true);
   if(metrics) return metricTable(result.results,ranges.length>1?labels:[],meta);
   const people=new Map();
   for(const row of result.results){

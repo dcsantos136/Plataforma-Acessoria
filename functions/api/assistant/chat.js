@@ -1,13 +1,13 @@
-import {planRequest,loadPlans,planAnswer,teamPlans} from "../../_lib/vito-plan.js";
+import {planRequest,loadPlans,planAnswer} from "../../_lib/vito-plan.js";
 import {executionSummary} from "../../_lib/vito-executions.js";
 import {localHelp,productHelp} from "../../_lib/vito-help.js";
 import {performanceRows} from "../../_lib/athlete-performance.js";
-import {panelToday,shiftPanelDate} from "../../_lib/panel.js";
+import {shiftPanelDate} from "../../_lib/panel.js";
 import {tableIntent,tableAnswer,weekly,paceExample} from "../../_lib/vito-tables.js";
 import {continuationLabel,dialogue,localAnswer,instructions,guidance,usefulTip} from "../../_lib/vito-dialog.js";
 import { vitoFetch } from '../../_lib/vito.js';
 import { reply, requireUser, sameOrigin, parseJson, rateLimit } from "../../_lib/auth.js";
-import { authorizedCoachRoster,authorizeAssistantAthlete, findLinkedAthleteMentions, formatAssistantContext, loadAuthorizedAssistantContext } from "../../_lib/assistant-context.js";
+import { authorizeAssistantAthlete, findLinkedAthleteMentions, formatAssistantContext, loadAuthorizedAssistantContext } from "../../_lib/assistant-context.js";
 import { assistantPageLabel, buildVeraInstructions } from "../../_lib/assistant-presentation.js";
 
 import {gemma,enabled,infer,compact,grounded} from "../../_lib/gemma.js";
@@ -75,45 +75,6 @@ function describePeriod({ history, agendaPeriod }) {
   return `Histórico: ${range(history.fullPeriod)}. Agenda: ${range(agendaPeriod)}.`;
 }
 
-async function coachTeamAnswer(env,user,q,plan,tableKind) {
-  const say=answer=>({answer,sources:[],answeredFromKnowledge:false});
-  // Não expandir pedidos ambíguos ou com nomes desconhecidos para toda a equipe.
-  const subject=q.replace(/\bpara (?:os|as) (?:meus |minhas )?(?:atletas|alunos|alunas)\b/g," ").replace(/\b(?:me |voce )?da para\b/g,"para")
-    .replace(/\b(?:d[oa]|de|para) (?:[oa] )?(?:minha |meus |toda a |todos os )?(?:equipe|turma|carteira|alunos|atletas|todos|todas|cada um)\b/g," ");
-  const unknown=/\b(?:d[oa]|para|de) (?:[oa] )?(?!(?:hoje|ontem|amanha|depois|semana|mes|treinos?|corridas?|agenda|execucao|execucoes|cada|treinamento|desempenho|distancia|tempo|ritmo|volume|dados|treinar|registro|registros|quilometragem|km|duracao|esforco|periodo|calendario|proxima|ultima|publicacao|sessao|sessoes|pendencias|programacao|segunda|terca|quarta|quinta|sexta|sabado|domingo|dia|corrida|forma|uma|um|quem|como|que|ver|saber|acessar|consultar|atletas|alunos)\b)[a-z]{2,}\b/.test(subject);
-  if (unknown || /\b(?:dele|dela|ele|ela|esse aluno|este aluno|um atleta|um aluno|uma aluna|uma atleta|exceto|menos|excluindo|tirando|apenas quem)\b/.test(q))
-    return say("Não consegui identificar o aluno com segurança. Pode informar o nome completo?");
-  if (plan || /\b(?:agenda|calendario|proximos treinos|programacao|planejados|publicados|prescricoes)\b/.test(q) || tableKind==="week" || tableKind==="agenda") {
-    const today=panelToday();
-    const agenda=plan?{...plan,next:plan.start!==plan.end && !plan.workoutId}:
-      {start:today,end:shiftPanelDate(today,/semana/.test(q)?6:14)};
-    return teamPlans(env,user,agenda,await authorizedCoachRoster(env,user));
-  }
-  if (/\b(?:quem sao|quantos|quais|listar|liste|mostre|ver|meus|minha|todos|^alunos$|^atletas$|^equipe$)\b/.test(q) &&
-      /\b(?:alunos|atletas|carteira|equipe|turma)\b/.test(q) &&
-      !/trein|execu|conclu|realiza|registro|historico|penden|compar|evolu|desempenho|tempo|distancia|pace|km|corrid|seman|hoje|ontem|regularidade|volume/.test(q)) {
-    const roster=await authorizedCoachRoster(env,user);
-    if (!roster.length) return say("Nenhum aluno vinculado com autorização ativa para esta consulta.");
-    return {answer:"**Equipe** · "+roster.length+(roster.length===1?" aluno autorizado":" alunos autorizados"),
-      table:{caption:"Alunos autorizados",headers:["Aluno"],rows:roster.map(a=>[a.name])},
-      sources:[{id:"equipe",title:"Alunos vinculados com autorização ativa"}],answeredFromKnowledge:true};
-  }
-  if (/\b(?:comentarios?|feedbacks?|mensagens?|dispositivos?|sintomas?)\b/.test(q))
-    return say("Comentários, mensagens e atividades de dispositivos ficam fora da consulta da equipe. Posso resumir as execuções registradas.");
-  const days=Number(q.match(/\b(\d+) dias?\b/)?.[1]||7);
-  const compare=/compar|evolu|progresso/.test(q);
-  if (!(compare?[7,28]:[7,14,28,30,60,90]).includes(days))
-    return say(compare?"Posso comparar períodos de 7 ou 28 dias. Qual você prefere?":"Posso consultar os últimos 7, 14, 28, 30, 60 ou 90 dias. Qual período você prefere?");
-  const period=/ontem/.test(q)?"yesterday":/hoje/.test(q)?"today":/semana passada|ultima semana/.test(q)?"lastWeek":
-    /esta semana|essa semana|nesta semana/.test(q)?"week":/este mes|esse mes/.test(q)?"month":
-    compare?"compare"+days:days;
-  const distance=/\b(?:km|distancia|quilometragem|volume)\b/.test(q);
-  const time=/\b(?:tempo|tempos|duracao|minutos)\b/.test(q);
-  const pace=/\bpace\b/.test(q);
-  return executionSummary(env,user,{target:"all",period,view:pace||time||distance?"metrics":"summary",
-    metric:pace?"pace":time && distance?"both":time?"time":"distance"});
-}
-
 export async function onRequestPost({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error: "Origem não autorizada." }, 403);
   const { user, error } = await requireUser(request, env);
@@ -128,10 +89,13 @@ export async function onRequestPost({ request, env }) {
   if (data?.execution) {
     if (user.role !== "treinador(a)" || data.includeContext !== true || data.athleteId || data.focusedWorkoutId)
       return reply({error:"Consulta de execuções não autorizada."},403);
-    return reply(await executionSummary(env,user,data.execution));
+    // A interface do treinador usa o contrato da versão 101, com seleção explícita.
+    const {target,value,period}=data.execution;
+    const {executionContext,...summary}=await executionSummary(env,user,{target,value,period});
+    return reply(summary);
   }
   const normalizedMessage = normalize(message);
-  let selectedAthleteId = String(data?.athleteId || "").trim();
+  const selectedAthleteId = String(data?.athleteId || "").trim();
   const focusedWorkoutId = typeof data?.focusedWorkoutId === "string" ? data.focusedWorkoutId.trim() : "";
   if (focusedWorkoutId && focusedWorkoutId.length > 80) return reply({ error: "Treino não encontrado nesta tela." }, 400);
   const page = assistantPageLabel(data?.pageContext, user.role);
@@ -148,40 +112,34 @@ export async function onRequestPost({ request, env }) {
   const help=localHelp(normalizedMessage.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/g," "),user.role)
   if(help) return reply({answer:help,sources:[],answeredFromKnowledge:true})
 
-  const completedTeam=user.role==="treinador(a)" && /\b(?:treinaram|concluiram|executaram|concluidos?|realizados?|executados?|quem treinou|quem correu)\b/.test(normalizedMessage);
-  const plan=completedTeam?null:planRequest(normalizedMessage,undefined,focusedWorkoutId);
+  const plan=user.role==="atleta" ? planRequest(normalizedMessage,undefined,focusedWorkoutId) : null;
   if (plan?.clarify) return reply({answer:plan.clarify,sources:[],answeredFromKnowledge:false});
-  const coachContext=user.role==="treinador(a)" && explicitlyIncludesContext && personalContextEnabled;
   const athleteMentions = await findLinkedAthleteMentions(env, user, normalizedMessage);
-  if (coachContext && !selectedAthleteId && athleteMentions.length===1)
-    selectedAthleteId=athleteMentions[0].id;
-  const teamQuestion=coachContext && !selectedAthleteId && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && !generalQuestion &&
-    !/^(?:como|dicas|o que|por que)\b.*\b(?:melhorar|prescrever|ajudar|orientar|calcular|aumentar|evitar|explicar|montar|criar)\b/.test(normalizedMessage) &&
-    /\b(?:alun[oa]s?|atletas?|carteira|equipe|turma|treinos?|sessoes|quem treinou|quilometragem|volume|tempos?|distancias?|km|pace)\b/.test(normalizedMessage);
   const dialog=dialogue(normalizedMessage,data?.topics)
-  const tableKind=!completedTeam && gemma(env) && !focusedWorkoutId && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && tableIntent(normalizedMessage)
+  const tableKind=gemma(env) && !focusedWorkoutId && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && tableIntent(normalizedMessage)
   const continuing=gemma(env) && explicitlyIncludesContext && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) &&
     (dialog.follow || /minha performance|quero melhorar|meu desempenho|minha regularidade/.test(normalizedMessage))
   const tip=gemma(env) && !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && user.role==="atleta" && !hasFocusedWorkout ? guidance(normalizedMessage,dialog.topic) : null
   const generalTip=tip && !/registros|histori|analise|meus treinos|como foi|quanto|ultim|compar.*meu|evolu|desempenho|performance/.test(normalizedMessage)
     && (!explicitlyIncludesContext || !dialog.follow)
-  const needsContext = teamQuestion || Boolean(plan) || Boolean(tableKind) || !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
+  const needsContext = Boolean(plan) || Boolean(tableKind) || !generalTip && (continuing || asksForPersonalContext || asksForOwnCoach || hasFocusedWorkout || athleteMentions.length > 0 ||
     (user.role === "treinador(a)" && Boolean(selectedAthleteId) && explicitlyIncludesContext &&
       !PRODUCT_GUIDE_INTENT.test(normalizedMessage) && /\b(treinos?|sessoes?|corrida|volume|frequencia|esforco)\b/.test(normalizedMessage)));
   if (!personalContextEnabled && needsContext) {
     return reply({ answer: "O contexto pessoal do Vito ainda não está habilitado neste ambiente. Posso responder perguntas gerais sem consultar históricos ou comentários.", sources: [], answeredFromKnowledge: false });
   }
   if (athleteMentions.length > 1) {
-    return reply({ answer: "Encontrei mais de um aluno para essa referência. Qual é o nome completo?", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Para proteger os dados, analise uma pessoa por vez. Abra **Dados** e selecione um atleta autorizado.", sources: [], answeredFromKnowledge: false });
   }
   if (athleteMentions.length === 1 && athleteMentions[0].id !== selectedAthleteId) {
-    return reply({ answer: "O nome informado não corresponde ao filtro ativo. Confira o nome ou remova o filtro em **Aluno**.", sources: [], answeredFromKnowledge: false });
+    return reply({ answer: "Em **Dados**, selecione o mesmo atleta citado na pergunta. Assim, só consulto o vínculo correto.", sources: [], answeredFromKnowledge: false });
   }
   let personalContext = null;
-  if (user.role === "treinador(a)" && needsContext && !explicitlyIncludesContext)
-    return reply({answer:"Não consultei registros. O acesso da equipe está desativado nesta pergunta.",sources:[],answeredFromKnowledge:false});
-  if (coachContext && needsContext && !selectedAthleteId) {
-    return reply(await coachTeamAnswer(env,user,normalizedMessage,plan,tableKind));
+  if (user.role === "treinador(a)" && needsContext && !selectedAthleteId) {
+    return reply({ answer: "Qual atleta você gostaria de acompanhar? Abra **Dados**, selecione o atleta autorizado e confirme o uso na próxima pergunta.", sources: [], answeredFromKnowledge: false });
+  }
+  if (user.role === "treinador(a)" && needsContext && !explicitlyIncludesContext) {
+    return reply({ answer: "Abra **Dados** e confirme o uso dos indicadores na próxima pergunta. Assim posso responder com base nos registros que ele autorizou.", sources: [], answeredFromKnowledge: false });
   }
   if (user.role === "atleta" && needsContext && !explicitlyIncludesContext) {
     return reply({ consentRequired: true, answer: "Posso conferir isso para você. Abra **Dados** e autorize a consulta aos seus treinos, se quiser. Também posso explicar como consultar a agenda sem acessar seu histórico.", sources: [], answeredFromKnowledge: false });
@@ -239,7 +197,7 @@ export async function onRequestPost({ request, env }) {
     }
   }
   // Este rótulo só orienta a busca de ajuda geral depois das verificações de acesso.
-  const continuation=continuationLabel(data?.continuation);
+  const continuation=user.role==="atleta" ? continuationLabel(data?.continuation) : null;
   const sources = retrieve(message);
   if (continuation && !personalContext && !tip) {
     const related=retrieve(continuation);
@@ -255,7 +213,7 @@ export async function onRequestPost({ request, env }) {
   }
   if (!sources.length && !personalContext && continuation)
     return reply({answer:"Qual parte de **"+continuation+"** você quer entender melhor?",sources:[],answeredFromKnowledge:false});
-  if (!sources.length && !personalContext && /^(?:(?:ok|sim|agora|ja|eu|pronto) )*(?:consegui|deu certo|resolvi|funcionou|achei|entendi|obrigad[oa]|valeu)[!. ]*$/.test(normalizedMessage.replace(/[,!]+/g," ").replace(/\s+/g," ")))
+  if (user.role==="atleta" && !sources.length && !personalContext && /^(?:(?:ok|sim|agora|ja|eu|pronto) )*(?:consegui|deu certo|resolvi|funcionou|achei|entendi|obrigad[oa]|valeu)[!. ]*$/.test(normalizedMessage.replace(/[,!]+/g," ").replace(/\s+/g," ")))
     return reply({answer:"Que bom! Se precisar de ajuda com o próximo passo, é só me dizer.",sources:[],answeredFromKnowledge:false});
   if (!sources.length && !personalContext) return reply({
     answer: "Quero entender melhor para te ajudar. Você está tentando usar algum recurso da **Vetra** ou quer uma sugestão sobre seus treinos? Se for uma dúvida sobre o aplicativo, me diga qual tela está aberta.",

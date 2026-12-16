@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { coachRequest, continueReply, remember } from "../assets/vito-conversation.mjs";
 import { executionSummary } from "../functions/_lib/vito-executions.js";
 import { onRequestPost } from "../functions/api/assistant/chat.js";
+import { coachRequest as coach101 } from "../assets/vito-coach-101.mjs";
 import { onRequestGet } from "../functions/api/assistant/context.js";
 import { sha256 } from "../functions/_lib/auth.js";
 
@@ -429,15 +430,14 @@ test("Consulta diária • consentimento, troca de atleta e limites do treinador
   assert.equal((await call(tipsTomorrow,{includeContext:false})).consentRequired,true);
   assert.equal((await call(tipsTomorrow,{athleteId:"b"})).status,403);
   const overview=await call(tipsTomorrow,{},"coach");
-  assert.match(overview.answer,/Agenda da equipe/);
-  assert.equal(overview.table.rows.length,3);
-  assert.match(JSON.stringify(overview.table.rows),/Autorizado/);
-  assert.doesNotMatch(JSON.stringify(overview.table.rows),/Privado/);
+  assert.match(overview.answer,/Qual atleta/);
+  assert.equal(overview.table,undefined);
+  assert.doesNotMatch(JSON.stringify(overview),/Privado|Autorizado/);
   assert.equal((await call(tipsTomorrow,{athleteId:"c"},"coach")).status,404);
   assert.equal(calls.length,0);
-  const r=await call(tipsTomorrow,{athleteId:"a"},"coach");
-  assert.match(r.answer,/Autorizado/);
-  assert.doesNotMatch(r.answer,/Privado/);
+  const r=await call(tipsTomorrow,{athleteId:"a",includeContext:false},"coach");
+  assert.match(r.answer,/confirme/);
+  assert.doesNotMatch(JSON.stringify(r),/Privado|Autorizado/);
   db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL WHERE user_id='a'");
   assert.equal((await call()).consentRequired,true);
   assert.doesNotMatch((await call(tipsTomorrow,{athleteId:"a"},"coach")).answer,/Autorizado/);
@@ -539,39 +539,33 @@ test("Pedido de métricas antes da escolha, nome homônimo e resposta com data",
   assert.equal(ask("Só os km de quem fez mais de 10 km",{executionContext:{target:"all",period:7}})?.request,undefined);
 });
 
-test("Treinador • acesso imediato à equipe, com filtro individual opcional",async t=>{
+test("Treinador 101 • seleção de atleta ou equipe antes de consultar execuções",async t=>{
   const {call,db,add,tomorrow,calls}=await agendaTest(t);
-  for(const q of ["Execuções de treino","Quem treinou ontem?","Quero visualizar as execuções de treino","Me dê um resumo das execuções dos alunos","Quero saber as execuções de ontem","Quem executou o treino hoje?","Mostre as execuções de todos os alunos da equipe","Quais atletas treinaram hoje?","Como estão as execuções dos meus alunos?","Tempo e km da minha equipe","Execuções por aluno","Quais treinos foram concluídos?"]){
-    assert.equal(ask(q)?.request?.target,"all",q);
+  add("Sessão restrita",tomorrow);
+  const initial=coach101(null,"Quero ver as execuções dos treinos dos últimos 7 dias.","");
+  assert.match(initial.local.text,/Para qual atleta/);
+  assert.equal(initial.request,undefined);
+  const everyone=coach101(initial.local,"Todos os atletas","").request;
+  assert.equal(everyone.target,"all");
+  const personal=coach101(initial.local,"O João","").request;
+  assert.equal(personal.value,"joao");
+  const askCoach=(message,extra={})=>call(message,extra,"coach");
+  for(const q of ["Agenda de amanhã","Agenda do João amanhã","Quem treinou hoje?","Compare as execuções"]){
+    const result=await askCoach(q);
+    assert.match(result.answer,/Dados/,q);
+    assert.equal(result.table,undefined);
+    assert.doesNotMatch(JSON.stringify(result),/Sessão restrita/);
   }
-  const coachAsk=(q,extra)=>call(q,extra,"coach");
-  const roster=await coachAsk("Quais são meus alunos?");
-  assert.deepEqual(roster.table?.rows,[["Ana Santos"],["Bia"],["João Silva"]]);
-  add("Rodagem",tomorrow);
-  add("Tiros",tomorrow,"b");
-  add("Excluído",tomorrow,"e");
-  const agenda=await coachAsk("Agenda de amanhã");
-  assert.deepEqual(agenda.table.rows.map(r=>[r[0],r[2]]),[["Ana Santos","Tiros"],["Bia","Sem sessão disponível"],["João Silva","Rodagem"]]);
-  const everyone=await coachAsk("Quais treinos estão previstos para os meus alunos amanhã?");
-  assert.deepEqual(everyone.table?.rows,agenda.table.rows);
-  const person=await coachAsk("Qual é o treino do João amanhã?");
-  assert.match(person.answer,/Rodagem/);
-  assert.doesNotMatch(person.answer,/Tiros/);
-  assert.equal((await coachAsk("Treinos de amanhã",{includeContext:false})).table,undefined);
-  for(const q of ["Agenda do Pedro amanhã","Agenda do aluno Pedro amanhã","Agenda dele amanhã","Agenda do Revogado amanhã"])
-    assert.equal((await coachAsk(q)).table,undefined,q);
-  const yesterday=await coachAsk("Quem treinou ontem?");
-  assert.equal(yesterday.executionContext?.target,"all");
-  assert.equal(yesterday.executionContext?.period,"yesterday");
-  db.exec("UPDATE users SET name='João Lima' WHERE id='b'");
-  assert.match((await coachAsk("Qual o treino do João amanhã?")).answer,/nome completo/);
-  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL");
-  assert.equal((await coachAsk("Quais são meus alunos?")).table,undefined);
-  assert.equal((await coachAsk("Agenda de amanhã")).table,undefined);
+  const consult=execution=>askCoach("Execuções de treino",{execution});
+  assert.equal((await consult(everyone)).table.rows.length,3);
+  assert.equal((await consult(personal)).table.rows.length,1);
+  db.exec("UPDATE athlete_profiles SET assistant_context_consent_at=NULL WHERE user_id='a'");
+  assert.equal((await consult(personal)).table,undefined);
+  assert.equal((await consult(everyone)).table.rows.length,2);
   assert.equal(calls.length,0);
 });
 
-test("Treinador • a equipe ultrapassa 200 alunos e o vínculo é revalidado",async t=>{
+test("Treinador 101 • o seletor mostra até 200 nomes e a consulta explícita revalida toda a equipe",async t=>{
   const {env,db}=await setup(t);
   const get=async id=>(await onRequestGet({env,request:new Request("https://vetra.test/api/assistant/context",{
     headers:{Cookie:"__Host-vetra_session="+id}
@@ -583,9 +577,9 @@ test("Treinador • a equipe ultrapassa 200 alunos e o vínculo é revalidado",a
   }
   assert.equal((await get("a")).athletes,undefined);
   const people=(await get("coach")).athletes;
-  assert.equal(people.length,205);
-  assert.equal((await executionSummary(env,coach,ask("Execuções de ontem").request,T)).table.rows.length,205);
+  assert.equal(people.length,200);
+  assert.equal((await executionSummary(env,coach,coach101(null,"Execuções de todos os atletas de ontem","").request,T)).table.rows.length,205);
   db.exec("UPDATE assessment_trainers SET status='inactive'");
   assert.deepEqual((await get("coach")).athletes,[]);
-  assert.equal((await executionSummary(env,coach,ask("Execuções de ontem").request,T)).table,undefined);
+  assert.equal((await executionSummary(env,coach,coach101(null,"Execuções de todos os atletas de ontem","").request,T)).table,undefined);
 });
