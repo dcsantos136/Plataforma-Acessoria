@@ -149,7 +149,7 @@ test("o chat só envia contexto ao Gemini para pedidos autorizados e mantém dad
   assert.doesNotMatch(JSON.stringify(calls[1].contents), /Treinador Sul|PAINELDEOUTROATLETA/);
   assert.equal((await ask("c1", { message: "Compare as execuções", includeContext: true, athleteId: "a2" })).status, 404);
   assert.equal((await ask("a1", { ...question, athleteId: "a2" })).status, 403);
-  assert.match((await (await ask("c1", { message: "Compare as execuções", athleteId: "a1" })).json()).answer, /Marque a opção/);
+  assert.match((await (await ask("c1", { message: "Compare as execuções", athleteId: "a1" })).json()).answer, /Não consultei registros.*acesso da equipe está desativado/i);
   assert.match((await (await ask("c1", { message: "Compare as execuções", includeContext: true, athleteId: "a3" })).json()).answer, /ainda não autorizou/);
   assert.match((await (await ask("a1", question, { GEMINI_DATA_TIER: "free" })).json()).answer, /ainda não está habilitado/);
   db.exec("UPDATE trainer_athletes SET status='inactive' WHERE trainer_id='c1' AND athlete_id='a1'");
