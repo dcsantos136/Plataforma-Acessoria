@@ -1,6 +1,6 @@
-const CACHE_NAME = "vetra-app-v105-dialog";
+const CACHE_NAME = "vetra-app-v106-studio";
 const APP_SHELL = [
-  "/app.html", "/assets/sport.js?v=2", "/assets/sport.css?v=1", "/assets/qrcode.js",
+  "/app.html", "/assets/studio-link.js", "/assets/sport.js?v=2", "/assets/sport.css?v=1", "/assets/qrcode.js",
   "/assets/electric.css?v=compact-1", "/assets/discovery.js?v=compact-1", "/assets/vito-chat.svg",
   "/assets/coach-day.css?v=1", "/assets/coach-day.js?v=cf1",
   "/assets/athlete-performance.css?v=performance-1", "/assets/athlete-performance.js?v=performance-2",

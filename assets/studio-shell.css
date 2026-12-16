@@ -1,0 +1,6 @@
+.tick{display:flex;align-items:center;gap:8px;cursor:pointer}.tick input,input[type=radio]{width:18px;height:18px;flex:none;accent-color:#286be5}
+#notice{display:none}#notice.visible{display:block;position:fixed;bottom:85px;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;padding:14px;border-radius:14px;background:#123771;color:white;z-index:50}
+#modal-alert:not(:empty){padding:12px;color:var(--a);font-weight:bold}
+#steps .gridtable{max-height:55vh;overflow:auto}
+.wrap,.stack,.pair>*{min-width:0}button,label,select,input{max-width:100%}
+@media(max-width:760px){.steps{grid-template-columns:repeat(2,1fr)}.bar{flex-wrap:wrap}.bar button{padding:6px;font-size:12px}}

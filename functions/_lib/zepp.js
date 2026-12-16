@@ -308,6 +308,18 @@ export async function pushZeppTrainingWeek(env, connection, athleteId) {
     throw new Error("Não foi possível gerar identificadores únicos para esta semana do Zepp.");
   }
   if (!workouts.length) return {startDate,endDate,count:0};
+  return deliverZepp(env,connection,startDate,endDate,workouts)
+}
+
+// Narrow date range: never replace a week with a partial Studio payload.
+export async function pushStudioZepp(env,connection,x){
+  const date=x.date
+  const workout=await toZeppWorkout({id:x.id,workout_date:date,title:x.title,duration_minutes:x.minutes,
+    intensity_type:"pace",pace_fast_seconds_per_km:x.fast,pace_slow_seconds_per_km:x.slow,
+    intensity_text:x.pace,notes:x.prescription},[],{sessions:[{date,loadSplit:{unit:"min"}}]})
+  return deliverZepp(env,connection,date,date,[workout])
+}
+async function deliverZepp(env,connection,startDate,endDate,workouts){
   const send = access => zeppFetch("https://api-open.zepp.com/users/-/workouts?version=2.0.0",access,{
     method:"POST",headers:{"content-type":"application/json",accept:"application/json"},
     body:JSON.stringify({startDate,endDate,workouts}),
