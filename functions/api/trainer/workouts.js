@@ -44,14 +44,39 @@ export async function onRequestPost({ request, env }) {
   const d = await parseJson(request);
   const athleteId = String(d?.athleteId||""), date = String(d?.date||""), modality = String(d?.modality||"Corrida").slice(0,40), title = String(d?.title||"").trim().slice(0,120), prescription = String(d?.prescription||"").trim().slice(0,2000);
   if (!/^[0-9a-f-]{36}$/i.test(athleteId) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || title.length < 2) return reply({ error: "Preencha atleta, data e nome do treino." }, 400);
-  const linked = await env.DB.prepare("SELECT 1 FROM trainer_athletes WHERE trainer_id=? AND athlete_id=? AND status='active'").bind(user.user_id,athleteId).first();
-  if (!linked) return reply({ error: "Atleta não pertence à sua equipe." }, 403);
+  if (!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date)
+    return reply({error:"Data de treino inválida."},400);
+  if (d.requestId !== undefined && (typeof d.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(d.requestId)))
+    return reply({error:"Identificador de envio inválido."},400);
   const duration = Number.isInteger(Number(d.duration)) && Number(d.duration)>0 ? Math.min(Number(d.duration),1440) : null;
   const distance = Number.isFinite(Number(d.distance)) && Number(d.distance)>0 ? Math.min(Number(d.distance),1000) : null;
-  const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO workouts (id,trainer_id,athlete_id,workout_date,modality,title,prescription,duration_minutes,distance_km,status) VALUES (?,?,?,?,?,?,?,?,?,'planned')")
-    .bind(id,user.user_id,athleteId,date,modality,title,prescription,duration,distance).run();
-  return reply({ workout: { id, date, modality, title, status:"planned" } }, 201);
+  // O mesmo formulário pode ser reenviado se a resposta se perder na rede.
+  const id = d.requestId || crypto.randomUUID();
+  const values = [id,user.user_id,athleteId,date,modality,title,prescription,duration,distance];
+  const created = await env.DB.prepare(`INSERT INTO workouts
+    (id,trainer_id,athlete_id,workout_date,modality,title,prescription,duration_minutes,distance_km,status)
+    SELECT ?,?,?,?,?,?,?,?,?,'released'
+    WHERE EXISTS (SELECT 1 FROM trainer_athletes WHERE trainer_id=? AND athlete_id=? AND status='active')
+    ON CONFLICT(id) DO NOTHING`).bind(...values,user.user_id,athleteId).run();
+  const workout = { id, date, modality, title, status:"released" };
+  if (!created.meta?.changes) {
+    const active = await env.DB.prepare("SELECT 1 FROM trainer_athletes WHERE trainer_id=? AND athlete_id=? AND status='active'")
+      .bind(user.user_id,athleteId).first();
+    if (!active) return reply({error:"Atleta não pertence à sua equipe."},403);
+    const previous = await env.DB.prepare(`SELECT 1 FROM workouts WHERE id=? AND trainer_id=? AND athlete_id=?
+      AND workout_date=? AND modality=? AND title=? AND prescription=? AND duration_minutes IS ? AND distance_km IS ?
+      AND status='released' AND cancelled_at IS NULL`).bind(...values).first();
+    if (!previous) return reply({error:"Este envio já foi processado. Confira a agenda antes de criar outro treino."},409);
+    return reply({workout},200);
+  }
+  // A sessão já está visível. Uma falha no aviso não deve gerar um segundo treino.
+  try {
+    await notifyWorkoutPublished(env,id,user.user_id);
+  } catch {
+    console.warn("[workouts] Não foi possível confirmar a notificação da publicação.");
+    return reply({workout,notificationWarning:true},201);
+  }
+  return reply({workout},201);
 }
 export async function onRequestPatch({ request, env }) {
   if (!await sameOrigin(request, env)) return reply({ error:"Origem não autorizada." },403);

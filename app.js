@@ -1021,7 +1021,7 @@ async function weekAgendaPage(box) {
   const publish = $("#release-week", box);
   if (publish) publish.onclick = () => releaseAgendaWeek(first, selected, drafts, () => navigate("calendar"));
   const prescriber = $("#new-workout", box);
-  if (prescriber) prescriber.onclick = () => openWorkout(athletes, day);
+  if (prescriber) prescriber.onclick = () => openWorkout(athletes, day, selected);
 }
 
 function fetchWorkoutDetail(id) {
@@ -1786,14 +1786,17 @@ function showInvitationLink(result) {
   modal("Link de convite pronto","O envio automático de e-mail não está disponível. Compartilhe este link com o atleta para ele entrar na sua equipe.",'<form class="modal-form" id="share-invite-form"><div class="modal-field"><label for="invite-url">Link seguro · válido por sete dias</label><input id="invite-url" type="url" readonly value="'+esc(result.inviteUrl)+'"></div><div class="modal-actions"><button type="button" class="secondary-button" id="done-invite">Concluir</button><button type="button" class="primary-button" id="copy-invite">Copiar link</button></div></form>');$("#invite-url").onclick=e=>e.currentTarget.select();$("#done-invite").onclick=closeModal;$("#copy-invite").onclick=async()=>{try{await navigator.clipboard.writeText(result.inviteUrl);toast("Link copiado. Envie para o atleta.");}catch{$("#invite-url").focus();$("#invite-url").select();toast("Selecione e copie o link para compartilhar.",true);}};
 }
 function openTrainer(assessmentId){modal("Adicionar treinador","Vincule um treinador com conta já cadastrada na Vetra. Ele passará a fazer parte desta assessoria e poderá acompanhar seus próprios atletas.",'<form class="modal-form" id="trainer-form"><div class="modal-field"><label for="trainer-email">E-mail do treinador</label><input id="trainer-email" type="email" required placeholder="treinador@exemplo.com"></div><div class="modal-actions"><button type="button" class="secondary-button" id="cancel-modal">Cancelar</button><button class="primary-button">Adicionar à assessoria</button></div></form>');$("#cancel-modal").onclick=closeModal;$("#trainer-form").onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/trainer/administration",{method:"POST",body:JSON.stringify({assessmentId,email:$("#trainer-email").value})});closeModal();toast("Treinador adicionado à assessoria.");navigate("administration");}catch(err){toast(err.message,true);}finally{b.disabled=false;}};}
-function openWorkout(eligible = athletes.filter(person => person.status === "active"), selectedDate = iso(new Date())) {
+function openWorkout(eligible = athletes.filter(person => person.status === "active"), selectedDate = iso(new Date()), selectedAthlete = "") {
   if (!eligible.length) {
     toast("Adicione primeiro um atleta à equipe.", true);
     navigate("athletes");
     return;
   }
-  const options = eligible.map(person => '<option value="' + esc(person.id) + '">' + esc(person.name) + '</option>').join("");
-  modal("Prescrever treino", "Crie uma sessão para um atleta vinculado à sua assessoria.", `<form class="modal-form" id="workout-form">
+  const options = (eligible.length > 1 && !eligible.some(person => person.id === selectedAthlete) ? '<option value="" disabled selected>Selecione o atleta</option>' : "") +
+    eligible.map(person => '<option value="' + esc(person.id) + '"' +
+      (person.id === selectedAthlete || eligible.length === 1 ? ' selected' : '') +
+      '>' + esc(person.name) + '</option>').join("");
+  modal("Prescrever treino", "Ao salvar, o treino aparece imediatamente na agenda do aluno.", `<form class="modal-form" id="workout-form">
     <div class="prescription-selection">
     <div class="prescription-fields">
     <div class="modal-field">
@@ -1841,6 +1844,8 @@ function openWorkout(eligible = athletes.filter(person => person.status === "act
   const save = $("button[type='submit']", form);
   const dateInput = $("#w-date", form), athleteInput = $("#w-athlete", form), availabilityPanel = $("#workout-availability", form);
   let confirmedDate = null;
+  const requestId = crypto.randomUUID();
+  let publishing = false;
   const daysFor = person => {
     try {
       const value = typeof person?.weekly_availability === "string" ? JSON.parse(person.weekly_availability) : person?.weekly_availability;
@@ -1850,15 +1855,14 @@ function openWorkout(eligible = athletes.filter(person => person.status === "act
   const updateAvailability = () => {
     const person = eligible.find(item => String(item.id) === athleteInput.value), days = daysFor(person), date = dateInput.value;
     confirmedDate = confirmedDate === date ? confirmedDate : null;
-    const review = '<strong>Revisão antes de publicar</strong><p>' + esc(person?.name || "") +
-      (date ? ' · ' + localDate(date).toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}) : "") + '</p>';
+    if (!person) { availabilityPanel.textContent = "Selecione o atleta para consultar a disponibilidade."; save.disabled = true; return; }
     if (!days.length) {
-      availabilityPanel.innerHTML = review + '<p>Disponibilidade não informada</p>';
+      availabilityPanel.textContent = "Disponibilidade não informada";
       save.disabled = false;
       return;
     }
     const readableDays = days.slice().sort((a,b)=>a-b).map(day => trainingDays[day-1]);
-    const summary = review + '<p><strong>Dias disponíveis:</strong> ' + esc(readableDays.join(" · ")) + '</p>';
+    const summary = '<p><strong>Dias disponíveis:</strong> ' + esc(readableDays.join(" · ")) + '</p>';
     const selected = date ? localDate(date).getDay() || 7 : null;
     if (selected == null || days.includes(selected)) {
       availabilityPanel.innerHTML = summary + (date ? '<p class="availability-ok">Data compatível com a disponibilidade.</p>' : "");
@@ -1893,19 +1897,30 @@ function openWorkout(eligible = athletes.filter(person => person.status === "act
   $("#cancel-modal", form).onclick = closeModal;
   form.onsubmit = async event => {
     event.preventDefault();
-    if (save.disabled) return;
+    if (save.disabled || publishing) return;
     const route = location.hash;
-    const payload = Object.fromEntries(new FormData(form));
+    const payload = { ...Object.fromEntries(new FormData(form)), requestId };
+    publishing = true;
     save.disabled = true;
+    save.textContent = "Enviando…";
     try {
-      await api("/api/trainer/workouts", { method: "POST", body: JSON.stringify(payload) });
+      const result = await api("/api/trainer/workouts", { method: "POST", body: JSON.stringify(payload) });
       if (form.isConnected) closeModal();
-      toast("Treino salvo como rascunho.");
+      if (result.workout?.status !== "released") {
+        toast("Envio não confirmado. Confira o treino na agenda antes de tentar novamente.", true);
+        if (location.hash === route) navigate(page);
+        return;
+      }
+      toast(result.notificationWarning
+        ? "Treino publicado na agenda do aluno. Não foi possível confirmar a notificação."
+        : "Treino publicado na agenda do aluno.");
       if (location.hash === route) navigate(page);
     } catch (error) {
       if (form.isConnected) toast(error.message, true);
     } finally {
-      save.disabled = false;
+      publishing = false;
+      save.textContent = "Salvar treino";
+      if (form.isConnected) updateAvailability();
     }
   };
 }
